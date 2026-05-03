@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase' // Check of dit pad klopt!
+import { createClient } from '@/lib/supabase'
 import { redirect } from 'next/navigation'
 
 export default async function AdminDashboard() {
@@ -63,7 +63,6 @@ export default async function AdminDashboard() {
           <p className="text-slate-500 font-medium mb-8">Pas je salon-gegevens en openingstijden aan.</p>
           <span className="block text-center font-black uppercase text-[10px] tracking-[0.2em]">Coming Soon</span>
         </div>
-
       </div>
     </main>
   )

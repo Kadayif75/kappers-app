@@ -38,20 +38,21 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Haal de sessie op
-  const { data: { session } } = await supabase.auth.getSession()
+  // Gebruik getUser() voor server-side validatie
+  const { data: { user } } = await supabase.auth.getUser()
 
   const url = new URL(request.url)
   const isLoginPage = url.pathname === '/login'
   const isAdminPage = url.pathname.startsWith('/admin')
 
-  // 1. Beveiliging: Als je naar /admin wilt maar niet bent ingelogd -> Stuur naar /login
-  if (isAdminPage && !session) {
+  // CASE 1: Gebruiker is NIET ingelogd en probeert naar /admin te gaan
+  if (isAdminPage && !user) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // 2. UX: Als je al bent ingelogd en je probeert naar /login te gaan -> Stuur naar /admin
-  if (isLoginPage && session) {
+  // CASE 2: Gebruiker IS ingelogd en probeert naar /login te gaan
+  // Dit lost jouw specifieke probleem op
+  if (isLoginPage && user) {
     return NextResponse.redirect(new URL('/admin', request.url))
   }
 
@@ -59,14 +60,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  /*
-   * Matcher draait op:
-   * 1. Alle paden die beginnen met /admin
-   * 2. De /login pagina
-   * Exclusief: _next/static, _next/image, favicon.ico, etc.
-   */
-  matcher: [
-    '/admin/:path*',
-    '/login',
-  ],
+  // We draaien de middleware alleen op de relevante pagina's
+  // Dit voorkomt dat hij op plaatjes of interne API's draait
+  matcher: ['/admin/:path*', '/login'],
 }

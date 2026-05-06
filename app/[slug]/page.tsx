@@ -36,7 +36,8 @@ export default function SalonPage() {
         setSalon(salonData)
         const [servRes, empRes] = await Promise.all([
           supabase.from('services').select('*').eq('salon_id', salonData.id),
-          supabase.from('employees').select('*').eq('salon_id', salonData.id)
+          // HIER IS DE FILTER TOEGEVOEGD: alleen actieve medewerkers
+          supabase.from('employees').select('*').eq('salon_id', salonData.id).eq('is_active', true)
         ])
         setServices(servRes.data || [])
         setEmployees(empRes.data || [])
@@ -70,9 +71,8 @@ export default function SalonPage() {
     
     bookedSlots?.forEach(b => {
       const start = new Date(b.booking_time)
-      // Tijdzone fix: match de minuten met de lokale tijdweergave van de gebruiker
       const startInMinutes = start.getHours() * 60 + start.getMinutes()
-      const duration = b.total_duration || 30 //
+      const duration = b.total_duration || 30 
       
       for (let i = 0; i < duration; i++) {
         busyMinutes.push(startInMinutes + i)
@@ -86,7 +86,6 @@ export default function SalonPage() {
     let currentInMinutes = startH * 60 + startM
     const endInMinutes = endH * 60 + endM
 
-    // Scan de dag op gaten die groot genoeg zijn voor de totale duur
     while (currentInMinutes + totalDuration <= endInMinutes) {
       let isOverlap = false
       for (let i = 0; i < totalDuration; i++) {
@@ -104,7 +103,7 @@ export default function SalonPage() {
         slots.push({ time: timeString, isBooked: false })
       }
       
-      currentInMinutes += 15 // Startpunten om het kwartier
+      currentInMinutes += 15 
     }
     setAvailableSlots(slots)
   }
@@ -135,7 +134,7 @@ export default function SalonPage() {
       status: 'confirmed',
       service_names: selectedServices.map(s => s.name).join(', '),
       total_price: totalPrice,
-      total_duration: totalDuration //
+      total_duration: totalDuration 
     }])
 
     if (!error) setStep(6)

@@ -26,7 +26,6 @@ export default function TeamPage() {
 
   const loadEmployees = async () => {
     const supabase = createClient()
-    // Belangrijk: We selecteren alleen kolommen die ECHT bestaan
     const { data, error } = await supabase
       .from('employees')
       .select('id, name, start_time, end_time, slot_duration, working_days, is_active, salon_id')
@@ -54,11 +53,11 @@ export default function TeamPage() {
   const openEditModal = (emp: any) => {
     setIsNewEmployee(false)
     setSelectedId(emp.id)
-    setName(emp.name || '') // Gebruik alleen .name, full_name bestaat niet
+    setName(emp.name || '')
     setStartTime(emp.start_time || '09:00')
     setEndTime(emp.end_time || '18:00')
     setSlotDuration(emp.slot_duration || 30)
-    setWorkingDays(emp.working_days || [1, 2, 3, 4, 5])
+    setWorkingDays(emp.working_days || [])
     setIsActive(emp.is_active ?? true)
     setIsModalOpen(true)
   }
@@ -67,7 +66,6 @@ export default function TeamPage() {
     if (!name) return alert('Vul een naam in.');
     const supabase = createClient()
 
-    // We bouwen de payload stap voor stap op om fouten te voorkomen
     const payload: any = {
       name: name,
       start_time: startTime,
@@ -75,7 +73,7 @@ export default function TeamPage() {
       slot_duration: Number(slotDuration),
       working_days: workingDays,
       is_active: isActive,
-      salon_id: DEFAULT_SALON_ID // Forceer het juiste ID om foreign key error te voorkomen
+      salon_id: DEFAULT_SALON_ID 
     }
 
     try {
@@ -92,7 +90,7 @@ export default function TeamPage() {
       loadEmployees()
     } catch (e: any) {
       console.error("Opslaan mislukt:", e)
-      alert(`Fout bij opslaan: ${e.message}\n\nCheck of salon_id ${DEFAULT_SALON_ID} wel bestaat in de tabel 'salons'.`)
+      alert(`Fout bij opslaan: ${e.message}`)
     }
   }
 
@@ -132,25 +130,46 @@ export default function TeamPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {employees.map(employee => (
           <div key={employee.id} className="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-50 flex flex-col justify-between group">
-            <div className="flex items-center gap-6 mb-6">
-              <div className="bg-slate-50 w-16 h-16 rounded-[1.2rem] flex items-center justify-center text-2xl font-black italic text-black">
-                {employee.name?.charAt(0).toUpperCase()}
+            <div>
+              <div className="flex items-center gap-6 mb-6">
+                <div className="bg-slate-50 w-16 h-16 rounded-[1.2rem] flex items-center justify-center text-2xl font-black italic text-black">
+                  {employee.name?.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <span className="text-2xl font-black italic uppercase text-black tracking-tighter block">{employee.name}</span>
+                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${employee.is_active ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
+                    {employee.is_active ? 'Actief' : 'Inactief'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-2xl font-black italic uppercase text-black tracking-tighter block">{employee.name}</span>
-                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${employee.is_active ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
-                  {employee.is_active ? 'Actief' : 'Inactief'}
-                </span>
+              
+              <div className="space-y-2 mb-4 border-t border-slate-50 pt-4">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex justify-between text-black">
+                  <span>Werktijden:</span> <span className="font-bold">{employee.start_time} - {employee.end_time}</span>
+                </p>
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex justify-between text-black">
+                  <span>Sessie:</span> <span className="font-bold">{employee.slot_duration} min</span>
+                </p>
               </div>
-            </div>
-            
-            <div className="space-y-2 mb-8 border-t border-slate-50 pt-4">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex justify-between text-black">
-                <span>Werktijden:</span> <span className="font-bold">{employee.start_time} - {employee.end_time}</span>
-              </p>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex justify-between text-black">
-                <span>Sessie:</span> <span className="font-bold">{employee.slot_duration} min</span>
-              </p>
+
+              {/* WERKDAGEN BADGES */}
+              <div className="flex flex-wrap gap-1 mb-8">
+                {['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'].map((dag, index) => {
+                  const werktOpDezeDag = employee.working_days?.includes(index);
+                  return (
+                    <span 
+                      key={dag} 
+                      className={`text-[8px] font-black uppercase px-2 py-1 rounded-md border transition-all ${
+                        werktOpDezeDag 
+                          ? 'bg-black text-white border-black' 
+                          : 'bg-transparent text-slate-200 border-slate-50'
+                      }`}
+                    >
+                      {dag}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
             
             <button onClick={() => openEditModal(employee)} className="bg-black text-white w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-500 transition-all">
@@ -191,7 +210,7 @@ export default function TeamPage() {
                 <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-4 ml-4">Werkdagen</label>
                 <div className="flex gap-1">
                   {['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'].map((d, i) => (
-                    <button key={i} onClick={() => toggleDay(i)} className={`flex-1 p-3 rounded-xl border-2 font-black text-[10px] transition-all ${workingDays.includes(i) ? 'bg-black border-black text-white' : 'bg-white border-slate-100 text-slate-300'}`}>
+                    <button key={i} type="button" onClick={() => toggleDay(i)} className={`flex-1 p-3 rounded-xl border-2 font-black text-[10px] transition-all ${workingDays.includes(i) ? 'bg-black border-black text-white' : 'bg-white border-slate-100 text-slate-300'}`}>
                       {d}
                     </button>
                   ))}
@@ -200,7 +219,7 @@ export default function TeamPage() {
 
               <div className="flex items-center justify-between px-4 py-2">
                 <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Medewerker is actief</span>
-                <button onClick={() => setIsActive(!isActive)} className={`w-12 h-6 rounded-full transition-colors relative ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+                <button type="button" onClick={() => setIsActive(!isActive)} className={`w-12 h-6 rounded-full transition-colors relative ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}`}>
                   <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isActive ? 'right-1' : 'left-1'}`} />
                 </button>
               </div>
@@ -209,9 +228,9 @@ export default function TeamPage() {
             <button onClick={handleSave} className="w-full bg-black text-white p-6 rounded-[2rem] font-black text-[12px] uppercase tracking-widest shadow-2xl hover:bg-emerald-600 transition-all">
               {isNewEmployee ? 'Toevoegen' : 'Wijzigingen Opslaan'}
             </button>
-            <button onClick={() => setIsModalOpen(false)} className="w-full text-slate-400 mt-4 font-black text-[10px] uppercase tracking-widest">Annuleren</button>
+            <button type="button" onClick={() => setIsModalOpen(false)} className="w-full text-slate-400 mt-4 font-black text-[10px] uppercase tracking-widest">Annuleren</button>
             {!isNewEmployee && (
-              <button onClick={handleDelete} className="w-full text-red-400 mt-6 font-black text-[9px] uppercase tracking-[0.2em] hover:text-red-600">✕ Verwijder Medewerker</button>
+              <button type="button" onClick={handleDelete} className="w-full text-red-400 mt-6 font-black text-[9px] uppercase tracking-[0.2em] hover:text-red-600">✕ Verwijder Medewerker</button>
             )}
           </div>
         </div>

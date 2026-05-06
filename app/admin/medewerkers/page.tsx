@@ -152,7 +152,7 @@ export default function TeamPage() {
                 <span>Sessie:</span> <span className="font-bold">{employee.slot_duration} min</span>
               </p>
             </div>
-
+            
             <button onClick={() => openEditModal(employee)} className="bg-black text-white w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-500 transition-all">
               Aanpassen
             </button>

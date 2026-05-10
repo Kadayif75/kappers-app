@@ -1,27 +1,27 @@
 import { createClient } from '@/lib/supabase'
 const supabase = createClient()
 
-// Dit ID MOET exact matchen met de 'id' kolom in je 'salons' tabel
-const MY_SALON_ID = 'b3a6270c-d8bd-4132-b428-9fa4b60b2e57'
-
 export const serviceService = {
-  async getAllServices() {
+  // 1. Voeg salonId toe aan de getAllServices functie
+  async getAllServices(salonId: string) {
     const { data, error } = await supabase
       .from('services')
       .select('*')
+      .eq('salon_id', salonId) // Filter nu specifiek op deze salon
       .order('name', { ascending: true })
+    
     if (error) throw error
     return data || []
   },
 
+  // 2. Salon_id is hier niet nodig voor een update (id is uniek), maar mag blijven
   async updateService(id: string, updates: { name: string, price: number, duration: number }) {
     const { data, error } = await supabase
       .from('services')
       .update({
         name: updates.name,
         price: updates.price,
-        duration: updates.duration,
-        salon_id: MY_SALON_ID
+        duration: updates.duration
       })
       .eq('id', id)
       .select()
@@ -30,7 +30,8 @@ export const serviceService = {
     return data ? data[0] : null
   },
 
-  async createService(newService: { name: string, price: number, duration: number }) {
+  // 3. Zorg dat createService het salonId uit de payload pakt
+  async createService(newService: { name: string, price: number, duration: number, salon_id: string }) {
     const { data, error } = await supabase
       .from('services')
       .insert([
@@ -38,7 +39,7 @@ export const serviceService = {
           name: newService.name,
           price: newService.price,
           duration: newService.duration,
-          salon_id: MY_SALON_ID 
+          salon_id: newService.salon_id // Pak het ID uit de payload
         }
       ])
       .select()

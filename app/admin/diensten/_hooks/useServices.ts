@@ -2,14 +2,18 @@ import { useState, useEffect } from 'react';
 import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
 
-export const useServices = () => {
+// 1. Voeg 'salonId: string' toe als argument
+export const useServices = (salonId: string) => {
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchServices = async () => {
+    if (!salonId) return; // Veiligheid: niet laden als er geen ID is
     setIsLoading(true);
     try {
-      const data = await serviceService.getAllServices();
+      // 2. We gaan ervan uit dat je serviceService ook een ID kan accepteren
+      // Als je serviceService nog geen ID accepteert, moeten we die dadelijk ook even checken
+      const data = await serviceService.getAllServices(salonId); 
       setServices(data || []);
     } catch (e) {
       console.error("Fout bij laden:", e);
@@ -18,12 +22,15 @@ export const useServices = () => {
     }
   };
 
+  // 3. Voeg salonId toe aan de dependency array van useEffect
+  // Zo ververst de lijst automatisch als je van salon zou wisselen
   useEffect(() => {
     fetchServices();
-  }, []);
+  }, [salonId]);
 
   const addService = async (payload: ServicePayload) => {
-    await serviceService.createService(payload);
+    // We zorgen dat de salon_id altijd meegegeven wordt aan de database
+    await serviceService.createService({ ...payload, salon_id: salonId });
     await fetchServices();
   };
 

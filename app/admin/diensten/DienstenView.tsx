@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { useServices } from './_hooks/useServices';
 
-export const DienstenView = () => {
-  const { services, isLoading, addService, updateService, removeService } = useServices();
+// Voeg { salonId } toe aan de props
+export const DienstenView = ({ salonId }: { salonId: string }) => {
+  // Geef de salonId door aan je hook
+  const { services, isLoading, addService, updateService, removeService } = useServices(salonId);
   
   // UI States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,7 +34,14 @@ export const DienstenView = () => {
 
   const handleSave = async () => {
     if (!newName || !tempPrice || !tempDuration) return alert("Vul alles in.");
-    const payload = { name: newName, price: Number(tempPrice), duration: Number(tempDuration) };
+    
+    // Zorg dat de payload ook de salon_id bevat bij een nieuwe dienst
+    const payload = { 
+      name: newName, 
+      price: Number(tempPrice), 
+      duration: Number(tempDuration),
+      salon_id: salonId // Belangrijk voor nieuwe inserts!
+    };
     
     try {
       if (isNewService) await addService(payload);

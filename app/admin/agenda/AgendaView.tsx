@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { bookingService } from '@/services/bookingService'
+import { createClient } from '@/lib/supabase/client'
 
 export default function AgendaView({ salonId }: { salonId: string }) {
   const [bookings, setBookings] = useState<any[]>([])

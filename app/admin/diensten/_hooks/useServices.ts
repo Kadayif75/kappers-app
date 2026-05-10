@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
+import { createClient } from '@/lib/supabase/client'
 
 // 1. Voeg 'salonId: string' toe als argument
 export const useServices = (salonId: string) => {

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 // Dit ID MOET exact overeenkomen met het ID in je 'salons' tabel
 const DEFAULT_SALON_ID = "b3a6270c-d8bd-4132-b428-9fa4b60b2e57"

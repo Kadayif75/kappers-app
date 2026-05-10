@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react';
 import { useServices } from './_hooks/useServices';
+import { createClient } from '@/lib/supabase/client'
 
 // Voeg { salonId } toe aan de props
 export const DienstenView = ({ salonId }: { salonId: string }) => {

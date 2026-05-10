@@ -1,6 +1,6 @@
 'use client'
 
-import { createClient } from '@/lib/supabase' // Zorg dat dit pad klopt naar jouw client-bestand
+import { createClient } from '@/lib/supabase/client' // Zorg dat dit pad klopt naar jouw client-bestand
 
 export default function LogoutButton() {
   const handleLogout = async () => {

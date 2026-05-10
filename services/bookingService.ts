@@ -1,5 +1,5 @@
 // services/bookingService.ts
-import { createClient } from '@/lib/supabase'
+import { createClient } from '@/lib/supabase/client'
 
 const supabase = createClient()
 

@@ -73,7 +73,6 @@ export async function sendBookingConfirmation({
 
                 <div style="text-align: center;">
                    <p style="font-size: 14px; color: #64748b;">Zorg dat je 5 minuten van tevoren aanwezig bent.</p>
-                   <a href="#" class="button">Afspraak Bekijken</a>
                 </div>
               </div>
               <div class="footer">

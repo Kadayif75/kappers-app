@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useParams } from 'next/navigation'
+import { sendBookingConfirmation } from '@/app/actions/emailActions'
 
 export default function SalonPage() {
   const { slug } = useParams()
@@ -125,6 +126,7 @@ export default function SalonPage() {
     const bookingDate = new Date(selectedDate)
     bookingDate.setHours(hours, minutes, 0, 0)
 
+    // 1. Opslaan in Supabase
     const { error } = await supabase.from('bookings').insert([{
       salon_id: salon.id, 
       employee_id: selectedEmp.id,
@@ -137,8 +139,26 @@ export default function SalonPage() {
       total_duration: totalDuration 
     }])
 
-    if (!error) setStep(6)
-    else alert('Fout bij het boeken: ' + error.message)
+    if (!error) {
+      // 2. Als database succesvol is -> Stuur Bevestigingsmail
+      try {
+        await sendBookingConfirmation({
+          to: customerEmail,
+          customerName: customerName,
+          serviceName: selectedServices.map(s => s.name).join(' + '),
+          employeeName: selectedEmp.name,
+          bookingTime: bookingDate.toISOString()
+        })
+      } catch (mailError) {
+        // We loggen de fout, maar laten de klant wel de succes-stap zien
+        console.error("Mail versturen mislukt:", mailError)
+      }
+      
+      setStep(6) // Ga naar de succes pagina
+    } else {
+      alert('Fout bij het boeken: ' + error.message)
+    }
+    
     setIsBooking(false)
   }
 

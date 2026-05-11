@@ -1,85 +1,50 @@
-// services/bookingService.ts
 import { createClient } from '@/lib/supabase/client'
 
 const supabase = createClient()
 
 export const bookingService = {
-  /**
-   * NIEUW: Maakt een nieuwe boeking aan in de database.
-   */
-  async createBooking(bookingData: {
-    customer_name: string;
-    customer_email: string;
-    service_id: string;
-    employee_id: string;
-    booking_time: string;
-    salon_id: string;
-  }) {
-    try {
-      const { data, error } = await supabase
-        .from('bookings')
-        .insert([bookingData])
-        .select()
-        .single()
-
-      if (error) throw error
-      return data
-    } catch (error: any) {
-      console.error("Error in bookingService.createBooking:", error.message)
-      throw error
-    }
-  },
-
-  /**
-   * NIEUW: Haalt alle beschikbare diensten op voor het keuze-menu.
-   */
-  async getServices() {
-    const { data, error } = await supabase.from('services').select('*')
-    if (error) throw error
-    return data
-  },
-
-  /**
-   * NIEUW: Haalt alle medewerkers op voor het keuze-menu.
-   */
-  async getEmployees() {
-    const { data, error } = await supabase.from('employees').select('*')
-    if (error) throw error
-    return data
-  },
-
-  /**
-   * Haalt alle boekingen op (voor de admin agenda).
-   */
+  // Haal alle boekingen op zonder de 'services' relatie
   async getAllBookings() {
     try {
       const { data, error } = await supabase
         .from('bookings')
         .select(`
           *,
-          employees ( name ),
-          services ( name )
+          employees ( name )
         `)
         .order('booking_time', { ascending: true })
 
       if (error) throw error
       return data || []
     } catch (error: any) {
-      console.error("Error in bookingService.getAllBookings:", error.message)
+      console.error("Error in getAllBookings:", error.message)
       throw error
     }
   },
 
-  async deleteBooking(id: string) {
+  // Maak een boeking aan met de juiste kolomnamen uit jouw tabel
+  async createBooking(bookingData: any) {
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('bookings')
-        .delete()
-        .eq('id', id)
+        .insert([{
+          customer_name: bookingData.customer_name,
+          customer_email: bookingData.customer_email,
+          booking_time: bookingData.booking_time,
+          salon_id: bookingData.salon_id,
+          employee_id: bookingData.employee_id,
+          status: 'confirmed',
+          service_names: bookingData.service_names, // Matcht met jouw image_1bb6d1.png
+          total_price: bookingData.total_price,
+          total_duration: bookingData.total_duration
+        }])
+        .select()
+        .single()
+
       if (error) throw error
-      return true
+      return data
     } catch (error: any) {
-      console.error("Error in bookingService.deleteBooking:", error.message)
+      console.error("Error in createBooking:", error.message)
       throw error
     }
   }

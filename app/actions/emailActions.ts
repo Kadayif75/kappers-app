@@ -77,7 +77,7 @@ export async function sendBookingConfirmation({
                 </div>
               </div>
               <div class="footer">
-                &copy; 2024 Musti Salon | Jouw straat 123, Stad
+                &copy; 2026 Musti Salon | Jouw straat 123, Stad
               </div>
             </div>
           </body>

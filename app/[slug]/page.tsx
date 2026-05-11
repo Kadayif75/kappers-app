@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useParams } from 'next/navigation'
 import { sendBookingConfirmation } from '@/app/actions/emailActions'
+import { bookingService } from '@/services/bookingService'
 
 export default function SalonPage() {
   const { slug } = useParams()
@@ -118,48 +119,53 @@ export default function SalonPage() {
     }
   }
 
-  const confirmBooking = async () => {
+const confirmBooking = async () => {
     if (!customerName || !customerEmail) return alert('Vul je gegevens in.')
+    if (!selectedSlot) return alert('Kies een tijdstip.')
+    
     setIsBooking(true)
     
-    const [hours, minutes] = selectedSlot!.split(':').map(Number)
+    // Bereken de datum en tijd
+    const [hours, minutes] = selectedSlot.split(':').map(Number)
     const bookingDate = new Date(selectedDate)
     bookingDate.setHours(hours, minutes, 0, 0)
 
-    // 1. Opslaan in Supabase
-    const { error } = await supabase.from('bookings').insert([{
-      salon_id: salon.id, 
-      employee_id: selectedEmp.id,
-      customer_name: customerName, 
-      customer_email: customerEmail,
-      booking_time: bookingDate.toISOString(),
-      status: 'confirmed',
-      service_names: selectedServices.map(s => s.name).join(', '),
-      total_price: totalPrice,
-      total_duration: totalDuration 
-    }])
+    const serviceNamesString = selectedServices.map(s => s.name).join(' + ')
 
-    if (!error) {
-      // 2. Als database succesvol is -> Stuur Bevestigingsmail
-      try {
+    try {
+      // 1. Opslaan in de database via de vernieuwde service
+      const newBooking = await bookingService.createBooking({
+        salon_id: salon.id, 
+        employee_id: selectedEmp.id,
+        customer_name: customerName, 
+        customer_email: customerEmail,
+        booking_time: bookingDate.toISOString(),
+        status: 'confirmed',
+        service_names: serviceNamesString,
+        total_price: totalPrice,
+        total_duration: totalDuration 
+      })
+
+      if (newBooking) {
+        // 2. Stuur de gestylede bevestigingsmail
+        // We gebruiken await om zeker te weten dat het proces klaar is
         await sendBookingConfirmation({
           to: customerEmail,
           customerName: customerName,
-          serviceName: selectedServices.map(s => s.name).join(' + '),
+          serviceName: serviceNamesString,
           employeeName: selectedEmp.name,
           bookingTime: bookingDate.toISOString()
         })
-      } catch (mailError) {
-        // We loggen de fout, maar laten de klant wel de succes-stap zien
-        console.error("Mail versturen mislukt:", mailError)
+        
+        // Ga naar de succes-stap
+        setStep(6)
       }
-      
-      setStep(6) // Ga naar de succes pagina
-    } else {
+    } catch (error: any) {
+      console.error('Boekingsfout:', error)
       alert('Fout bij het boeken: ' + error.message)
+    } finally {
+      setIsBooking(false)
     }
-    
-    setIsBooking(false)
   }
 
   if (loading) return <div className="flex min-h-screen items-center justify-center font-black uppercase text-xs tracking-widest">Laden...</div>

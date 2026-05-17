@@ -119,7 +119,7 @@ export default function SalonPage() {
     }
   }
 
-  const confirmBooking = async () => {
+const confirmBooking = async () => {
     if (!customerName || !customerEmail) return alert('Vul je gegevens in.')
     if (!selectedSlot) return alert('Kies een tijdstip.')
     

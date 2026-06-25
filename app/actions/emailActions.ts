@@ -8,18 +8,23 @@ export async function sendBookingConfirmation({
   customerName,
   serviceName,
   employeeName,
-  bookingTime
+  bookingTime,
+  bookingId // Nieuw: ID opvangen
 }: {
   to: string;
   customerName: string;
   serviceName: string;
   employeeName: string;
   bookingTime: string;
+  bookingId: string; // Nieuw: ID verplicht maken
 }) {
   try {
     const dateObj = new Date(bookingTime);
     const datum = dateObj.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
     const tijd = dateObj.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+
+    // Link naar de annuleerpagina op jouw website
+    const cancelUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/cancel-booking/${bookingId}`;
 
     const { data, error } = await resend.emails.send({
       from: 'onboarding@resend.dev',
@@ -40,7 +45,22 @@ export async function sendBookingConfirmation({
               .detail-label { font-size: 10px; font-weight: 900; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; }
               .detail-value { font-weight: bold; font-size: 16px; text-align: right; }
               .footer { text-align: center; font-size: 12px; color: #94a3b8; padding-top: 20px; }
-              .button { display: inline-block; background-color: #000; color: #fff; padding: 15px 30px; border-radius: 50px; text-decoration: none; font-weight: 900; text-transform: uppercase; font-size: 12px; margin-top: 20px; }
+              
+              /* De nieuwe passende annuleerknop */
+              .cancel-button { 
+                display: inline-block; 
+                background-color: #000; 
+                color: #fff !important; 
+                padding: 15px 30px; 
+                border-radius: 50px; 
+                text-decoration: none; 
+                font-weight: 900; 
+                text-transform: uppercase; 
+                font-size: 11px; 
+                letter-spacing: 1px;
+                font-style: italic;
+                margin-top: 15px;
+              }
             </style>
           </head>
           <body>
@@ -71,8 +91,9 @@ export async function sendBookingConfirmation({
                   </div>
                 </div>
 
-                <div style="text-align: center;">
-                   <p style="font-size: 14px; color: #64748b;">Zorg dat je 5 minuten van tevoren aanwezig bent.</p>
+                <div style="text-align: center; margin-top: 30px; border-top: 1px dashed #e2e8f0; padding-top: 20px;">
+                   <p style="font-size: 11px; font-weight: 900; color: #94a3b8; text-transform: uppercase; margin: 0 0 5px 0;">Plannen gewijzigd?</p>
+                   <a href="${cancelUrl}" class="cancel-button">Annuleer Afspraak</a>
                 </div>
               </div>
               <div class="footer">

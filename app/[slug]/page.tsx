@@ -119,7 +119,7 @@ export default function SalonPage() {
     }
   }
 
-const confirmBooking = async () => {
+  const confirmBooking = async () => {
     if (!customerName || !customerEmail) return alert('Vul je gegevens in.')
     if (!selectedSlot) return alert('Kies een tijdstip.')
     
@@ -133,7 +133,7 @@ const confirmBooking = async () => {
     const serviceNamesString = selectedServices.map(s => s.name).join(' + ')
 
     try {
-      // 1. Opslaan in de database via de vernieuwde service
+      // 1. Opslaan in de database via de service
       const newBooking = await bookingService.createBooking({
         salon_id: salon.id, 
         employee_id: selectedEmp.id,
@@ -146,19 +146,21 @@ const confirmBooking = async () => {
         total_duration: totalDuration 
       })
 
-      if (newBooking) {
-        // 2. Stuur de gestylede bevestigingsmail
-        // We gebruiken await om zeker te weten dat het proces klaar is
+      // 2. Als de boeking is gelukt, stuur de bevestigingsmail met het ID van de boeking mee
+      if (newBooking && newBooking.id) {
         await sendBookingConfirmation({
           to: customerEmail,
           customerName: customerName,
           serviceName: serviceNamesString,
           employeeName: selectedEmp.name,
-          bookingTime: bookingDate.toISOString()
+          bookingTime: bookingDate.toISOString(),
+          bookingId: newBooking.id // Dit ID zorgt dat de knop naar de juiste boeking linkt
         })
         
         // Ga naar de succes-stap
         setStep(6)
+      } else {
+        alert('Er ging iets mis bij het genereren van de boeking.')
       }
     } catch (error: any) {
       console.error('Boekingsfout:', error)

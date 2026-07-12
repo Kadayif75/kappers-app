@@ -6,13 +6,17 @@ import { useRouter } from 'next/navigation'
 export default function LoginForm({ salonName }: { salonName: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  
   const router = useRouter()
   const supabase = createClient()
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setErrorMsg(null)
 
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -20,7 +24,10 @@ export default function LoginForm({ salonName }: { salonName: string }) {
     })
 
     if (error) {
-      alert("Fout bij inloggen: " + error.message)
+      setErrorMsg(error.message === 'Invalid login credentials' 
+        ? 'E-mailadresse of wachtwoord is onjuist.' 
+        : error.message
+      )
       setLoading(false)
       return
     }
@@ -30,27 +37,35 @@ export default function LoginForm({ salonName }: { salonName: string }) {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-white p-6 text-black">
-      <div className="w-full max-w-md border-2 border-black p-10 rounded-none shadow-[20px_20px_0px_0px_rgba(0,0,0,1)]">
+    <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900 font-sans">
+      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 transition-all">
         
-        <h1 className="text-4xl font-black italic uppercase mb-2 leading-none">
-          {salonName}
-        </h1>
-        <p className="text-[11px] font-black uppercase tracking-[0.3em] mb-10 text-slate-400">
-          Admin Portaal
-        </p>
+        {/* HEADER */}
+        <div className="text-center mb-8">
+          <p className="text-xs font-medium uppercase tracking-widest text-slate-400">
+            Admin Portaal
+          </p>
+        </div>
         
-        <form onSubmit={handleLogin} className="space-y-8">
+        {/* FOUTMELDING */}
+        {errorMsg && (
+          <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium flex items-center gap-2">
+            <span>⚠️</span>
+            <span>{errorMsg}</span>
+          </div>
+        )}
+        
+        <form onSubmit={handleLogin} className="space-y-5">
           {/* EMAIL VELD */}
           <div>
-            <label className="text-[11px] font-black uppercase tracking-widest block mb-3 ml-1 text-black">
-              E-mail Adres
+            <label className="text-xs font-semibold text-slate-600 block mb-2">
+              E-mailadres
             </label>
             <input 
               type="email" 
               value={email} 
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border-2 border-black p-4 text-lg font-bold outline-none focus:bg-yellow-50 transition-colors placeholder:text-slate-300" 
+              className="w-full border border-slate-200 rounded-xl p-3.5 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50" 
               placeholder="naam@barbershop.nl"
               required
             />
@@ -58,31 +73,40 @@ export default function LoginForm({ salonName }: { salonName: string }) {
 
           {/* WACHTWOORD VELD */}
           <div>
-            <label className="text-[11px] font-black uppercase tracking-widest block mb-3 ml-1 text-black">
+            <label className="text-xs font-semibold text-slate-600 block mb-2">
               Wachtwoord
             </label>
-            <input 
-              type="password" 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full border-2 border-black p-4 text-lg font-bold outline-none focus:bg-yellow-50 transition-colors placeholder:text-slate-300" 
-              placeholder="••••••••"
-              required
-            />
+            <div className="relative">
+              <input 
+                type={showPassword ? 'text' : 'password'} 
+                value={password} 
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full border border-slate-200 rounded-xl p-3.5 pr-12 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50" 
+                placeholder="••••••••"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-900 transition-colors px-2 py-1"
+              >
+                {showPassword ? 'Verberg' : 'Toon'}
+              </button>
+            </div>
           </div>
 
           {/* LOGIN KNOP */}
           <button 
             disabled={loading}
-            className="w-full bg-black text-white p-5 font-black uppercase tracking-[0.2em] hover:bg-emerald-500 active:translate-x-1 active:translate-y-1 active:shadow-none transition-all disabled:opacity-50"
-            style={{ boxShadow: loading ? 'none' : '6px 6px 0px 0px rgba(0,0,0,1)' }}
+            type="submit"
+            className="w-full bg-slate-950 text-white p-4 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none shadow-sm mt-2"
           >
-            {loading ? 'Verifiëren...' : 'Enter Dashboard'}
+            {loading ? 'Verifiëren...' : 'Inloggen'}
           </button>
         </form>
 
-        <div className="mt-10 pt-6 border-t border-slate-100 text-[9px] font-bold text-slate-300 uppercase tracking-[0.4em] text-center">
-          Secure Environment
+        <div className="mt-8 pt-6 border-t border-slate-100 text-[10px] font-medium text-slate-400 uppercase tracking-widest text-center">
+          Beveiligde Omgeving
         </div>
       </div>
     </main>

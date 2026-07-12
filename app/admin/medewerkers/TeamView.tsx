@@ -2,9 +2,6 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-// Dit ID MOET exact overeenkomen met het ID in je 'salons' tabel
-const DEFAULT_SALON_ID = "b3a6270c-d8bd-4132-b428-9fa4b60b2e57"
-
 export default function TeamView({ salonId }: { salonId: string }) {
   const [employees, setEmployees] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -20,15 +17,19 @@ export default function TeamView({ salonId }: { salonId: string }) {
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5])
   const [isActive, setIsActive] = useState(true)
 
+  // Voeg salonId toe aan de dependency array zodat hij herlaadt als de salon wisselt
   useEffect(() => {
-    loadEmployees()
-  }, [])
+    if (salonId) {
+      loadEmployees()
+    }
+  }, [salonId])
 
   const loadEmployees = async () => {
     const supabase = createClient()
     const { data, error } = await supabase
       .from('employees')
       .select('id, name, start_time, end_time, slot_duration, working_days, is_active, salon_id')
+      .eq('salon_id', salonId) // CRUCIAL: Filter alleen de medewerkers van DEZE salon!
     
     if (error) {
       console.error('Fout bij ophalen team:', error.message)

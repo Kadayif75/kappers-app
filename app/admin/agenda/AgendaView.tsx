@@ -23,18 +23,30 @@ export default function AgendaView({ salonId }: { salonId: string }) {
 
   useEffect(() => {
     const fetchData = async () => {
-      setLoading(true)
-      
-      // 1. Haal de eerste keer alles op
-      await loadBookings()
-      
-      const { data: empData } = await supabase
-        .from('employees')
-        .select('name')
-        .eq('is_active', true)
-      setEmployees(empData || [])
-      
-      setLoading(false)
+      try {
+        setLoading(true)
+        
+        // 1. Haal de eerste keer alles op
+        await loadBookings()
+        
+        // 2. Haal medewerkers op gefilterd op de actieve salon
+        const { data: empData, error: empError } = await supabase
+          .from('employees')
+          .select('name')
+          .eq('is_active', true)
+          .eq('salon_id', salonId)
+
+        if (empError) {
+          console.error("Fout bij laden medewerkers:", empError)
+        }
+        
+        setEmployees(empData || [])
+      } catch (error) {
+        console.error("Algemene fout in fetchData:", error)
+      } finally {
+        // Dit zorgt ervoor dat het laden ALTIJD stopt, ook bij lege tabellen of fouten
+        setLoading(false)
+      }
     }
 
     fetchData()
@@ -60,7 +72,7 @@ export default function AgendaView({ salonId }: { salonId: string }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [salonId]) // salonId toegevoegd als dependency voor het geval je switcht
 
   // Filter logica
   const filtered = bookings.filter(b => 

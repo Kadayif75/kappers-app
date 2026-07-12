@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
-import { createClient } from '@/lib/supabase/client'
+import { useAdminSalon } from '@/app/admin/layout'; // Context uit je layout
 
-// 1. Voeg 'salonId: string' toe als argument
-export const useServices = (salonId: string) => {
+// We halen het argument 'salonId' hier weg, de hook regelt het nu intern!
+export const useServices = () => {
+  const { salonId } = useAdminSalon(); // Haal direct het ingelogde salonId op
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -12,8 +13,7 @@ export const useServices = (salonId: string) => {
     if (!salonId) return; // Veiligheid: niet laden als er geen ID is
     setIsLoading(true);
     try {
-      // 2. We gaan ervan uit dat je serviceService ook een ID kan accepteren
-      // Als je serviceService nog geen ID accepteert, moeten we die dadelijk ook even checken
+      // We geven het salonId mee aan de service
       const data = await serviceService.getAllServices(salonId); 
       setServices(data || []);
     } catch (e) {
@@ -23,15 +23,23 @@ export const useServices = (salonId: string) => {
     }
   };
 
-  // 3. Voeg salonId toe aan de dependency array van useEffect
-  // Zo ververst de lijst automatisch als je van salon zou wisselen
   useEffect(() => {
-    fetchServices();
+    if (salonId) {
+      fetchServices();
+    }
   }, [salonId]);
 
-  const addService = async (payload: ServicePayload) => {
-    // We zorgen dat de salon_id altijd meegegeven wordt aan de database
-    await serviceService.createService({ ...payload, salon_id: salonId });
+  const addService = async (payload: Omit<ServicePayload, 'salon_id'>) => {
+    if (!salonId) return;
+    
+    // We bouwen exact het object dat serviceService.createService verwacht
+    await serviceService.createService({
+      name: payload.name,
+      price: payload.price,
+      duration: payload.duration,
+      salon_id: salonId
+    } as any); // De 'as any' is een snelle fix als je types streng zijn afgesteld
+    
     await fetchServices();
   };
 

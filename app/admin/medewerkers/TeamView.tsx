@@ -12,11 +12,13 @@ export default function TeamView({ salonId }: { salonId: string }) {
   // --- FORMULIER STATE ---
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('') // NIEUW: Voor het uitnodigen
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('18:00')
   const [slotDuration, setSlotDuration] = useState(30)
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5])
   const [isActive, setIsActive] = useState(true)
+  const [isSending, setIsSending] = useState(false)
 
   useEffect(() => {
     if (salonId) {
@@ -47,8 +49,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
     const activeEmployees = empData || []
     const pendingInvites = inviteData || []
 
-    // FUNCTIONELE BEVEILIGING: Filter uitnodigingen waarvan de medewerker al actief in de lijst staat (op basis van naam/match)
-    // Dit vangt eventuele database-sync vertragingen of foutieve status-updates direct op.
+    // Filter uitnodigingen op client-niveau dubbel voor de zekerheid
     const activeNames = new Set(activeEmployees.map(emp => emp.name?.toLowerCase().trim()))
     const filteredInvitations = pendingInvites.filter(invite => !activeNames.has(invite.name?.toLowerCase().trim()))
 
@@ -61,6 +62,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
     setIsNewEmployee(true)
     setSelectedId(null)
     setName('')
+    setEmail('') // Reset e-mail
     setStartTime('09:00')
     setEndTime('18:00')
     setSlotDuration(30)
@@ -73,6 +75,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
     setIsNewEmployee(false)
     setSelectedId(emp.id)
     setName(emp.name || '')
+    setEmail('') 
     setStartTime(emp.start_time || '09:00')
     setEndTime(emp.end_time || '18:00')
     setSlotDuration(emp.slot_duration || 30)
@@ -83,32 +86,74 @@ export default function TeamView({ salonId }: { salonId: string }) {
 
   const handleSave = async () => {
     if (!name) return alert('Vul een naam in.')
+    
+    // Als het een nieuwe kapper is, is een e-mail verplicht voor de uitnodiging
+    if (isNewEmployee && !email) return alert('Vul een e-mailadres in om de uitnodiging te sturen.')
+
     const supabase = createClient()
 
-    const payload: any = {
-      name: name,
-      start_time: startTime,
-      end_time: endTime,
-      slot_duration: Number(slotDuration),
-      working_days: workingDays,
-      is_active: isActive,
-      salon_id: salonId 
-    }
+    if (isNewEmployee) {
+      setIsSending(true)
+      try {
+        const token = crypto.randomUUID()
 
-    try {
-      let result
-      if (isNewEmployee) {
-        result = await supabase.from('employees').insert([payload])
-      } else {
-        result = await supabase.from('employees').update(payload).eq('id', selectedId)
+        // 1. Maak de uitnodiging aan in de database
+        const { error: inviteError } = await supabase
+          .from('salon_invitations')
+          .insert([
+            {
+              salon_id: salonId,
+              email: email.trim().toLowerCase(),
+              name: name,
+              token: token,
+              status: 'pending'
+            }
+          ])
+
+        if (inviteError) throw inviteError
+
+        // 2. Stuur de e-mail via jouw API-route (Resend integration)
+        const res = await fetch('/api/send-invite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            name: name,
+            token: token
+          })
+        })
+
+        if (!res.ok) {
+          console.error('E-mail verzenden via API mislukt, maar uitnodiging staat in database.')
+        }
+
+        setIsModalOpen(false)
+        loadTeamData()
+      } catch (e: any) {
+        alert(`Fout bij uitnodigen: ${e.message}`)
+      } finally {
+        setIsSending(false)
+      }
+    } else {
+      // Bestaande medewerker aanpassen
+      const payload = {
+        name: name,
+        start_time: startTime,
+        end_time: endTime,
+        slot_duration: Number(slotDuration),
+        working_days: workingDays,
+        is_active: isActive
       }
 
-      if (result.error) throw result.error
-      
-      setIsModalOpen(false)
-      loadTeamData()
-    } catch (e: any) {
-      alert(`Fout bij opslaan: ${e.message}`)
+      try {
+        const { error } = await supabase.from('employees').update(payload).eq('id', selectedId)
+        if (error) throw error
+        
+        setIsModalOpen(false)
+        loadTeamData()
+      } catch (e: any) {
+        alert(`Fout bij opslaan: ${e.message}`)
+      }
     }
   }
 
@@ -240,55 +285,71 @@ export default function TeamView({ salonId }: { salonId: string }) {
         ))}
       </div>
 
-      {/* MODAL */}
+      {/* MODAL (TOEVOEGEN / BEWERKEN) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl">
           <div className="bg-white w-full max-w-lg rounded-[4rem] p-12 shadow-2xl overflow-y-auto max-h-[90vh]">
-            <h2 className="text-4xl font-black italic uppercase tracking-tighter text-black mb-8 text-center">{isNewEmployee ? 'Nieuwe Kapper' : 'Bewerk Profiel'}</h2>
+            <h2 className="text-4xl font-black italic uppercase tracking-tighter text-black mb-8 text-center">
+              {isNewEmployee ? 'Kapper Uitnodigen' : 'Bewerk Profiel'}
+            </h2>
             
             <div className="space-y-6 mb-10 text-black">
               <div>
                 <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Naam</label>
-                <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 text-lg font-black italic outline-none focus:ring-2 focus:ring-black" />
+                <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 text-lg font-black italic outline-none focus:ring-2 focus:ring-black" placeholder="Naam van de kapper" />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              {/* NIEUW: E-mailveld wordt alleen getoond bij een NIEUWE kapper */}
+              {isNewEmployee && (
                 <div>
-                  <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Starttijd</label>
-                  <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
+                  <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">E-mailadres</label>
+                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 text-lg font-black outline-none focus:ring-2 focus:ring-black" placeholder="kapper@email.com" required />
                 </div>
-                <div>
-                  <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Eindtijd</label>
-                  <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
-                </div>
-              </div>
+              )}
 
-              <div>
-                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Sessie Duur (minuten)</label>
-                <input type="number" value={slotDuration} onChange={e => setSlotDuration(Number(e.target.value))} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
-              </div>
+              {/* Werktijden en sessieduur hoeven pas ingesteld te worden als ze de uitnodiging accepteren, 
+                  maar we verbergen ze niet zodat het formulier intact blijft */}
+              {!isNewEmployee && (
+                <>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Starttijd</label>
+                      <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Eindtijd</label>
+                      <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
+                    </div>
+                  </div>
 
-              <div>
-                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-4 ml-4">Werkdagen</label>
-                <div className="flex gap-1">
-                  {['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'].map((d, i) => (
-                    <button key={i} type="button" onClick={() => toggleDay(i)} className={`flex-1 p-3 rounded-xl border-2 font-black text-[10px] transition-all ${workingDays.includes(i) ? 'bg-black border-black text-white' : 'bg-white border-slate-100 text-slate-300'}`}>
-                      {d}
+                  <div>
+                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">Sessie Duur (minuten)</label>
+                    <input type="number" value={slotDuration} onChange={e => setSlotDuration(Number(e.target.value))} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 font-black outline-none" />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-4 ml-4">Werkdagen</label>
+                    <div className="flex gap-1">
+                      {['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'].map((d, i) => (
+                        <button key={i} type="button" onClick={() => toggleDay(i)} className={`flex-1 p-3 rounded-xl border-2 font-black text-[10px] transition-all ${workingDays.includes(i) ? 'bg-black border-black text-white' : 'bg-white border-slate-100 text-slate-300'}`}>
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between px-4 py-2">
+                    <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Medewerker is actief</span>
+                    <button type="button" onClick={() => setIsActive(!isActive)} className={`w-12 h-6 rounded-full transition-colors relative ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+                      <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isActive ? 'right-1' : 'left-1'}`} />
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between px-4 py-2">
-                <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Medewerker is actief</span>
-                <button type="button" onClick={() => setIsActive(!isActive)} className={`w-12 h-6 rounded-full transition-colors relative ${isActive ? 'bg-emerald-500' : 'bg-slate-300'}`}>
-                  <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isActive ? 'right-1' : 'left-1'}`} />
-                </button>
-              </div>
+                  </div>
+                </>
+              )}
             </div>
 
-            <button onClick={handleSave} className="w-full bg-black text-white p-6 rounded-[2rem] font-black text-[12px] uppercase tracking-widest shadow-2xl hover:bg-emerald-600 transition-all">
-              {isNewEmployee ? 'Toevoegen' : 'Wijzigingen Opslaan'}
+            <button onClick={handleSave} disabled={isSending} className="w-full bg-black text-white p-6 rounded-[2rem] font-black text-[12px] uppercase tracking-widest shadow-2xl hover:bg-emerald-600 transition-all disabled:bg-slate-400">
+              {isSending ? 'Uitnodiging versturen...' : isNewEmployee ? 'Verstuur Uitnodiging' : 'Wijzigingen Opslaan'}
             </button>
             <button type="button" onClick={() => setIsModalOpen(false)} className="w-full text-slate-400 mt-4 font-black text-[10px] uppercase tracking-widest">Annuleren</button>
             {!isNewEmployee && (

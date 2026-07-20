@@ -72,7 +72,16 @@ export default function InvitePage() {
       if (authError) throw new Error(authError.message)
       if (!authData?.user?.id) throw new Error('Geen User ID ontvangen uit Supabase Auth.')
 
-      // 1.5 Maak direct het kapperprofiel aan gekoppeld aan de nieuwe user.id
+      // 2. AANPASSING: Update direct de status van de uitnodiging naar 'accepted'
+      // Dit zorgt ervoor dat de linkerkaart per direct verdwijnt in het admin overzicht
+      const { error: inviteUpdateError } = await supabase
+        .from('salon_invitations')
+        .update({ status: 'accepted' })
+        .eq('id', invitation.id)
+
+      if (inviteUpdateError) throw new Error(`Uitnodiging status bijwerken mislukt: ${inviteUpdateError.message}`)
+
+      // 3. Maak direct het actieve kapperprofiel aan gekoppeld aan de nieuwe user.id
       const { error: empError } = await supabase
         .from('employees')
         .insert([
@@ -90,13 +99,7 @@ export default function InvitePage() {
 
       if (empError) throw new Error(`Kapperprofiel aanmaken mislukt: ${empError.message}`)
 
-      // 2. Update de status van de uitnodiging naar 'accepted'
-      await supabase
-        .from('salon_invitations')
-        .update({ status: 'accepted' })
-        .eq('id', invitation.id)
-
-      // 2.5 Log direct uit om achtergrond-sessie conflicten (refresh token errors) te vermijden
+      // 4. Log uit om achtergrond-sessie conflicten te vermijden
       await supabase.auth.signOut()
 
       setSuccess(true)

@@ -44,8 +44,16 @@ export default function TeamView({ salonId }: { salonId: string }) {
 
     if (inviteError) console.error('Fout bij ophalen uitnodigingen:', inviteError.message)
 
-    setEmployees(empData || [])
-    setInvitations(inviteData || [])
+    const activeEmployees = empData || []
+    const pendingInvites = inviteData || []
+
+    // FUNCTIONELE BEVEILIGING: Filter uitnodigingen waarvan de medewerker al actief in de lijst staat (op basis van naam/match)
+    // Dit vangt eventuele database-sync vertragingen of foutieve status-updates direct op.
+    const activeNames = new Set(activeEmployees.map(emp => emp.name?.toLowerCase().trim()))
+    const filteredInvitations = pendingInvites.filter(invite => !activeNames.has(invite.name?.toLowerCase().trim()))
+
+    setEmployees(activeEmployees)
+    setInvitations(filteredInvitations)
     setLoading(false)
   }
 
@@ -232,6 +240,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
         ))}
       </div>
 
+      {/* MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl">
           <div className="bg-white w-full max-w-lg rounded-[4rem] p-12 shadow-2xl overflow-y-auto max-h-[90vh]">

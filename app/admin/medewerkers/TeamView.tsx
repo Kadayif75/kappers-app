@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 
 export default function TeamView({ salonId }: { salonId: string }) {
   const [employees, setEmployees] = useState<any[]>([])
+  const [invitations, setInvitations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isNewEmployee, setIsNewEmployee] = useState(false)
@@ -17,25 +18,34 @@ export default function TeamView({ salonId }: { salonId: string }) {
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5])
   const [isActive, setIsActive] = useState(true)
 
-  // Voeg salonId toe aan de dependency array zodat hij herlaadt als de salon wisselt
   useEffect(() => {
     if (salonId) {
-      loadEmployees()
+      loadTeamData()
     }
   }, [salonId])
 
-  const loadEmployees = async () => {
+  const loadTeamData = async () => {
     const supabase = createClient()
-    const { data, error } = await supabase
+    
+    // 1. Haal actieve medewerkers op
+    const { data: empData, error: empError } = await supabase
       .from('employees')
       .select('id, name, start_time, end_time, slot_duration, working_days, is_active, salon_id')
-      .eq('salon_id', salonId) // CRUCIAL: Filter alleen de medewerkers van DEZE salon!
+      .eq('salon_id', salonId)
     
-    if (error) {
-      console.error('Fout bij ophalen team:', error.message)
-      alert(`Database fout: ${error.message}`)
-    }
-    setEmployees(data || [])
+    if (empError) console.error('Fout bij ophalen team:', empError.message)
+
+    // 2. Haal openstaande uitnodigingen op
+    const { data: inviteData, error: inviteError } = await supabase
+      .from('salon_invitations')
+      .select('id, name, email, status')
+      .eq('salon_id', salonId)
+      .eq('status', 'pending')
+
+    if (inviteError) console.error('Fout bij ophalen uitnodigingen:', inviteError.message)
+
+    setEmployees(empData || [])
+    setInvitations(inviteData || [])
     setLoading(false)
   }
 
@@ -64,7 +74,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
   }
 
   const handleSave = async () => {
-    if (!name) return alert('Vul een naam in.');
+    if (!name) return alert('Vul een naam in.')
     const supabase = createClient()
 
     const payload: any = {
@@ -78,7 +88,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
     }
 
     try {
-      let result;
+      let result
       if (isNewEmployee) {
         result = await supabase.from('employees').insert([payload])
       } else {
@@ -88,9 +98,8 @@ export default function TeamView({ salonId }: { salonId: string }) {
       if (result.error) throw result.error
       
       setIsModalOpen(false)
-      loadEmployees()
+      loadTeamData()
     } catch (e: any) {
-      console.error("Opslaan mislukt:", e)
       alert(`Fout bij opslaan: ${e.message}`)
     }
   }
@@ -102,9 +111,21 @@ export default function TeamView({ salonId }: { salonId: string }) {
       const { error } = await supabase.from('employees').delete().eq('id', selectedId)
       if (error) throw error
       setIsModalOpen(false)
-      loadEmployees()
+      loadTeamData()
     } catch (e: any) {
       alert(`Fout: ${e.message}`)
+    }
+  }
+
+  const handleCancelInvitation = async (id: string, inviteName: string) => {
+    if (!confirm(`Wil je de uitnodiging voor ${inviteName} intrekken?`)) return
+    const supabase = createClient()
+    try {
+      const { error } = await supabase.from('salon_invitations').delete().eq('id', id)
+      if (error) throw error
+      loadTeamData()
+    } catch (e: any) {
+      alert(`Fout bij annuleren: ${e.message}`)
     }
   }
 
@@ -129,6 +150,38 @@ export default function TeamView({ salonId }: { salonId: string }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        
+        {/* OPENSTAANDE UITNODIGINGEN (PENDING) */}
+        {invitations.map(invite => (
+          <div key={invite.id} className="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-50 flex flex-col justify-between group opacity-75">
+            <div>
+              <div className="flex items-center gap-6 mb-6">
+                <div className="bg-amber-50 w-16 h-16 rounded-[1.2rem] flex items-center justify-center text-2xl font-black italic text-amber-500">
+                  {invite.name?.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <span className="text-2xl font-black italic uppercase text-black tracking-tighter block">{invite.name}</span>
+                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                    In Afwachting
+                  </span>
+                </div>
+              </div>
+              
+              <div className="space-y-2 mb-4 border-t border-slate-50 pt-4">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex flex-col gap-1 text-black">
+                  <span>Genodigd via e-mail:</span>
+                  <span className="font-bold text-slate-600 lowercase">{invite.email}</span>
+                </p>
+              </div>
+            </div>
+            
+            <button onClick={() => handleCancelInvitation(invite.id, invite.name)} className="bg-slate-100 text-slate-500 w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-red-50 hover:text-red-500 transition-all mt-8">
+              Uitnodiging intrekken
+            </button>
+          </div>
+        ))}
+
+        {/* ACTIEVE MEDEWERKERS */}
         {employees.map(employee => (
           <div key={employee.id} className="bg-white p-8 rounded-[3rem] shadow-sm border border-slate-50 flex flex-col justify-between group">
             <div>
@@ -153,10 +206,9 @@ export default function TeamView({ salonId }: { salonId: string }) {
                 </p>
               </div>
 
-              {/* WERKDAGEN BADGES */}
               <div className="flex flex-wrap gap-1 mb-8">
                 {['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'].map((dag, index) => {
-                  const werktOpDezeDag = employee.working_days?.includes(index);
+                  const werktOpDezeDag = employee.working_days?.includes(index)
                   return (
                     <span 
                       key={dag} 
@@ -168,7 +220,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
                     >
                       {dag}
                     </span>
-                  );
+                  )
                 })}
               </div>
             </div>

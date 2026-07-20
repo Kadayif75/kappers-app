@@ -18,36 +18,63 @@ export default function LoginForm({ salonName }: { salonName: string }) {
     setLoading(true)
     setErrorMsg(null)
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
+    try {
+      // 1. Log in via de cookie-based Supabase Client
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      })
 
-    if (error) {
-      setErrorMsg(error.message === 'Invalid login credentials' 
-        ? 'E-mailadresse of wachtwoord is onjuist.' 
-        : error.message
-      )
+      if (authError) throw authError
+      if (!authData?.user) throw new Error('Inloggen mislukt.')
+
+      const userId = authData.user.id
+
+      // 2. Check EERST of de user een medewerker (employee) is
+      const { data: employee, error: empError } = await supabase
+        .from('employees')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (employee) {
+        // Gebruik router.refresh() + router.replace() om Next.js te dwingen de nieuwe cookies te erkennen
+        router.refresh()
+        router.replace('/employee/dashboard')
+        return
+      }
+
+      // 3. Check DAN pas of de user een manager is
+      const { data: manager } = await supabase
+        .from('salon_managers')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (manager) {
+        router.refresh()
+        router.replace('/admin/agenda')
+        return
+      }
+
+      // 4. Geen van beiden gevonden
+      throw new Error('Dit account is niet gekoppeld aan een salon of medewerker.')
+
+    } catch (err: any) {
+      setErrorMsg(err.message)
       setLoading(false)
-      return
     }
-
-    router.push('/admin/agenda')
-    router.refresh()
   }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900 font-sans">
       <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 transition-all">
-        
-        {/* HEADER */}
         <div className="text-center mb-8">
           <p className="text-xs font-medium uppercase tracking-widest text-slate-400">
-            Admin Portaal
+            Admin Portaal - {salonName}
           </p>
         </div>
         
-        {/* FOUTMELDING */}
         {errorMsg && (
           <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium flex items-center gap-2">
             <span>⚠️</span>
@@ -56,7 +83,6 @@ export default function LoginForm({ salonName }: { salonName: string }) {
         )}
         
         <form onSubmit={handleLogin} className="space-y-5">
-          {/* EMAIL VELD */}
           <div>
             <label className="text-xs font-semibold text-slate-600 block mb-2">
               E-mailadres
@@ -71,7 +97,6 @@ export default function LoginForm({ salonName }: { salonName: string }) {
             />
           </div>
 
-          {/* WACHTWOORD VELD */}
           <div>
             <label className="text-xs font-semibold text-slate-600 block mb-2">
               Wachtwoord
@@ -95,7 +120,6 @@ export default function LoginForm({ salonName }: { salonName: string }) {
             </div>
           </div>
 
-          {/* LOGIN KNOP */}
           <button 
             disabled={loading}
             type="submit"

@@ -79,7 +79,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <AdminSalonContext.Provider value={salonData}>
       <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900">
-        
         {/* Jouw originele navigatiebalk, nu dynamisch gevuld */}
         <nav className="flex justify-between items-center px-12 py-6 border-b border-slate-100 bg-white shadow-sm sticky top-0 z-50">
           
@@ -113,7 +112,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="animate-in fade-in duration-500">
           {children}
         </div>
-
       </div>
     </AdminSalonContext.Provider>
   )

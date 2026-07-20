@@ -21,6 +21,7 @@ export default function SalonPage() {
   const [availableSlots, setAvailableSlots] = useState<{time: string, isBooked: boolean}[]>([])
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
+  const [customerNotes, setCustomerNotes] = useState('') // Opmerkingen-state toegevoegd
   const [isBooking, setIsBooking] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -38,7 +39,6 @@ export default function SalonPage() {
         setSalon(salonData)
         const [servRes, empRes] = await Promise.all([
           supabase.from('services').select('*').eq('salon_id', salonData.id),
-          // HIER IS DE FILTER TOEGEVOEGD: alleen actieve medewerkers
           supabase.from('employees').select('*').eq('salon_id', salonData.id).eq('is_active', true)
         ])
         setServices(servRes.data || [])
@@ -50,17 +50,19 @@ export default function SalonPage() {
   }, [slug])
 
   useEffect(() => {
-    if (selectedEmp && selectedServices.length > 0) fetchAvailableSlots()
-  }, [selectedEmp, selectedDate, selectedServices])
+    if (selectedEmp && selectedServices.length > 0 && step === 4) {
+      fetchAvailableSlots()
+    }
+  }, [selectedEmp, selectedDate, selectedServices, step])
 
   const fetchAvailableSlots = async () => {
     const dayOfWeek = new Date(selectedDate).getDay()
     const workingDays = selectedEmp.working_days || []
     if (workingDays.length > 0 && !workingDays.includes(dayOfWeek)) {
-      setAvailableSlots([]); return
+      setAvailableSlots([])
+      return
     }
 
-    // Haal boekingen op voor de specifieke dag
     const { data: bookedSlots } = await supabase
       .from('bookings')
       .select('booking_time, total_duration')
@@ -125,7 +127,6 @@ export default function SalonPage() {
     
     setIsBooking(true)
     
-    // Bereken de datum en tijd
     const [hours, minutes] = selectedSlot.split(':').map(Number)
     const bookingDate = new Date(selectedDate)
     bookingDate.setHours(hours, minutes, 0, 0)
@@ -133,7 +134,6 @@ export default function SalonPage() {
     const serviceNamesString = selectedServices.map(s => s.name).join(' + ')
 
     try {
-      // 1. Opslaan in de database via de service
       const newBooking = await bookingService.createBooking({
         salon_id: salon.id, 
         employee_id: selectedEmp.id,
@@ -143,10 +143,10 @@ export default function SalonPage() {
         status: 'confirmed',
         service_names: serviceNamesString,
         total_price: totalPrice,
-        total_duration: totalDuration 
+        total_duration: totalDuration,
+        notes: customerNotes // Meegestuurd naar database
       })
 
-      // 2. Als de boeking is gelukt, stuur de bevestigingsmail met het ID van de boeking mee
       if (newBooking && newBooking.id) {
         await sendBookingConfirmation({
           to: customerEmail,
@@ -154,10 +154,10 @@ export default function SalonPage() {
           serviceName: serviceNamesString,
           employeeName: selectedEmp.name,
           bookingTime: bookingDate.toISOString(),
-          bookingId: newBooking.id // Dit ID zorgt dat de knop naar de juiste boeking linkt
+          bookingId: newBooking.id,
+          notes: customerNotes,
         })
         
-        // Ga naar de succes-stap
         setStep(6)
       } else {
         alert('Er ging iets mis bij het genereren van de boeking.')
@@ -250,7 +250,15 @@ export default function SalonPage() {
                 )
               })}
             </div>
-            <button onClick={() => setStep(4)} className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black mt-8 uppercase tracking-widest text-[10px]">Tijden laden</button>
+            <button 
+              onClick={() => {
+                fetchAvailableSlots()
+                setStep(4)
+              }} 
+              className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black mt-8 uppercase tracking-widest text-[10px]"
+            >
+              Tijden laden
+            </button>
           </div>
         )}
 
@@ -261,11 +269,22 @@ export default function SalonPage() {
             <h1 className="text-4xl font-black mb-2 uppercase italic tracking-tighter text-left">Tijd</h1>
             <p className="text-slate-400 mb-8 font-bold text-[10px] uppercase tracking-widest italic text-left">{totalDuration} min vrij nodig</p>
             <div className="grid grid-cols-3 gap-3">
-              {availableSlots.map((slot) => (
-                <button key={slot.time} onClick={() => { setSelectedSlot(slot.time); setStep(5); }} className="py-5 rounded-[1.5rem] font-black text-sm border-2 bg-white border-slate-100 hover:border-black transition-all shadow-sm">
-                  {slot.time}
-                </button>
-              ))}
+              {availableSlots.map((slot) => {
+                const isSelected = selectedSlot === slot.time
+                return (
+                  <button 
+                    key={slot.time} 
+                    onClick={() => { setSelectedSlot(slot.time); setStep(5); }} 
+                    className={`py-5 rounded-[1.5rem] font-black text-sm border-2 transition-all shadow-sm ${
+                      isSelected 
+                        ? 'bg-black text-white border-black scale-105 shadow-md' 
+                        : 'bg-white border-slate-100 hover:border-black text-slate-900'
+                    }`}
+                  >
+                    {slot.time}
+                  </button>
+                )
+              })}
             </div>
             {availableSlots.length === 0 && <p className="text-center p-12 text-slate-300 italic">Geen plek beschikbaar voor deze duur.</p>}
           </div>
@@ -284,6 +303,16 @@ export default function SalonPage() {
              <div className="space-y-4">
                 <input type="text" placeholder="Naam" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all" />
                 <input type="email" placeholder="E-mail" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all" />
+                
+                {/* Opmerkingenveld toegevoegd */}
+                <textarea 
+                  placeholder="Eventuele opmerkingen (optioneel)" 
+                  value={customerNotes} 
+                  onChange={(e) => setCustomerNotes(e.target.value)} 
+                  rows={3}
+                  className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all resize-none" 
+                />
+                
                 <button onClick={confirmBooking} disabled={isBooking} className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black uppercase tracking-widest text-[10px] shadow-2xl mt-4">{isBooking ? 'Verwerken...' : 'Nu Boeken'}</button>
              </div>
           </div>

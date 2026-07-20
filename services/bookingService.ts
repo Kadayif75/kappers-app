@@ -34,9 +34,10 @@ export const bookingService = {
           salon_id: bookingData.salon_id,
           employee_id: bookingData.employee_id,
           status: 'confirmed',
-          service_names: bookingData.service_names, // Matcht met jouw image_1bb6d1.png
+          service_names: bookingData.service_names, 
           total_price: bookingData.total_price,
-          total_duration: bookingData.total_duration
+          total_duration: bookingData.total_duration,
+          notes: bookingData.notes // <-- HIER TOEGEVOEGD: Schrijft de opmerking nu wél naar de database
         }])
         .select()
         .single()

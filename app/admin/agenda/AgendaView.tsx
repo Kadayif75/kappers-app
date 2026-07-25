@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { bookingService } from '@/services/bookingService'
 import { createClient } from '@/lib/supabase/client'
 
@@ -11,22 +11,22 @@ export default function AgendaView({ salonId }: { salonId: string }) {
 
   const supabase = createClient()
 
-  // Functie om de lijst met boekingen te laden
-  const loadBookings = async () => {
+  // Functie om de lijst met boekingen voor de specifieke salon te laden
+  const loadBookings = useCallback(async () => {
     try {
-      const data = await bookingService.getAllBookings()
+      const data = await bookingService.getAllBookings(salonId) // 👈 Geef salonId mee
       setBookings(data || [])
     } catch (e) {
       console.error("Fout bij laden boekingen:", e)
     }
-  }
+  }, [salonId])
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true)
         
-        // 1. Haal de eerste keer alles op
+        // 1. Haal de boekingen van de actieve salon op
         await loadBookings()
         
         // 2. Haal medewerkers op gefilterd op de actieve salon
@@ -44,26 +44,26 @@ export default function AgendaView({ salonId }: { salonId: string }) {
       } catch (error) {
         console.error("Algemene fout in fetchData:", error)
       } finally {
-        // Dit zorgt ervoor dat het laden ALTIJD stopt, ook bij lege tabellen of fouten
         setLoading(false)
       }
     }
 
     fetchData()
 
-    // 2. Realtime kanaal opzetten
+    // 3. Realtime kanaal afgeschermd op salon_id
     const channel = supabase
-      .channel('db-changes')
+      .channel(`db-changes-salon-${salonId}`)
       .on(
         'postgres_changes',
         {
-          event: '*', // Luister naar ALLES (nieuwe boeking, verwijderen, aanpassen)
+          event: '*', 
           schema: 'public',
           table: 'bookings',
+          filter: `salon_id=eq.${salonId}` // 👈 Filter realtime updates per salon
         },
         (payload) => {
-          console.log('Realtime update ontvangen:', payload)
-          loadBookings() // Ververs de lijst direct
+          console.log('Realtime update ontvangen voor deze salon:', payload)
+          loadBookings() 
         }
       )
       .subscribe()
@@ -72,7 +72,7 @@ export default function AgendaView({ salonId }: { salonId: string }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [salonId]) // salonId toegevoegd als dependency voor het geval je switcht
+  }, [salonId, loadBookings])
 
   // Filter logica
   const filtered = bookings.filter(b => 
@@ -93,7 +93,7 @@ export default function AgendaView({ salonId }: { salonId: string }) {
   )
 
   return (
-    <main className="p-8 max-w-[1400px] mx-auto bg-[#F8FAFC] min-h-screen">
+    <main className="p-8 max-w-[1400px] mx-auto bg-[#F8FAFC] min-h-screen w-full">
       
       {/* STATS SECTIE */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
@@ -141,10 +141,11 @@ export default function AgendaView({ salonId }: { salonId: string }) {
       </div>
 
       {/* TABEL */}
-      <div className="bg-white rounded-[3rem] shadow-sm border border-slate-50 overflow-hidden">
-        <table className="w-full text-left">
+      <div className="bg-white rounded-[3rem] shadow-sm border border-slate-50 overflow-hidden w-full">
+        <table className="w-full text-left table-auto">
           <thead className="bg-slate-50/30">
             <tr>
+              <th className="p-8 text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Datum</th>
               <th className="p-8 text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Tijdstip</th>
               <th className="p-8 text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Klantgegevens</th>
               <th className="p-8 text-[9px] font-black uppercase tracking-[0.2em] text-slate-400">Behandeling</th>
@@ -154,11 +155,14 @@ export default function AgendaView({ salonId }: { salonId: string }) {
           <tbody className="divide-y divide-slate-50">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={4} className="p-20 text-center text-slate-300 italic font-medium">Geen boekingen gevonden voor dit filter.</td>
+                <td colSpan={5} className="p-20 text-center text-slate-300 italic font-medium">Geen boekingen gevonden voor dit filter.</td>
               </tr>
             ) : (
               filtered.map(b => (
                 <tr key={b.id} className="group hover:bg-slate-50/50 transition-all">
+                  <td className="p-8 text-xl font-black uppercase tracking-tight text-slate-400 group-hover:text-black transition-colors">
+                    {new Date(b.booking_time).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}
+                  </td>
                   <td className="p-8 text-4xl font-black italic tracking-tighter text-black">
                     {new Date(b.booking_time).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })}
                   </td>

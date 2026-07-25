@@ -3,8 +3,8 @@ import { createClient } from '@/lib/supabase/client'
 const supabase = createClient()
 
 export const bookingService = {
-  // Haal alle boekingen op zonder de 'services' relatie
-  async getAllBookings() {
+  // Haal alleen de boekingen op van de specifieke salon
+  async getAllBookings(salonId: string) {
     try {
       const { data, error } = await supabase
         .from('bookings')
@@ -12,6 +12,7 @@ export const bookingService = {
           *,
           employees ( name )
         `)
+        .eq('salon_id', salonId) // 👈 Filtert nu strikt op salon!
         .order('booking_time', { ascending: true })
 
       if (error) throw error
@@ -37,7 +38,7 @@ export const bookingService = {
           service_names: bookingData.service_names, 
           total_price: bookingData.total_price,
           total_duration: bookingData.total_duration,
-          notes: bookingData.notes // <-- HIER TOEGEVOEGD: Schrijft de opmerking nu wél naar de database
+          notes: bookingData.notes
         }])
         .select()
         .single()

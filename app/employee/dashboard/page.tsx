@@ -11,6 +11,8 @@ interface BookingRow {
   notes: string | null
 }
 
+const BESCHIKBARE_DAGEN = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
+
 export default async function EmployeeDashboardPage({
   searchParams,
 }: {
@@ -26,10 +28,10 @@ export default async function EmployeeDashboardPage({
     redirect('/login')
   }
 
-  // 2. Haal de medewerkergegevens op
+  // 2. Haal de medewerkergegevens op (inclusief work_days)
   const { data: empData, error: empError } = await supabase
     .from('employees')
-    .select('id, name, start_time, end_time')
+    .select('id, name, start_time, end_time, work_days')
     .eq('user_id', user.id)
     .single()
 
@@ -41,7 +43,10 @@ export default async function EmployeeDashboardPage({
     )
   }
 
-  // 3. Haal de boekingen op (inclusief notes)
+  // Zorg dat de huidige werkdagen veilig als array worden uitgelezen
+  const huidigeWerkdagen = Array.isArray(empData.work_days) ? empData.work_days : []
+
+  // 3. Haal de boekingen op
   const { data: aptData, error: aptError } = await supabase
     .from('bookings')
     .select('id, booking_time, customer_name, notes')
@@ -51,7 +56,7 @@ export default async function EmployeeDashboardPage({
     console.error('Fout bij ophalen boekingen:', aptError.message)
   }
 
-  // 4. Transformeer de boekingen naar FullCalendar formaat en stuur de extendedProps mee
+  // 4. Transformeer de boekingen naar FullCalendar formaat
   const formattedEvents = ((aptData as BookingRow[]) || []).map((apt) => {
     const startDate = new Date(apt.booking_time)
     const endDate = new Date(startDate.getTime() + 50 * 60 * 1000)
@@ -85,12 +90,10 @@ export default async function EmployeeDashboardPage({
       
       {/* GLOBAL HEADER & NAVIGATION */}
       <header className="w-full bg-white border-b border-slate-200/80 px-12 py-5 flex items-center justify-between sticky top-0 z-50">
-        {/* Logo */}
         <div className="font-black italic uppercase tracking-wider text-sm text-slate-900 select-none">
           TEST.
         </div>
         
-        {/* Navigatie */}
         <div className="flex gap-8">
           <Link 
             href="?tab=agenda" 
@@ -110,7 +113,6 @@ export default async function EmployeeDashboardPage({
           </Link>
         </div>
 
-        {/* Logout */}
         <form action={handleLogout}>
           <button 
             type="submit" 
@@ -121,7 +123,7 @@ export default async function EmployeeDashboardPage({
         </form>
       </header>
 
-      {/* DYNAMIC CONTENT CONTAINER (breedte aangepast naar max-w-full) */}
+      {/* DYNAMIC CONTENT CONTAINER */}
       <main className="w-full max-w-full px-12 py-6 md:py-12 flex flex-col gap-6">
         
         {activeTab === 'agenda' ? (
@@ -171,15 +173,23 @@ export default async function EmployeeDashboardPage({
                 const newName = formData.get('name') as string
                 const startTime = formData.get('start_time') as string
                 const endTime = formData.get('end_time') as string
+                
+                // Vang alle geselecteerde werkdagen op als schone array van strings
+                const selectedDays = formData.getAll('work_days').map(String)
 
-                await supabaseServer
+                const { error: updateError } = await supabaseServer
                   .from('employees')
                   .update({ 
                     name: newName,
                     start_time: startTime,
-                    end_time: endTime
+                    end_time: endTime,
+                    work_days: selectedDays
                   })
                   .eq('id', empData.id)
+
+                if (updateError) {
+                  console.error('Fout bij updaten profiel:', updateError.message)
+                }
 
                 revalidatePath('/employee/dashboard')
               }} className="flex flex-col gap-5">
@@ -194,6 +204,35 @@ export default async function EmployeeDashboardPage({
                     defaultValue={empData.name} 
                     className="w-full bg-slate-50/50 border border-slate-200/60 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:outline-none focus:border-black transition" 
                   />
+                </div>
+
+                {/* WERKDAGEN SELECTIE */}
+                <div>
+                  <label className="block text-[10px] font-black italic uppercase tracking-wider text-slate-400 mb-2">
+                    Werkdagen
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {BESCHIKBARE_DAGEN.map((dag) => {
+                      const isGeselecteerd = huidigeWerkdagen.includes(dag)
+                      return (
+                        <label 
+                          key={dag} 
+                          className="relative cursor-pointer select-none"
+                        >
+                          <input 
+                            type="checkbox"
+                            name="work_days"
+                            value={dag}
+                            defaultChecked={isGeselecteerd}
+                            className="sr-only peer"
+                          />
+                          <div className="px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all bg-slate-50 border border-slate-200/60 text-slate-400 hover:bg-slate-100 peer-checked:bg-black peer-checked:border-black peer-checked:text-white peer-checked:shadow-sm">
+                            {dag}
+                          </div>
+                        </label>
+                      )
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

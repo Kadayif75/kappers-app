@@ -3,9 +3,10 @@ import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
 import { useAdminSalon } from '@/app/admin/layout'; // Context uit je layout
 
-// We halen het argument 'salonId' hier weg, de hook regelt het nu intern!
-export const useServices = () => {
-  const { salonId } = useAdminSalon(); // Haal direct het ingelogde salonId op
+// Accept optional salonId parameter for flexibility while keeping context fallback
+export const useServices = (salonIdParam?: string) => {
+  const { salonId: contextSalonId } = useAdminSalon();
+  const salonId = salonIdParam || contextSalonId;
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 

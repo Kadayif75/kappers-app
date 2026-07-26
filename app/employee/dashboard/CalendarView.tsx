@@ -14,7 +14,13 @@ export default function CalendarView({ calendarRef, appointments }: CalendarView
   const [activeView, setActiveView] = useState('timeGridWeek')
 
   // State voor de custom modal
-  const [modalData, setModalData] = useState<{ name: string; notes: string } | null>(null)
+  const [modalData, setModalData] = useState<{ 
+    name: string
+    notes: string
+    serviceNames: string
+    totalPrice?: number | null
+    totalDuration?: number | null
+  } | null>(null)
 
   useEffect(() => {
     setIsMounted(true)
@@ -58,10 +64,16 @@ export default function CalendarView({ calendarRef, appointments }: CalendarView
         eventClick: (info: any) => {
           const notes = info.event.extendedProps?.notes
           const customerName = info.event.extendedProps?.customerName
+          const serviceNames = info.event.extendedProps?.serviceNames
+          const totalPrice = info.event.extendedProps?.totalPrice
+          const totalDuration = info.event.extendedProps?.totalDuration
 
           setModalData({ 
             name: customerName || 'Klant', 
-            notes: notes || 'Geen opmerking achtergelaten voor deze afspraak.' 
+            notes: notes || 'Geen opmerking achtergelaten voor deze afspraak.',
+            serviceNames: serviceNames || 'Geen specifieke diensten vermeld.',
+            totalPrice,
+            totalDuration
           })
         },
         eventContent: (eventInfo: any) => {
@@ -140,17 +152,49 @@ export default function CalendarView({ calendarRef, appointments }: CalendarView
           >
             <div>
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">
-                Opmerking bij afspraak
+                Afspraak Details
               </span>
               <h3 className="text-2xl font-black italic uppercase text-slate-900 tracking-wide">
                 {modalData.name}
               </h3>
             </div>
             
-            <div className="bg-slate-50 border border-slate-100 p-5 rounded-2xl">
-              <p className="text-sm font-bold text-slate-700 leading-relaxed italic">
-                "{modalData.notes}"
-              </p>
+            {/* GESELECTEERDE DIENSTEN */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                ✂️ Geselecteerde Dienst(en)
+              </span>
+              <div className="bg-slate-900 text-white p-5 rounded-2xl flex flex-col gap-3 shadow-sm">
+                <span className="text-sm font-black italic uppercase tracking-wide leading-snug">
+                  {modalData.serviceNames}
+                </span>
+                {(modalData.totalPrice != null || modalData.totalDuration != null) && (
+                  <div className="flex items-center gap-4 text-[11px] font-bold text-slate-300 pt-2 border-t border-slate-800">
+                    {modalData.totalDuration && (
+                      <span className="flex items-center gap-1">
+                        ⏱️ {modalData.totalDuration} min
+                      </span>
+                    )}
+                    {modalData.totalPrice != null && (
+                      <span className="flex items-center gap-1">
+                        💶 €{modalData.totalPrice}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* OPMERKINGEN */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                💬 Opmerking van klant
+              </span>
+              <div className="bg-slate-50 border border-slate-100 p-4 rounded-2xl">
+                <p className="text-sm font-bold text-slate-700 leading-relaxed italic">
+                  "{modalData.notes}"
+                </p>
+              </div>
             </div>
 
             <button 

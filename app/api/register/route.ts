@@ -2,16 +2,21 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-)
-
-// Initialiseer Resend met je API key
-const resend = new Resend(process.env.RESEND_API_KEY)
-
 export async function POST(request: Request) {
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+
+    if (!supabaseUrl || !serviceRoleKey || supabaseUrl.includes('your-project-id')) {
+      return NextResponse.json(
+        { error: 'Serverconfiguratiefout: NEXT_PUBLIC_SUPABASE_URL of SUPABASE_SERVICE_ROLE_KEY ontbreekt of is ongeldig in .env.local' },
+        { status: 500 }
+      )
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+    const resend = new Resend(process.env.RESEND_API_KEY)
+
     const body = await request.json()
     const { 
       firstName, 
@@ -35,6 +40,7 @@ export async function POST(request: Request) {
     })
 
     if (authError) {
+      console.error("Supabase Auth error details:", authError)
       return NextResponse.json({ error: `Auth fout: ${authError.message}` }, { status: 400 })
     }
 

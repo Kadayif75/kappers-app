@@ -2,11 +2,18 @@ import { NextResponse } from 'next/server'
 import { Resend } from 'resend'
 
 // Zorg dat je NEXT_PUBLIC_BASE_URL (bijv. http://localhost:3000) en RESEND_API_KEY in je .env.local staan
-const resend = new Resend(process.env.RESEND_API_KEY)
-const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-
 export async function POST(request: Request) {
   try {
+    const apiKey = process.env.RESEND_API_KEY?.trim()
+    if (!apiKey) {
+      console.error("Fout: RESEND_API_KEY ontbreekt in .env.local")
+      return NextResponse.json({ error: 'RESEND_API_KEY ontbreekt in .env.local' }, { status: 500 })
+    }
+
+    const resend = new Resend(apiKey)
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'barbr.pw <noreply@barbr.pw>'
+
     const { email, name, token } = await request.json()
 
     if (!email || !name || !token) {
@@ -17,7 +24,7 @@ export async function POST(request: Request) {
 
     // Stuur de mail via Resend
     const { data, error } = await resend.emails.send({
-      from: 'Salon Beheer <onboarding@resend.dev>', // Vervang dit later door je eigen geverifieerde domein
+      from: fromEmail,
       to: email,
       subject: 'Uitnodiging: Word kapper bij onze salon!',
       html: `

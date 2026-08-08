@@ -124,7 +124,9 @@ export default function TeamView({ salonId }: { salonId: string }) {
         })
 
         if (!res.ok) {
-          console.error('E-mail verzenden via API mislukt, maar uitnodiging staat in database.')
+          const errData = await res.json().catch(() => ({}))
+          console.error('E-mail verzenden via API mislukt:', errData.error || res.statusText)
+          alert(`Fout bij versturen uitnodigingsmail: ${errData.error || 'Check je .env.local / server logs'}`)
         }
 
         setIsModalOpen(false)

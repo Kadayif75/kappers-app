@@ -104,8 +104,10 @@ export async function POST(request: Request) {
             // De link waar de medewerker op gaat klikken om zijn account te activeren
             const inviteLink = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/invite?token=${invite.token}`
 
-            await resend.emails.send({
-              from: 'Salon Agenda <onboarding@resend.dev>', // Gebruik onboarding@resend.dev voor test-accounts
+            const fromEmail = process.env.RESEND_FROM_EMAIL || 'barbr.pw <noreply@barbr.pw>'
+
+            const { data: resendData, error: resendError } = await resend.emails.send({
+              from: fromEmail,
               to: invite.email,
               subject: `Uitnodiging voor ${salonName}`,
               html: `
@@ -118,6 +120,9 @@ export async function POST(request: Request) {
                 </div>
               `
             })
+            if (resendError) {
+              console.error(`Resend fout bij mailen naar ${invite.email}:`, resendError)
+            }
           } catch (emailErr) {
             console.error(`Mail sturen naar ${invite.email} mislukt:`, emailErr)
           }

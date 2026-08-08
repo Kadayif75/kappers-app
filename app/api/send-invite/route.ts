@@ -1,5 +1,23 @@
-import { NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import dns from 'dns/promises'
+
+async function isValidEmailDomain(email: string): Promise<{ valid: boolean; reason?: string }> {
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+  if (!emailRegex.test(email)) {
+    return { valid: false, reason: 'Ongeldig e-mailadres formaat (bijv. naam@domein.nl).' }
+  }
+
+  const domain = email.split('@')[1]
+  try {
+    const mx = await dns.resolveMx(domain)
+    if (!mx || mx.length === 0) {
+      return { valid: false, reason: `Het domein '@${domain}' kan geen e-mails ontvangen.` }
+    }
+  } catch {
+    return { valid: false, reason: `Het domeindomein '@${domain}' bestaat niet of heeft geen actieve mailserver.` }
+  }
+
+  return { valid: true }
+}
 
 // Zorg dat je NEXT_PUBLIC_BASE_URL (bijv. http://localhost:3000) en RESEND_API_KEY in je .env.local staan
 export async function POST(request: Request) {
@@ -18,6 +36,12 @@ export async function POST(request: Request) {
 
     if (!email || !name || !token) {
       return NextResponse.json({ error: 'Ontbrekende gegevens' }, { status: 400 })
+    }
+
+    // E-mail & Domein verificatie
+    const emailCheck = await isValidEmailDomain(email.trim().toLowerCase())
+    if (!emailCheck.valid) {
+      return NextResponse.json({ error: emailCheck.reason }, { status: 400 })
     }
 
     const inviteLink = `${baseUrl}/invite?token=${token}`

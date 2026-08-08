@@ -1,6 +1,26 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
+import dns from 'dns/promises'
+
+async function isValidEmailDomain(email: string): Promise<{ valid: boolean; reason?: string }> {
+  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+  if (!emailRegex.test(email)) {
+    return { valid: false, reason: `Ongeldig e-mailadres formaat (${email}).` }
+  }
+
+  const domain = email.split('@')[1]
+  try {
+    const mx = await dns.resolveMx(domain)
+    if (!mx || mx.length === 0) {
+      return { valid: false, reason: `Het e-maildomein '@${domain}' heeft geen actieve mailserver.` }
+    }
+  } catch {
+    return { valid: false, reason: `Het e-maildomein '@${domain}' bestaat niet of kan geen e-mails ontvangen.` }
+  }
+
+  return { valid: true }
+}
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +50,24 @@ export async function POST(request: Request) {
       kvkNumber, 
       employees 
     } = body
+
+    // 0. E-mail en domein controle
+    const ownerEmailCheck = await isValidEmailDomain(email?.trim()?.toLowerCase())
+    if (!ownerEmailCheck.valid) {
+      return NextResponse.json({ error: ownerEmailCheck.reason }, { status: 400 })
+    }
+
+    if (employees && Array.isArray(employees)) {
+      for (const emp of employees) {
+        if (emp.email) {
+          const empEmailCheck = await isValidEmailDomain(emp.email.trim().toLowerCase())
+          if (!empEmailCheck.valid) {
+            return NextResponse.json({ error: `Medewerker '${emp.name}': ${empEmailCheck.reason}` }, { status: 400 })
+          }
+        }
+      }
+    }
+
 
     // 1. Maak de Admin User aan in Supabase Auth
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({

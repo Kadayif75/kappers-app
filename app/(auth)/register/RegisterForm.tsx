@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import PhoneInput, { validatePhoneNumber } from '@/components/PhoneInput'
 
 export default function RegisterForm() {
   const router = useRouter()
@@ -29,14 +30,87 @@ export default function RegisterForm() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData(prev => ({ ...prev, [name]: value }))
+    if (errorMsg) setErrorMsg(null) // Wis foutmelding zodra de gebruiker typt
+  }
+
+  // Hulpfunctie om schoon naar een volgende/vorige stap te navigeren
+  const goToStep = (targetStep: number) => {
+    setErrorMsg(null)
+    setStep(targetStep)
+  }
+
+  // Validatie voor Stap 1 (Accountgegevens)
+  const validateStep1 = () => {
+    if (!formData.firstName.trim()) {
+      setErrorMsg('Vul je voornaam in.')
+      return
+    }
+    if (!formData.lastName.trim()) {
+      setErrorMsg('Vul je achternaam in.')
+      return
+    }
+    if (!formData.email.trim()) {
+      setErrorMsg('Vul je e-mailadres in.')
+      return
+    }
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+    if (!emailRegex.test(formData.email.trim())) {
+      setErrorMsg('Vul een geldig e-mailadres in (bijv. naam@domein.nl).')
+      return
+    }
+    if (!formData.password || formData.password.length < 6) {
+      setErrorMsg('Het wachtwoord moet minimaal 6 tekens bevatten.')
+      return
+    }
+    goToStep(2)
+  }
+
+  // Validatie voor Stap 2 (Salon & Bedrijfsgegevens)
+  const validateStep2 = () => {
+    if (!formData.salonName.trim()) {
+      setErrorMsg('Vul de naam van de salon in.')
+      return
+    }
+    if (!formData.slug.trim()) {
+      setErrorMsg('Vul een unieke URL-link (slug) in.')
+      return
+    }
+    
+    // Telefoonnummer valideren op basis van gekozen land
+    const phoneCheck = validatePhoneNumber(formData.country, formData.phoneNumber)
+    if (!phoneCheck.valid) {
+      setErrorMsg(phoneCheck.reason || 'Vul een geldig telefoonnummer in.')
+      return
+    }
+
+    // Geformatteerd E.164 nummer opslaan (bijv. +31612345678)
+    if (phoneCheck.formatted) {
+      setFormData(prev => ({ ...prev, phoneNumber: phoneCheck.formatted! }))
+    }
+
+    goToStep(3)
   }
 
   // Medewerker toevoegen aan de tijdelijke lijst
   const addEmployee = () => {
-    if (!newEmpName || !newEmpEmail) return
-    setEmployees(prev => [...prev, { name: newEmpName, email: newEmpEmail }])
+    if (!newEmpName.trim()) {
+      setErrorMsg('Vul de naam van de medewerker in.')
+      return
+    }
+    if (!newEmpEmail.trim()) {
+      setErrorMsg('Vul het e-mailadres van de medewerker in.')
+      return
+    }
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+    if (!emailRegex.test(newEmpEmail.trim())) {
+      setErrorMsg('Vul een geldig e-mailadres in voor de medewerker.')
+      return
+    }
+
+    setEmployees(prev => [...prev, { name: newEmpName.trim(), email: newEmpEmail.trim() }])
     setNewEmpName('')
     setNewEmpEmail('')
+    setErrorMsg(null)
   }
 
   // Medewerker verwijderen uit de tijdelijke lijst
@@ -123,7 +197,7 @@ export default function RegisterForm() {
               <label className="text-xs font-semibold text-slate-600 block mb-1">Wachtwoord</label>
               <input type="password" name="password" value={formData.password} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" placeholder="Minimaal 6 tekens" required />
             </div>
-            <button type="button" onClick={() => formData.firstName && formData.lastName && formData.email && formData.password ? setStep(2) : setErrorMsg('Vul alle velden in.')} className="w-full bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all mt-4">
+            <button type="button" onClick={validateStep1} className="w-full bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all mt-4">
               Volgende stap
             </button>
           </div>
@@ -141,20 +215,24 @@ export default function RegisterForm() {
               <label className="text-xs font-semibold text-slate-600 block mb-1">Unieke URL-link (slug)</label>
               <input type="text" name="slug" value={formData.slug} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" placeholder="bijv. barbier-centraal" required />
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-600 block mb-1">Land</label>
-                <select name="country" value={formData.country} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900 font-medium">
-                  <option value="NL">Nederland</option>
-                  <option value="BE">België</option>
-                  <option value="DE">Duitsland</option>
-                </select>
-              </div>
-              <div className="col-span-2">
-                <label className="text-xs font-semibold text-slate-600 block mb-1">Telefoonnummer</label>
-                <input type="tel" name="phoneNumber" value={formData.phoneNumber} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" placeholder="+31 6 12345678" required />
-              </div>
+            
+            <div>
+              <label className="text-xs font-semibold text-slate-600 block mb-1">Land & Telefoonnummer</label>
+              <PhoneInput
+                countryCode={formData.country}
+                phoneNumber={formData.phoneNumber}
+                onCountryChange={(code) => {
+                  setFormData(prev => ({ ...prev, country: code }))
+                  if (errorMsg) setErrorMsg(null)
+                }}
+                onPhoneChange={(phone) => {
+                  setFormData(prev => ({ ...prev, phoneNumber: phone }))
+                  if (errorMsg) setErrorMsg(null)
+                }}
+                error={!!errorMsg && errorMsg.includes('Telefoonnummer')}
+              />
             </div>
+
             <div>
               <label className="text-xs font-semibold text-slate-600 block mb-1">
                 {formData.country === 'NL' ? 'KvK-nummer (Optioneel)' : formData.country === 'BE' ? 'Ondernemingsnummer (Optioneel)' : 'Handelsregisternummer (Optioneel)'}
@@ -162,8 +240,8 @@ export default function RegisterForm() {
               <input type="text" name="kvkNumber" value={formData.kvkNumber} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" />
             </div>
             <div className="flex gap-4 mt-4">
-              <button type="button" onClick={() => setStep(1)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all">Terug</button>
-              <button type="button" onClick={() => formData.salonName && formData.slug && formData.phoneNumber ? setStep(3) : setErrorMsg('Vul alle verplichte velden in.')} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all">Volgende stap</button>
+              <button type="button" onClick={() => goToStep(1)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all">Terug</button>
+              <button type="button" onClick={validateStep2} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all">Volgende stap</button>
             </div>
           </div>
         )}
@@ -176,8 +254,8 @@ export default function RegisterForm() {
             
             <div className="p-4 border border-slate-100 rounded-xl bg-slate-50/50 space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <input type="text" placeholder="Naam kapper" value={newEmpName} onChange={(e) => setNewEmpName(e.target.value)} className="border border-slate-200 rounded-xl p-2.5 text-sm bg-white outline-none" />
-                <input type="email" placeholder="E-mailadres" value={newEmpEmail} onChange={(e) => setNewEmpEmail(e.target.value)} className="border border-slate-200 rounded-xl p-2.5 text-sm bg-white outline-none" />
+                <input type="text" placeholder="Naam kapper" value={newEmpName} onChange={(e) => { setNewEmpName(e.target.value); if (errorMsg) setErrorMsg(null); }} className="border border-slate-200 rounded-xl p-2.5 text-sm bg-white outline-none" />
+                <input type="email" placeholder="E-mailadres" value={newEmpEmail} onChange={(e) => { setNewEmpEmail(e.target.value); if (errorMsg) setErrorMsg(null); }} className="border border-slate-200 rounded-xl p-2.5 text-sm bg-white outline-none" />
               </div>
               <button type="button" onClick={addEmployee} className="w-full bg-slate-100 text-slate-900 p-2 rounded-xl font-bold text-xs hover:bg-slate-200 transition-all">+ Voeg toe aan lijst</button>
             </div>
@@ -198,8 +276,8 @@ export default function RegisterForm() {
             )}
 
             <div className="flex gap-4 mt-4">
-              <button type="button" onClick={() => setStep(2)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all">Terug</button>
-              <button type="button" onClick={() => setStep(4)} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all">Naar overzicht</button>
+              <button type="button" onClick={() => goToStep(2)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all">Terug</button>
+              <button type="button" onClick={() => goToStep(4)} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all">Naar overzicht</button>
             </div>
           </div>
         )}
@@ -216,7 +294,7 @@ export default function RegisterForm() {
             </div>
 
             <div className="flex gap-4 mt-4">
-              <button type="button" disabled={loading} onClick={() => setStep(3)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all disabled:opacity-50">Terug</button>
+              <button type="button" disabled={loading} onClick={() => goToStep(3)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all disabled:opacity-50">Terug</button>
               <button type="button" disabled={loading} onClick={handleSubmit} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 flex justify-center items-center">
                 {loading ? 'Salon aanmaken...' : 'Start mijn salon'}
               </button>

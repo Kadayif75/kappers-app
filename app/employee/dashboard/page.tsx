@@ -154,7 +154,7 @@ export default async function EmployeeDashboardPage({
               </p>
             </div>
             <div className="w-full">
-              <CalendarView appointments={formattedEvents} calendarRef={null} />
+              <CalendarView appointments={formattedEvents} calendarRef={null} employeeId={empData.id} />
             </div>
           </>
         ) : (

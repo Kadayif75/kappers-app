@@ -34,7 +34,13 @@ export async function POST(request: Request) {
       )
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    })
     const resend = new Resend(process.env.RESEND_API_KEY)
 
     const body = await request.json()
@@ -74,11 +80,14 @@ export async function POST(request: Request) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { first_name: firstName, last_name: lastName }
+      user_metadata: { first_name: firstName, last_name: lastName },
     })
 
     if (authError) {
-      console.error("Supabase Auth error details:", authError)
+      console.error('Supabase Auth fout:', authError)
+      if ((authError as any).code === 'already_exists') {
+        return NextResponse.json({ error: 'Er bestaat al een gebruiker met dit e-mailadres.' }, { status: 400 })
+      }
       return NextResponse.json({ error: `Auth fout: ${authError.message}` }, { status: 400 })
     }
 

@@ -1,17 +1,97 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
+import { createClient } from '@/lib/supabase/client'
 
 interface CalendarViewProps {
-  calendarRef: any
+  calendarRef?: any
   appointments: any[]
+  employeeId?: number | string
 }
 
-export default function CalendarView({ calendarRef, appointments }: CalendarViewProps) {
+export default function CalendarView({ calendarRef, appointments: initialAppointments, employeeId }: CalendarViewProps) {
   const [isMounted, setIsMounted] = useState(false)
+  const [appointments, setAppointments] = useState<any[]>(initialAppointments)
   const containerRef = useRef<HTMLDivElement>(null)
   const localRef = useRef<any>(null)
   const [currentTitle, setCurrentTitle] = useState('')
   const [activeView, setActiveView] = useState('timeGridWeek')
+  const supabase = createClient()
+
+  // Update locale state als props veranderen
+  useEffect(() => {
+    setAppointments(initialAppointments)
+  }, [initialAppointments])
+
+  // Functie om boekingen realtime opnieuw op te halen
+  const loadBookings = useCallback(async () => {
+    if (!employeeId) return
+
+    try {
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('id, booking_time, customer_name, notes, service_names, total_price, total_duration')
+        .eq('employee_id', employeeId)
+
+      if (error) {
+        console.error('Fout bij realtime herladen van boekingen:', error.message)
+        return
+      }
+
+      const formatted = (data || []).map((apt: any) => {
+        const startDate = new Date(apt.booking_time)
+        const durationMinutes = apt.total_duration || 50
+        const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000)
+
+        const displayTitle = apt.service_names 
+          ? `${apt.customer_name || 'Afspraak'} (${apt.service_names})` 
+          : (apt.customer_name || 'Afspraak')
+
+        return {
+          id: String(apt.id),
+          title: displayTitle,
+          start: startDate.toISOString(),
+          end: endDate.toISOString(),
+          extendedProps: {
+            notes: apt.notes,
+            customerName: apt.customer_name || 'Klant',
+            serviceNames: apt.service_names || 'Geen specifieke diensten vermeld',
+            totalPrice: apt.total_price,
+            totalDuration: apt.total_duration
+          }
+        }
+      })
+
+      setAppointments(formatted)
+    } catch (e) {
+      console.error('Fout bij ophalen realtime boekingen:', e)
+    }
+  }, [employeeId, supabase])
+
+  // Realtime subscription voor de specifieke medewerker
+  useEffect(() => {
+    if (!employeeId) return
+
+    const channel = supabase
+      .channel(`db-changes-employee-${employeeId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'bookings',
+          filter: `employee_id=eq.${employeeId}`
+        },
+        (payload) => {
+          console.log('Realtime boeking update voor medewerker:', payload)
+          loadBookings()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [employeeId, loadBookings, supabase])
 
   // State voor de custom modal
   const [modalData, setModalData] = useState<{ 

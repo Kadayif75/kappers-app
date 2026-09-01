@@ -1,12 +1,6 @@
 'use client'
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@supabase/supabase-js'
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-)
 
 function InviteContent() {
   const searchParams = useSearchParams()
@@ -18,30 +12,32 @@ function InviteContent() {
   const [password, setPassword] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     async function verifyToken() {
       if (!token) {
-        setErrorMsg('Geen geldige uitnodigingscode gevonden.')
+        setErrorMsg('Geen geldige uitnodigingscode gevonden in de link.')
         setLoading(false)
         return
       }
 
-      // Zoek de uitnodiging op in de database via de unieke token
-      const { data, error } = await supabase
-        .from('salon_invitations')
-        .select('*')
-        .eq('token', token)
-        .eq('status', 'pending')
-        .single()
+      try {
+        const res = await fetch(`/api/accept-invite?token=${encodeURIComponent(token)}`)
+        const data = await res.json()
 
-      if (error || !data) {
-        setErrorMsg('Deze uitnodiging is niet meer geldig of al geaccepteerd.')
-      } else {
-        setInvitation(data)
+        if (!res.ok || !data.success) {
+          setErrorMsg(data.error || 'Deze uitnodiging is niet meer geldig of al geaccepteerd.')
+        } else {
+          setInvitation(data.invitation)
+        }
+      } catch (err: any) {
+        setErrorMsg('Kon de uitnodiging niet verifiëren. Controleer je internetverbinding.')
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     }
+
     verifyToken()
   }, [token])
 
@@ -52,103 +48,115 @@ function InviteContent() {
       return
     }
 
-    setLoading(true)
+    setIsSubmitting(true)
     setErrorMsg(null)
 
     try {
-      // 1. Maak de gebruiker aan in Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: invitation.email,
-        password: password,
-        options: {
-          data: {
-            first_name: invitation.name,
-            role: 'employee'
-          },
-          emailRedirectTo: undefined 
-        }
+      const res = await fetch('/api/accept-invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: token,
+          password: password
+        })
       })
 
-      if (authError) throw new Error(authError.message)
-      if (!authData?.user?.id) throw new Error('Geen User ID ontvangen uit Supabase Auth.')
+      const data = await res.json()
 
-      // 2. AANPASSING: Update direct de status van de uitnodiging naar 'accepted'
-      // Dit zorgt ervoor dat de linkerkaart per direct verdwijnt in het admin overzicht
-      const { error: inviteUpdateError } = await supabase
-        .from('salon_invitations')
-        .update({ status: 'accepted' })
-        .eq('id', invitation.id)
-
-      if (inviteUpdateError) throw new Error(`Uitnodiging status bijwerken mislukt: ${inviteUpdateError.message}`)
-
-      // 3. Maak direct het actieve kapperprofiel aan gekoppeld aan de nieuwe user.id
-      const { error: empError } = await supabase
-        .from('employees')
-        .insert([
-          {
-            user_id: authData.user.id,
-            name: invitation.name,
-            salon_id: invitation.salon_id,
-            start_time: '09:00',
-            end_time: '18:00',
-            slot_duration: 30,
-            working_days: [1, 2, 3, 4, 5],
-            is_active: true
-          }
-        ])
-
-      if (empError) throw new Error(`Kapperprofiel aanmaken mislukt: ${empError.message}`)
-
-      // 4. Log uit om achtergrond-sessie conflicten te vermijden
-      await supabase.auth.signOut()
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Er is iets misgegaan bij het activeren van je account.')
+      }
 
       setSuccess(true)
       setTimeout(() => {
         router.push('/login')
-      }, 3000)
-
+      }, 2500)
     } catch (err: any) {
       setErrorMsg(err.message)
-      setLoading(false)
+      setIsSubmitting(false)
     }
   }
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm">Uitnodiging controleren...</div>
+  if (loading) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 font-sans">
+        <div className="text-center space-y-3">
+          <div className="w-8 h-8 border-4 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-medium text-slate-600">Uitnodiging controleren...</p>
+        </div>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900 font-sans">
-      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100">
+      <div className="w-full max-w-md bg-white p-8 rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100">
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium mb-4">
-            ⚠️ {errorMsg}
+          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold mb-6 flex items-start gap-3">
+            <span className="text-lg">⚠️</span>
+            <span>{errorMsg}</span>
           </div>
         )}
 
         {success ? (
-          <div className="text-center space-y-3">
-            <span className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold mx-auto">✓</span>
-            <h2 className="text-xl font-bold">Uitnodiging geaccepteerd!</h2>
-            <p className="text-sm text-slate-500">Je account is aangemaakt. Je wordt nu doorgestuurd naar het loginscherm...</p>
+          <div className="text-center space-y-4 py-4">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl font-black mx-auto">
+              ✓
+            </div>
+            <h2 className="text-2xl font-black italic tracking-tight uppercase">Account Geactiveerd!</h2>
+            <p className="text-sm text-slate-500">
+              Welkom bij het team! Je wordt automatisch doorgestuurd naar het loginscherm...
+            </p>
           </div>
         ) : invitation ? (
-          <form onSubmit={handleAccept} className="space-y-4">
+          <form onSubmit={handleAccept} className="space-y-5">
             <div>
-              <h2 className="text-xl font-bold tracking-tight">Uitnodiging accepteren</h2>
-              <p className="text-xs text-slate-500 mt-1">Hallo {invitation.name}, kies een wachtwoord om je account te activeren.</p>
+              <div className="inline-block bg-black text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-3">
+                Team Uitnodiging
+              </div>
+              <h2 className="text-3xl font-black italic uppercase tracking-tighter text-black">
+                Welkom, {invitation.name}!
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Kies een veilig wachtwoord om je kapperaccount te activeren.
+              </p>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 block mb-1">E-mailadres</label>
-              <input type="email" value={invitation.email} disabled className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-100 text-slate-500 outline-none cursor-not-allowed" />
+              <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-1.5 ml-1">
+                E-mailadres
+              </label>
+              <input
+                type="email"
+                value={invitation.email}
+                disabled
+                className="w-full border border-slate-200 rounded-2xl p-4 text-sm bg-slate-50 text-slate-600 font-semibold outline-none cursor-not-allowed"
+              />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 block mb-1">Kies een wachtwoord</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" placeholder="Minimaal 6 tekens" required />
+              <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-1.5 ml-1">
+                Nieuw Wachtwoord
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  if (errorMsg) setErrorMsg(null)
+                }}
+                className="w-full border border-slate-200 rounded-2xl p-4 text-sm bg-slate-50/50 outline-none focus:border-black font-medium transition-all"
+                placeholder="Minimaal 6 tekens"
+                required
+              />
             </div>
 
-            <button type="submit" className="w-full bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 transition-all mt-2">
-              Account activeren
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full bg-black text-white p-4 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-800 transition-all shadow-lg shadow-black/10 disabled:bg-slate-400 mt-2"
+            >
+              {isSubmitting ? 'Account aanmaken...' : 'Uitnodiging Accepteren →'}
             </button>
           </form>
         ) : null}
@@ -159,7 +167,11 @@ function InviteContent() {
 
 export default function InvitePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm">Laden...</div>}>
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 font-sans">
+        <div className="w-8 h-8 border-4 border-slate-900 border-t-transparent rounded-full animate-spin" />
+      </div>
+    }>
       <InviteContent />
     </Suspense>
   )

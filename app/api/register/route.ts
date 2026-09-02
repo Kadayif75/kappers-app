@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import dns from 'dns/promises'
 
+import { otpStore } from '@/lib/otpStore'
+
 async function isValidEmailDomain(email: string): Promise<{ valid: boolean; reason?: string }> {
   const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
   if (!emailRegex.test(email)) {
@@ -54,14 +56,26 @@ export async function POST(request: Request) {
       phoneNumber, 
       country, 
       kvkNumber, 
-      employees 
+      employees,
+      otpCode
     } = body
 
-    // 0. E-mail en domein controle
+    // 0. Verificatiecode (OTP) controle
+    if (!otpCode) {
+      return NextResponse.json({ error: 'Vul de 6-cijferige verificatiecode in die naar je e-mailadres is gestuurd.' }, { status: 400 })
+    }
+
+    const otpCheck = otpStore.verify(email, otpCode)
+    if (!otpCheck.valid) {
+      return NextResponse.json({ error: otpCheck.reason }, { status: 400 })
+    }
+
+    // 1. E-mail en domein controle
     const ownerEmailCheck = await isValidEmailDomain(email?.trim()?.toLowerCase())
     if (!ownerEmailCheck.valid) {
       return NextResponse.json({ error: ownerEmailCheck.reason }, { status: 400 })
     }
+
 
     if (employees && Array.isArray(employees)) {
       for (const emp of employees) {

@@ -8,6 +8,8 @@ export default function RegisterForm() {
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
 
   // Alle formulierdata in één centrale state
   const [formData, setFormData] = useState({
@@ -118,9 +120,56 @@ export default function RegisterForm() {
     setEmployees(prev => prev.filter((_, i) => i !== index))
   }
 
-  // De uiteindelijke submit naar onze API-route
-  const handleSubmit = async (e: React.FormEvent) => {
+  // 6-cijferige verificatiecode versturen naar de beheerder
+  const handleRequestOtp = async () => {
+    setLoading(true)
+    setErrorMsg(null)
+
+    try {
+      const res = await fetch('/api/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: formData.email,
+          firstName: formData.firstName
+        })
+      })
+
+      const data = await res.json()
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Kon verificatiecode niet versturen.')
+      }
+
+      // Start cooldown timer (60 seconden)
+      setResendCooldown(60)
+      const timer = setInterval(() => {
+        setResendCooldown(prev => {
+          if (prev <= 1) {
+            clearInterval(timer)
+            return 0
+          }
+          return prev - 1
+        })
+      }, 1000)
+
+      goToStep(5) // Ga naar verificatiestap
+    } catch (err: any) {
+      setErrorMsg(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // De uiteindelijke submit met verificatiecode
+  const handleFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (!otpCode || otpCode.trim().length !== 6) {
+      setErrorMsg('Vul de volledige 6-cijferige verificatiecode in.')
+      return
+    }
+
     setLoading(true)
     setErrorMsg(null)
 
@@ -128,7 +177,11 @@ export default function RegisterForm() {
       const res = await fetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, employees })
+        body: JSON.stringify({
+          ...formData,
+          employees,
+          otpCode: otpCode.trim()
+        })
       })
 
       const result = await res.json()
@@ -147,11 +200,11 @@ export default function RegisterForm() {
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900 font-sans">
-      <div className="w-full max-w-xl bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100">
+      <div className="w-full max-w-xl bg-white p-8 rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100">
         
         {/* STAPPEN INDICATOR */}
         <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-100">
-          {[1, 2, 3, 4].map((s) => (
+          {[1, 2, 3, 4, 5].map((s) => (
             <div key={s} className="flex items-center gap-2">
               <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
                 step === s ? 'bg-slate-950 text-white' : step > s ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
@@ -163,6 +216,7 @@ export default function RegisterForm() {
                 {s === 2 && 'Salon'}
                 {s === 3 && 'Team'}
                 {s === 4 && 'Overzicht'}
+                {s === 5 && 'Verifieer'}
               </span>
             </div>
           ))}
@@ -170,8 +224,9 @@ export default function RegisterForm() {
 
         {/* FOUTMELDING */}
         {errorMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
-            ⚠️ {errorMsg}
+          <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold flex items-start gap-2">
+            <span>⚠️</span>
+            <span>{errorMsg}</span>
           </div>
         )}
 
@@ -191,7 +246,7 @@ export default function RegisterForm() {
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 block mb-1">E-mailadres</label>
-              <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" required />
+              <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full border border-slate-200 rounded-xl p-3 text-sm bg-slate-50/50 outline-none focus:border-slate-900" placeholder="naam@domein.nl" required />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 block mb-1">Wachtwoord</label>
@@ -293,13 +348,78 @@ export default function RegisterForm() {
               <div className="p-3"><span className="text-slate-400 font-medium block text-xs">Genodigde kappers</span><span className="font-semibold">{employees.length} medewerker(s)</span></div>
             </div>
 
+            <p className="text-xs text-slate-500">
+              Bij de volgende stap sturen we een 6-cijferige verificatiecode naar <strong>{formData.email}</strong> om je identiteit te bevestigen.
+            </p>
+
             <div className="flex gap-4 mt-4">
               <button type="button" disabled={loading} onClick={() => goToStep(3)} className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all disabled:opacity-50">Terug</button>
-              <button type="button" disabled={loading} onClick={handleSubmit} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 flex justify-center items-center">
-                {loading ? 'Salon aanmaken...' : 'Start mijn salon'}
+              <button type="button" disabled={loading} onClick={handleRequestOtp} className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 flex justify-center items-center">
+                {loading ? 'Code versturen...' : 'Verstuur verificatiecode →'}
               </button>
             </div>
           </div>
+        )}
+
+        {/* STAP 5: E-MAIL VERIFICATIECODE (OTP) */}
+        {step === 5 && (
+          <form onSubmit={handleFinalSubmit} className="space-y-5">
+            <div>
+              <div className="inline-block bg-black text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full mb-3">
+                Beveiligingscontrole
+              </div>
+              <h2 className="text-2xl font-black italic uppercase tracking-tighter">Voer verificatiecode in</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                We hebben een 6-cijferige code gestuurd naar <strong className="text-slate-900">{formData.email}</strong>.
+              </p>
+            </div>
+
+            <div>
+              <input
+                type="text"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(e.target.value.replace(/\D/g, ''))
+                  if (errorMsg) setErrorMsg(null)
+                }}
+                className="w-full border-2 border-slate-200 rounded-2xl p-4 text-center font-mono text-3xl tracking-[12px] font-black outline-none focus:border-slate-950 bg-slate-50/50 transition-all"
+                placeholder="••••••"
+                autoFocus
+                required
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs pt-1">
+              <span className="text-slate-400">Geen code ontvangen?</span>
+              <button
+                type="button"
+                disabled={resendCooldown > 0 || loading}
+                onClick={handleRequestOtp}
+                className="font-bold text-slate-900 hover:underline disabled:text-slate-400 disabled:no-underline"
+              >
+                {resendCooldown > 0 ? `Opnieuw versturen (${resendCooldown}s)` : 'Stuur nieuwe code'}
+              </button>
+            </div>
+
+            <div className="flex gap-4 mt-6">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => goToStep(4)}
+                className="w-1/3 border border-slate-200 text-slate-700 p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition-all disabled:opacity-50"
+              >
+                Terug
+              </button>
+              <button
+                type="submit"
+                disabled={loading || otpCode.length !== 6}
+                className="w-2/3 bg-slate-950 text-white p-3.5 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 flex justify-center items-center shadow-lg shadow-black/10"
+              >
+                {loading ? 'Verifiëren & Aanmaken...' : 'Account Bevestigen 🎉'}
+              </button>
+            </div>
+          </form>
         )}
 
       </div>

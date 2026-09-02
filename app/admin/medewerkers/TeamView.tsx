@@ -1,6 +1,7 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { showLiveToast } from '@/components/LiveToast'
 
 export default function TeamView({ salonId }: { salonId: string }) {
   const [employees, setEmployees] = useState<any[]>([])
@@ -20,9 +21,52 @@ export default function TeamView({ salonId }: { salonId: string }) {
   const [isActive, setIsActive] = useState(true)
   const [isSending, setIsSending] = useState(false)
 
+  const supabase = createClient()
+
   useEffect(() => {
     if (salonId) {
       loadTeamData()
+    }
+  }, [salonId])
+
+  // Realtime: luister naar employees en salon_invitations wijzigingen
+  useEffect(() => {
+    if (!salonId) return
+
+    const channel = supabase
+      .channel(`team-changes-salon-${salonId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'employees', filter: `salon_id=eq.${salonId}` },
+        (payload: any) => {
+          if (payload.eventType === 'INSERT') {
+            showLiveToast('Medewerker toegevoegd', payload.new?.name ? `${payload.new.name} is toegevoegd aan het team` : 'Nieuw teamlid toegevoegd', '👥')
+          } else if (payload.eventType === 'DELETE') {
+            showLiveToast('Medewerker verwijderd', 'Een teamlid is verwijderd', '🗑️')
+          } else {
+            showLiveToast('Team bijgewerkt', 'Medewerkergegevens zijn gewijzigd', '✏️')
+          }
+          loadTeamData()
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'salon_invitations', filter: `salon_id=eq.${salonId}` },
+        (payload: any) => {
+          if (payload.eventType === 'INSERT') {
+            showLiveToast('Uitnodiging verstuurd', payload.new?.email ? `Uitnodiging naar ${payload.new.email}` : 'Nieuwe uitnodiging aangemaakt', '✉️')
+          } else if (payload.eventType === 'UPDATE') {
+            showLiveToast('Uitnodiging geaccepteerd', 'Een medewerker heeft de uitnodiging geaccepteerd', '✅')
+          } else {
+            showLiveToast('Uitnodiging bijgewerkt', 'Uitnodigingsstatus gewijzigd', '📋')
+          }
+          loadTeamData()
+        }
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
     }
   }, [salonId])
 

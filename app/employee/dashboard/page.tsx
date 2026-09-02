@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import Link from 'next/link'
 import CalendarView from './CalendarView'
+import LiveToast from '@/components/LiveToast'
 
 interface BookingRow {
   id: number
@@ -300,6 +301,7 @@ export default async function EmployeeDashboardPage({
           </>
         )}
       </main>
+      <LiveToast />
     </div>
   )
 }

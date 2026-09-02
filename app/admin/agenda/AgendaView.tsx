@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { bookingService } from '@/services/bookingService'
 import { createClient } from '@/lib/supabase/client'
+import { showLiveToast } from '@/components/LiveToast'
 
 export default function AgendaView({ salonId }: { salonId: string }) {
   const [bookings, setBookings] = useState<any[]>([])
@@ -61,8 +62,15 @@ export default function AgendaView({ salonId }: { salonId: string }) {
           table: 'bookings',
           filter: `salon_id=eq.${salonId}` // 👈 Filter realtime updates per salon
         },
-        (payload) => {
+        (payload: any) => {
           console.log('Realtime update ontvangen voor deze salon:', payload)
+          if (payload.eventType === 'INSERT') {
+            showLiveToast('Nieuwe afspraak', payload.new?.customer_name ? `${payload.new.customer_name} heeft geboekt` : 'Een klant heeft een afspraak gemaakt', '📅')
+          } else if (payload.eventType === 'DELETE') {
+            showLiveToast('Afspraak geannuleerd', 'Een boeking is verwijderd', '🗑️')
+          } else {
+            showLiveToast('Agenda bijgewerkt', 'Een boeking is gewijzigd', '✏️')
+          }
           loadBookings() 
         }
       )

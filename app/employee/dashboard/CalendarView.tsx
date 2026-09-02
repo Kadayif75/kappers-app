@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { showLiveToast } from '@/components/LiveToast'
 
 interface CalendarViewProps {
   calendarRef?: any
@@ -81,8 +82,15 @@ export default function CalendarView({ calendarRef, appointments: initialAppoint
           table: 'bookings',
           filter: `employee_id=eq.${employeeId}`
         },
-        (payload) => {
+        (payload: any) => {
           console.log('Realtime boeking update voor medewerker:', payload)
+          if (payload.eventType === 'INSERT') {
+            showLiveToast('Nieuwe afspraak!', payload.new?.customer_name ? `${payload.new.customer_name} staat nu in je agenda` : 'Er is een nieuwe afspraak ingepland', '📅')
+          } else if (payload.eventType === 'DELETE') {
+            showLiveToast('Afspraak geannuleerd', 'Een afspraak is uit je agenda verwijderd', '🗑️')
+          } else {
+            showLiveToast('Agenda bijgewerkt', 'Een afspraak is gewijzigd', '✏️')
+          }
           loadBookings()
         }
       )

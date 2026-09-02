@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import LogoutButton from './LogoutButton'
+import LiveToast from '@/components/LiveToast'
 
 // Context aanmaken om salonId en salonData te delen met sub-pagina's
 const AdminSalonContext = createContext<{ salonId: string; salon: any } | null>(null)
@@ -112,7 +113,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="animate-in fade-in duration-500">
           {children}
         </div>
+        <LiveToast />
       </div>
     </AdminSalonContext.Provider>
   )
-}
+}

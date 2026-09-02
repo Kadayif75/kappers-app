@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
 import { useAdminSalon } from '@/app/admin/layout'; // Context uit je layout
+import { createClient } from '@/lib/supabase/client';
+import { showLiveToast } from '@/components/LiveToast';
 
 // Accept optional salonId parameter for flexibility while keeping context fallback
 export const useServices = (salonIdParam?: string) => {
@@ -10,7 +12,7 @@ export const useServices = (salonIdParam?: string) => {
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchServices = async () => {
+  const fetchServices = useCallback(async () => {
     if (!salonId) return; // Veiligheid: niet laden als er geen ID is
     setIsLoading(true);
     try {
@@ -22,13 +24,41 @@ export const useServices = (salonIdParam?: string) => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [salonId]);
 
   useEffect(() => {
     if (salonId) {
       fetchServices();
     }
-  }, [salonId]);
+  }, [salonId, fetchServices]);
+
+  // Realtime: luister naar wijzigingen in de services tabel
+  useEffect(() => {
+    if (!salonId) return;
+
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`services-changes-salon-${salonId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'services', filter: `salon_id=eq.${salonId}` },
+        (payload: any) => {
+          if (payload.eventType === 'INSERT') {
+            showLiveToast('Nieuwe dienst', payload.new?.name ? `"${payload.new.name}" is toegevoegd` : 'Een nieuwe dienst is aangemaakt', '✂️')
+          } else if (payload.eventType === 'DELETE') {
+            showLiveToast('Dienst verwijderd', 'Een dienst is uit het aanbod verwijderd', '🗑️')
+          } else {
+            showLiveToast('Dienst bijgewerkt', 'Het dienstenaanbod is gewijzigd', '✏️')
+          }
+          fetchServices();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [salonId, fetchServices]);
 
   const addService = async (payload: Omit<ServicePayload, 'salon_id'>) => {
     if (!salonId) return;
@@ -62,4 +92,4 @@ export const useServices = (salonIdParam?: string) => {
     removeService,
     refresh: fetchServices
   };
-};
+};

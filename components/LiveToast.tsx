@@ -20,11 +20,55 @@ export function showLiveToast(title: string, description?: string, icon: string 
   toastListeners.forEach(listener => listener(toast))
 }
 
+// Luxe 2-tonige Apple/Slack-style notification chime
+function playPingSound() {
+  try {
+    const AudioContext = window.AudioContext || (window as any).webkitAudioContext
+    if (!AudioContext) return
+
+    const ctx = new AudioContext()
+    const now = ctx.currentTime
+
+    // Eerste harmonische noot (A5 = 880Hz) - Zacht en warm
+    const osc1 = ctx.createOscillator()
+    const gain1 = ctx.createGain()
+    osc1.type = 'sine'
+    osc1.frequency.setValueAtTime(880, now)
+    gain1.gain.setValueAtTime(0, now)
+    gain1.gain.linearRampToValueAtTime(0.12, now + 0.02)
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35)
+    osc1.connect(gain1)
+    gain1.connect(ctx.destination)
+
+    // Tweede harmonische noot (C#6 = 1108.73Hz) - Vrolijke sprong kort daarna (+70ms)
+    const osc2 = ctx.createOscillator()
+    const gain2 = ctx.createGain()
+    osc2.type = 'sine'
+    osc2.frequency.setValueAtTime(1108.73, now + 0.07)
+    gain2.gain.setValueAtTime(0, now + 0.07)
+    gain2.gain.linearRampToValueAtTime(0.18, now + 0.09)
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
+    osc2.connect(gain2)
+    gain2.connect(ctx.destination)
+
+    osc1.start(now)
+    osc1.stop(now + 0.35)
+
+    osc2.start(now + 0.07)
+    osc2.stop(now + 0.5)
+  } catch (e) {
+    // Negeer als audio nog niet is toegestaan door browser wisselwerking
+  }
+}
+
 export default function LiveToast() {
   const [toasts, setToasts] = useState<ToastMessage[]>([])
 
   useEffect(() => {
     const handleNewToast = (newToast: ToastMessage) => {
+      // Speel ping geluid af
+      playPingSound()
+
       setToasts(prev => [newToast, ...prev].slice(0, 3)) // Max 3 tegelijk
 
       // Verdwijn na 4 seconden

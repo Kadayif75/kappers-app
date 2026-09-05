@@ -37,8 +37,10 @@ export async function sendBookingConfirmation({
       `
       : '';
 
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'barbr.pw <noreply@barbr.pw>';
+
     const { data, error } = await resend.emails.send({
-      from: 'onboarding@resend.dev',
+      from: fromEmail,
       to: [to],
       subject: `Bevestiging: Je afspraak bij de Salon`,
       html: `

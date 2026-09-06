@@ -30,18 +30,13 @@ export default function AgendaView({ salonId }: { salonId: string }) {
         // 1. Haal de boekingen van de actieve salon op
         await loadBookings()
         
-        // 2. Haal medewerkers op gefilterd op de actieve salon
-        const { data: empData, error: empError } = await supabase
-          .from('employees')
-          .select('name')
-          .eq('is_active', true)
-          .eq('salon_id', salonId)
-
-        if (empError) {
-          console.error("Fout bij laden medewerkers:", empError)
+        // 2. Haal medewerkers op via admin API
+        const empRes = await fetch(`/api/employees?salon_id=${encodeURIComponent(salonId)}`, { cache: 'no-store' })
+        const empJson = await empRes.json()
+        if (empJson.success) {
+          const activeEmps = (empJson.employees || []).filter((e: any) => e.is_active)
+          setEmployees(activeEmps)
         }
-        
-        setEmployees(empData || [])
       } catch (error) {
         console.error("Algemene fout in fetchData:", error)
       } finally {
@@ -51,19 +46,28 @@ export default function AgendaView({ salonId }: { salonId: string }) {
 
     fetchData()
 
-    // 3. Realtime kanaal afgeschermd op salon_id
+    // 3. Realtime kanaal voor boekingen (broadcast + postgres_changes)
     const channel = supabase
-      .channel(`db-changes-salon-${salonId}`)
+      .channel('global-app-events')
+      .on('broadcast', { event: 'booking_created' }, (payload: any) => {
+        const b = payload?.payload
+        showLiveToast('Nieuwe afspraak', b?.customer_name ? `${b.customer_name} heeft geboekt` : 'Een klant heeft een afspraak gemaakt', '📅')
+        loadBookings()
+      })
+      .on('broadcast', { event: 'booking_updated' }, () => {
+        loadBookings()
+      })
+      .on('broadcast', { event: 'booking_deleted' }, () => {
+        loadBookings()
+      })
       .on(
         'postgres_changes',
         {
           event: '*', 
           schema: 'public',
-          table: 'bookings',
-          filter: `salon_id=eq.${salonId}` // 👈 Filter realtime updates per salon
+          table: 'bookings'
         },
         (payload: any) => {
-          console.log('Realtime update ontvangen voor deze salon:', payload)
           if (payload.eventType === 'INSERT') {
             showLiveToast('Nieuwe afspraak', payload.new?.customer_name ? `${payload.new.customer_name} heeft geboekt` : 'Een klant heeft een afspraak gemaakt', '📅')
           } else if (payload.eventType === 'DELETE') {

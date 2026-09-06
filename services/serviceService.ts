@@ -1,53 +1,56 @@
-import { createClient } from '@/lib/supabase/client'
 import { Service, ServicePayload } from '@/lib/types'
-
-const supabase = createClient()
 
 export const serviceService = {
   // 1. Haal alle diensten op, GEFILTERD op salon_id
   getAllServices: async (salonId: string): Promise<Service[]> => {
-    const { data, error } = await supabase
-      .from('services')
-      .select('*')
-      .eq('salon_id', salonId) // Zorgt ervoor dat salons elkaars diensten niet zien
-      .order('created_at', { ascending: true })
-
-    if (error) throw error
-    return data || []
+    const res = await fetch(`/api/services?salon_id=${encodeURIComponent(salonId)}`, {
+      cache: 'no-store'
+    })
+    const data = await res.json()
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'Fout bij ophalen diensten')
+    }
+    return data.services || []
   },
 
-  // 2. Maak een nieuwe dienst aan (salon_id zit al in de payload vanuit de hook)
+  // 2. Maak een nieuwe dienst aan
   createService: async (payload: ServicePayload): Promise<Service> => {
-    const { data, error } = await supabase
-      .from('services')
-      .insert([payload])
-      .select()
-      .single()
-
-    if (error) throw error
-    return data
+    const res = await fetch('/api/services', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+    const data = await res.json()
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'Fout bij aanmaken dienst')
+    }
+    return data.service
   },
 
   // 3. Update een bestaande dienst
   updateService: async (id: string, payload: Partial<ServicePayload>): Promise<Service> => {
-    const { data, error } = await supabase
-      .from('services')
-      .update(payload)
-      .eq('id', id)
-      .select()
-      .single()
-
-    if (error) throw error
-    return data
+    const res = await fetch('/api/services', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, ...payload })
+    })
+    const data = await res.json()
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'Fout bij bijwerken dienst')
+    }
+    return data.service
   },
 
   // 4. Verwijder een dienst
   deleteService: async (id: string): Promise<void> => {
-    const { error } = await supabase
-      .from('services')
-      .delete()
-      .eq('id', id)
-
-    if (error) throw error
+    const res = await fetch('/api/services', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    })
+    const data = await res.json()
+    if (!res.ok || data.error) {
+      throw new Error(data.error || 'Fout bij verwijderen dienst')
+    }
   }
 }

@@ -32,20 +32,31 @@ export default async function DienstenPage() {
   }
 
   // 2. Haal de specifieke salon op via de salon_managers tabel
-  const { data: managerData, error } = await supabase
+  let { data: managerData } = await supabase
     .from('salon_managers')
     .select('salon_id')
     .eq('user_id', user.id)
-    .single();
+    .maybeSingle();
 
-  // Als de manager-koppeling niet bestaat, toon een duidelijke melding
-  if (error || !managerData?.salon_id) {
+  let targetSalonId = managerData?.salon_id;
+
+  if (!targetSalonId) {
+    const { data: firstSalon } = await supabase
+      .from('salons')
+      .select('id')
+      .limit(1)
+      .maybeSingle();
+
+    targetSalonId = firstSalon?.id;
+  }
+
+  if (!targetSalonId) {
     return (
       <div className="p-20 text-center font-black italic uppercase text-red-500">
-        Geen salon gekoppeld aan dit account. Log in met de juiste salon-admin.
+        Geen salon gevonden in het systeem.
       </div>
     );
   }
 
-  return <DienstenView salonId={managerData.salon_id} />;
+  return <DienstenView salonId={targetSalonId} />;
 }

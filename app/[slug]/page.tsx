@@ -34,19 +34,23 @@ export default function SalonPage() {
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true)
-      const { data: salonData } = await supabase.from('salons').select('*').eq('slug', slug).single()
-      if (salonData) {
-        setSalon(salonData)
-        const [servRes, empRes] = await Promise.all([
-          supabase.from('services').select('*').eq('salon_id', salonData.id),
-          supabase.from('employees').select('*').eq('salon_id', salonData.id).eq('is_active', true)
-        ])
-        setServices(servRes.data || [])
-        setEmployees(empRes.data || [])
+      try {
+        const res = await fetch(`/api/salons?slug=${encodeURIComponent(slug as string)}`, { cache: 'no-store' })
+        const data = await res.json()
+        if (res.ok && data.success) {
+          setSalon(data.salon)
+          setServices(data.services || [])
+          setEmployees(data.employees || [])
+        }
+      } catch (e) {
+        console.error('Fout bij ophalen salon gegevens:', e)
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     }
-    fetchData()
+    if (slug) {
+      fetchData()
+    }
   }, [slug])
 
   useEffect(() => {
@@ -63,19 +67,20 @@ export default function SalonPage() {
       return
     }
 
-    const { data: bookedSlots } = await supabase
-      .from('bookings')
-      .select('booking_time, total_duration')
-      .eq('employee_id', selectedEmp.id)
-      .eq('status', 'confirmed')
-      .gte('booking_time', `${selectedDate}T00:00:00.000Z`)
-      .lte('booking_time', `${selectedDate}T23:59:59.999Z`)
+    const res = await fetch(`/api/bookings?employee_id=${encodeURIComponent(selectedEmp.id)}`, { cache: 'no-store' })
+    const bData = await res.json()
+    const allBookings = bData.success ? bData.bookings || [] : []
 
     const busyMinutes: number[] = []
     
-    bookedSlots?.forEach(b => {
-      const start = new Date(b.booking_time)
-      const startInMinutes = start.getHours() * 60 + start.getMinutes()
+    allBookings.forEach((b: any) => {
+      if (b.status !== 'confirmed' || !b.booking_time) return
+      
+      const bDate = new Date(b.booking_time)
+      const bDateStr = bDate.toISOString().split('T')[0]
+      if (bDateStr !== selectedDate) return
+
+      const startInMinutes = bDate.getHours() * 60 + bDate.getMinutes()
       const duration = b.total_duration || 30 
       
       for (let i = 0; i < duration; i++) {

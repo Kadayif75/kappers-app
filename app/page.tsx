@@ -1,19 +1,25 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 
 export default function Home() {
   const [salons, setSalons] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const supabase = createClient()
 
   useEffect(() => {
     const fetchSalons = async () => {
       setLoading(true)
-      const { data } = await supabase.from('salons').select('*')
-      setSalons(data || [])
-      setLoading(false)
+      try {
+        const res = await fetch('/api/salons', { cache: 'no-store' })
+        const data = await res.json()
+        if (res.ok && data.success) {
+          setSalons(data.salons || [])
+        }
+      } catch (e) {
+        console.error('Fout bij ophalen salons:', e)
+      } finally {
+        setLoading(false)
+      }
     }
     fetchSalons()
   }, [])
@@ -63,7 +69,7 @@ export default function Home() {
           )}
         </div>
 
-        {/* Footer info (optioneel) */}
+        {/* Footer info */}
         <div className="mt-16 pt-8 border-t border-slate-100">
           <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.3em]">
             Powered by BarberConnect

@@ -11,4 +11,5 @@ export interface ServicePayload {
   name: string;
   price: number;
   duration: number;
+  salon_id?: string;
 }

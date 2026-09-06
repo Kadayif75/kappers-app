@@ -1,47 +1,40 @@
 import { useState, useEffect, useCallback } from 'react';
 import { serviceService } from '@/services/serviceService';
 import { Service, ServicePayload } from '@/lib/types';
-import { useAdminSalon } from '@/app/admin/layout'; // Context uit je layout
+import { useAdminSalon } from '@/app/admin/layout';
 import { createClient } from '@/lib/supabase/client';
 import { showLiveToast } from '@/components/LiveToast';
 
-// Accept optional salonId parameter for flexibility while keeping context fallback
 export const useServices = (salonIdParam?: string) => {
-  const { salonId: contextSalonId } = useAdminSalon();
-  const salonId = salonIdParam || contextSalonId;
+  const context = useAdminSalon();
+  const salonId = salonIdParam || context?.salonId;
   const [services, setServices] = useState<Service[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchServices = useCallback(async () => {
-    if (!salonId) return; // Veiligheid: niet laden als er geen ID is
     setIsLoading(true);
     try {
-      // We geven het salonId mee aan de service
-      const data = await serviceService.getAllServices(salonId); 
+      const data = await serviceService.getAllServices(salonId || ''); 
       setServices(data || []);
     } catch (e) {
-      console.error("Fout bij laden:", e);
+      console.error("Fout bij laden diensten:", e);
     } finally {
       setIsLoading(false);
     }
   }, [salonId]);
 
   useEffect(() => {
-    if (salonId) {
-      fetchServices();
-    }
-  }, [salonId, fetchServices]);
+    fetchServices();
+  }, [fetchServices]);
 
-  // Realtime: luister naar wijzigingen in de services tabel
+  // Realtime listener voor updates
   useEffect(() => {
-    if (!salonId) return;
-
     const supabase = createClient();
     const channel = supabase
-      .channel(`services-changes-salon-${salonId}`)
+      .channel(`services-changes-${salonId || 'all'}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'services', filter: `salon_id=eq.${salonId}` },
+        { event: '*', schema: 'public', table: 'services' },
         (payload: any) => {
           if (payload.eventType === 'INSERT') {
             showLiveToast('Nieuwe dienst', payload.new?.name ? `"${payload.new.name}" is toegevoegd` : 'Een nieuwe dienst is aangemaakt', '✂️')
@@ -60,21 +53,16 @@ export const useServices = (salonIdParam?: string) => {
     };
   }, [salonId, fetchServices]);
 
-  const addService = async (payload: Omit<ServicePayload, 'salon_id'>) => {
-    if (!salonId) return;
-    
-    // We bouwen exact het object dat serviceService.createService verwacht
+  const addService = async (payload: Omit<ServicePayload, 'salon_id'> & { salon_id?: string }) => {
+    const targetSalonId = payload.salon_id || salonId || '';
     await serviceService.createService({
-      name: payload.name,
-      price: payload.price,
-      duration: payload.duration,
-      salon_id: salonId
-    } as any); // De 'as any' is een snelle fix als je types streng zijn afgesteld
-    
+      ...payload,
+      salon_id: targetSalonId
+    });
     await fetchServices();
   };
 
-  const updateService = async (id: string, payload: ServicePayload) => {
+  const updateService = async (id: string, payload: Partial<ServicePayload>) => {
     await serviceService.updateService(id, payload);
     await fetchServices();
   };
@@ -92,4 +80,4 @@ export const useServices = (salonIdParam?: string) => {
     removeService,
     refresh: fetchServices
   };
-};
+};

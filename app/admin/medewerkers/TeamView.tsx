@@ -13,7 +13,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
   // --- FORMULIER STATE ---
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('') // NIEUW: Voor het uitnodigen
+  const [email, setEmail] = useState('')
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('18:00')
   const [slotDuration, setSlotDuration] = useState(30)
@@ -21,23 +21,42 @@ export default function TeamView({ salonId }: { salonId: string }) {
   const [isActive, setIsActive] = useState(true)
   const [isSending, setIsSending] = useState(false)
 
-  const supabase = createClient()
+  const loadTeamData = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/employees?salon_id=${encodeURIComponent(salonId || '')}`, { cache: 'no-store' })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        const activeEmployees = data.employees || []
+        const pendingInvites = data.invitations || []
+        const activeNames = new Set(activeEmployees.map((emp: any) => emp.name?.toLowerCase().trim()))
+        const filteredInvitations = pendingInvites.filter((invite: any) => !activeNames.has(invite.name?.toLowerCase().trim()))
+
+        setEmployees(activeEmployees)
+        setInvitations(filteredInvitations)
+      }
+    } catch (e) {
+      console.error('Fout bij ophalen team via API:', e)
+    } finally {
+      setLoading(false)
+    }
+  }, [salonId])
 
   useEffect(() => {
     if (salonId) {
       loadTeamData()
     }
-  }, [salonId])
+  }, [salonId, loadTeamData])
 
   // Realtime: luister naar employees en salon_invitations wijzigingen
   useEffect(() => {
     if (!salonId) return
+    const supabase = createClient()
 
     const channel = supabase
-      .channel(`team-changes-salon-${salonId}`)
+      .channel(`team-changes-${salonId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'employees', filter: `salon_id=eq.${salonId}` },
+        { event: '*', schema: 'public', table: 'employees' },
         (payload: any) => {
           if (payload.eventType === 'INSERT') {
             showLiveToast('Medewerker toegevoegd', payload.new?.name ? `${payload.new.name} is toegevoegd aan het team` : 'Nieuw teamlid toegevoegd', '👥')
@@ -51,7 +70,7 @@ export default function TeamView({ salonId }: { salonId: string }) {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'salon_invitations', filter: `salon_id=eq.${salonId}` },
+        { event: '*', schema: 'public', table: 'salon_invitations' },
         (payload: any) => {
           if (payload.eventType === 'INSERT') {
             showLiveToast('Uitnodiging verstuurd', payload.new?.email ? `Uitnodiging naar ${payload.new.email}` : 'Nieuwe uitnodiging aangemaakt', '✉️')
@@ -68,45 +87,13 @@ export default function TeamView({ salonId }: { salonId: string }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [salonId])
-
-  const loadTeamData = async () => {
-    const supabase = createClient()
-    
-    // 1. Haal actieve medewerkers op
-    const { data: empData, error: empError } = await supabase
-      .from('employees')
-      .select('id, name, start_time, end_time, slot_duration, working_days, is_active, salon_id')
-      .eq('salon_id', salonId)
-    
-    if (empError) console.error('Fout bij ophalen team:', empError.message)
-
-    // 2. Haal openstaande uitnodigingen op
-    const { data: inviteData, error: inviteError } = await supabase
-      .from('salon_invitations')
-      .select('id, name, email, status')
-      .eq('salon_id', salonId)
-      .eq('status', 'pending')
-
-    if (inviteError) console.error('Fout bij ophalen uitnodigingen:', inviteError.message)
-
-    const activeEmployees = empData || []
-    const pendingInvites = inviteData || []
-
-    // Filter uitnodigingen op client-niveau dubbel voor de zekerheid
-    const activeNames = new Set(activeEmployees.map(emp => emp.name?.toLowerCase().trim()))
-    const filteredInvitations = pendingInvites.filter(invite => !activeNames.has(invite.name?.toLowerCase().trim()))
-
-    setEmployees(activeEmployees)
-    setInvitations(filteredInvitations)
-    setLoading(false)
-  }
+  }, [salonId, loadTeamData])
 
   const openCreateModal = () => {
     setIsNewEmployee(true)
     setSelectedId(null)
     setName('')
-    setEmail('') // Reset e-mail
+    setEmail('')
     setStartTime('09:00')
     setEndTime('18:00')
     setSlotDuration(30)
@@ -130,33 +117,30 @@ export default function TeamView({ salonId }: { salonId: string }) {
 
   const handleSave = async () => {
     if (!name) return alert('Vul een naam in.')
-    
-    // Als het een nieuwe kapper is, is een e-mail verplicht voor de uitnodiging
     if (isNewEmployee && !email) return alert('Vul een e-mailadres in om de uitnodiging te sturen.')
-
-    const supabase = createClient()
 
     if (isNewEmployee) {
       setIsSending(true)
       try {
         const token = crypto.randomUUID()
 
-        // 1. Maak de uitnodiging aan in de database
-        const { error: inviteError } = await supabase
-          .from('salon_invitations')
-          .insert([
-            {
-              salon_id: salonId,
-              email: email.trim().toLowerCase(),
-              name: name,
-              token: token,
-              status: 'pending'
-            }
-          ])
+        // 1. Maak de uitnodiging aan in de database via admin API
+        const dbRes = await fetch('/api/employees', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            salon_id: salonId,
+            email: email.trim().toLowerCase(),
+            name: name,
+            token: token
+          })
+        })
+        const dbData = await dbRes.json()
+        if (!dbRes.ok || !dbData.success) {
+          throw new Error(dbData.error || 'Kon uitnodiging niet opslaan in database.')
+        }
 
-        if (inviteError) throw inviteError
-
-        // 2. Stuur de e-mail via jouw API-route (Resend integration)
+        // 2. Stuur de e-mail via Resend API
         const res = await fetch('/api/send-invite', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -170,33 +154,39 @@ export default function TeamView({ salonId }: { salonId: string }) {
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}))
           console.error('E-mail verzenden via API mislukt:', errData.error || res.statusText)
-          alert(`Fout bij versturen uitnodigingsmail: ${errData.error || 'Check je .env.local / server logs'}`)
+          alert(`Uitnodiging opgeslagen, maar e-mail verzenden mislukt: ${errData.error || 'Check je e-mailinstellingen'}`)
         }
 
         setIsModalOpen(false)
-        loadTeamData()
+        await loadTeamData()
       } catch (e: any) {
         alert(`Fout bij uitnodigen: ${e.message}`)
       } finally {
         setIsSending(false)
       }
     } else {
-      // Bestaande medewerker aanpassen
-      const payload = {
-        name: name,
-        start_time: startTime,
-        end_time: endTime,
-        slot_duration: Number(slotDuration),
-        working_days: workingDays,
-        is_active: isActive
-      }
-
+      // Bestaande medewerker aanpassen via admin API
       try {
-        const { error } = await supabase.from('employees').update(payload).eq('id', selectedId)
-        if (error) throw error
+        const res = await fetch('/api/employees', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: selectedId,
+            name: name,
+            start_time: startTime,
+            end_time: endTime,
+            slot_duration: Number(slotDuration),
+            working_days: workingDays,
+            is_active: isActive
+          })
+        })
+        const data = await res.json()
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Kon medewerker niet opslaan.')
+        }
         
         setIsModalOpen(false)
-        loadTeamData()
+        await loadTeamData()
       } catch (e: any) {
         alert(`Fout bij opslaan: ${e.message}`)
       }
@@ -205,12 +195,16 @@ export default function TeamView({ salonId }: { salonId: string }) {
 
   const handleDelete = async () => {
     if (!selectedId || !confirm(`Verwijder kapper ${name}?`)) return
-    const supabase = createClient()
     try {
-      const { error } = await supabase.from('employees').delete().eq('id', selectedId)
-      if (error) throw error
+      const res = await fetch('/api/employees', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: selectedId, type: 'employee' })
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'Fout bij verwijderen.')
       setIsModalOpen(false)
-      loadTeamData()
+      await loadTeamData()
     } catch (e: any) {
       alert(`Fout: ${e.message}`)
     }
@@ -218,11 +212,15 @@ export default function TeamView({ salonId }: { salonId: string }) {
 
   const handleCancelInvitation = async (id: string, inviteName: string) => {
     if (!confirm(`Wil je de uitnodiging voor ${inviteName} intrekken?`)) return
-    const supabase = createClient()
     try {
-      const { error } = await supabase.from('salon_invitations').delete().eq('id', id)
-      if (error) throw error
-      loadTeamData()
+      const res = await fetch('/api/employees', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, type: 'invitation' })
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) throw new Error(data.error || 'Fout bij annuleren.')
+      await loadTeamData()
     } catch (e: any) {
       alert(`Fout bij annuleren: ${e.message}`)
     }
@@ -345,7 +343,6 @@ export default function TeamView({ salonId }: { salonId: string }) {
                 <input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-100 border-none rounded-[2rem] p-5 text-lg font-black italic outline-none focus:ring-2 focus:ring-black" placeholder="Naam van de kapper" />
               </div>
 
-              {/* NIEUW: E-mailveld wordt alleen getoond bij een NIEUWE kapper */}
               {isNewEmployee && (
                 <div>
                   <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-2 ml-4">E-mailadres</label>
@@ -353,8 +350,6 @@ export default function TeamView({ salonId }: { salonId: string }) {
                 </div>
               )}
 
-              {/* Werktijden en sessieduur hoeven pas ingesteld te worden als ze de uitnodiging accepteren, 
-                  maar we verbergen ze niet zodat het formulier intact blijft */}
               {!isNewEmployee && (
                 <>
                   <div className="grid grid-cols-2 gap-4">

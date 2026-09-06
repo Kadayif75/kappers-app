@@ -129,10 +129,18 @@ export async function POST(request: Request) {
     }
 
     // 4. Maak de werknemer aan in de employees tabel
+    let targetSalonId = invitation.salon_id
+    if (!targetSalonId || targetSalonId === 'demo-salon-id') {
+      const { data: firstSalon } = await supabaseAdmin.from('salons').select('id').limit(1).maybeSingle()
+      if (firstSalon) {
+        targetSalonId = firstSalon.id
+      }
+    }
+
     const { data: existingEmp } = await supabaseAdmin
       .from('employees')
       .select('id')
-      .eq('salon_id', invitation.salon_id)
+      .eq('salon_id', targetSalonId)
       .eq('user_id', userId)
       .maybeSingle()
 
@@ -143,7 +151,7 @@ export async function POST(request: Request) {
           {
             user_id: userId,
             name: invitation.name,
-            salon_id: invitation.salon_id,
+            salon_id: targetSalonId,
             start_time: '09:00',
             end_time: '18:00',
             slot_duration: 30,

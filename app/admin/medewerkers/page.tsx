@@ -31,16 +31,27 @@ export default async function MedewerkersPage() {
   }
 
   // 2. Haal de gekoppelde salon op uit salon_managers
-  const { data: managerData } = await supabase
+  let { data: managerData } = await supabase
     .from('salon_managers')
     .select('salon_id')
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (!managerData?.salon_id) {
-    // Geen salon gekoppeld? Toon het 'geen toegang' scherm
-    redirect('/admin/agenda') 
+  let targetSalonId = managerData?.salon_id
+
+  if (!targetSalonId) {
+    const { data: firstSalon } = await supabase
+      .from('salons')
+      .select('id')
+      .limit(1)
+      .maybeSingle()
+
+    targetSalonId = firstSalon?.id
   }
 
-  return <TeamView salonId={managerData.salon_id} />;
+  if (!targetSalonId) {
+    redirect('/login')
+  }
+
+  return <TeamView salonId={targetSalonId} />;
 }

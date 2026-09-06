@@ -48,7 +48,10 @@ export const DienstenView = ({ salonId }: { salonId: string }) => {
       if (isNewService) await addService(payload);
       else await updateService(selectedService.id, payload);
       setIsModalOpen(false);
-    } catch (e) { alert("Opslaan mislukt."); }
+    } catch (e: any) { 
+      console.error("Opslaan mislukt:", e);
+      alert(`Opslaan mislukt: ${e?.message || e || 'Onbekende fout'}`); 
+    }
   };
 
   const handleDelete = async () => {

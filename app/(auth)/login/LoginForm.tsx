@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 export default function LoginForm({ salonName }: { salonName: string }) {
   const [email, setEmail] = useState('')
@@ -31,14 +32,13 @@ export default function LoginForm({ salonName }: { salonName: string }) {
       const userId = authData.user.id
 
       // 2. Check EERST of de user een medewerker (employee) is
-      const { data: employee, error: empError } = await supabase
+      const { data: employee } = await supabase
         .from('employees')
         .select('id')
         .eq('user_id', userId)
         .maybeSingle()
 
       if (employee) {
-        // Gebruik router.refresh() + router.replace() om Next.js te dwingen de nieuwe cookies te erkennen
         router.refresh()
         router.replace('/employee/dashboard')
         return
@@ -91,7 +91,7 @@ export default function LoginForm({ salonName }: { salonName: string }) {
               type="email" 
               value={email} 
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-3.5 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50" 
+              className="w-full border border-slate-200 rounded-xl p-3.5 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50 text-black" 
               placeholder="naam@barbershop.nl"
               required
             />
@@ -106,7 +106,7 @@ export default function LoginForm({ salonName }: { salonName: string }) {
                 type={showPassword ? 'text' : 'password'} 
                 value={password} 
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-3.5 pr-12 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50" 
+                className="w-full border border-slate-200 rounded-xl p-3.5 pr-12 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50 text-black" 
                 placeholder="••••••••"
                 required
               />
@@ -129,7 +129,17 @@ export default function LoginForm({ salonName }: { salonName: string }) {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-slate-100 text-[10px] font-medium text-slate-400 uppercase tracking-widest text-center">
+        <div className="mt-6 pt-6 border-t border-slate-100 text-center">
+          <p className="text-xs font-semibold text-slate-500 mb-3">Nog geen eigen salon?</p>
+          <Link 
+            href="/register" 
+            className="inline-block w-full text-center border-2 border-slate-900 text-slate-900 font-bold text-xs uppercase tracking-widest p-3.5 rounded-xl hover:bg-slate-900 hover:text-white transition-all shadow-sm"
+          >
+            Nieuwe Salon Registreren →
+          </Link>
+        </div>
+
+        <div className="mt-6 pt-4 text-[10px] font-medium text-slate-400 uppercase tracking-widest text-center">
           Beveiligde Omgeving
         </div>
       </div>

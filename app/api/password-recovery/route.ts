@@ -2,11 +2,14 @@ import { createHmac } from 'node:crypto'
 import { after } from 'next/server'
 import { isEmail, mailConfig, sendMail } from '@/lib/mail'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { limitPublicRequest } from '@/lib/publicRequestLimit'
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
   if (!isEmail(email)) return Response.json({ error: 'Controleer je e-mailadres.' }, { status: 400 })
+  const limited = await limitPublicRequest(request, 'password-recovery', 10, 600)
+  if (limited) return limited
   if (!mailConfig()) return Response.json({ useSupabase: true })
 
   // Keep the response and response time independent of whether the account exists.

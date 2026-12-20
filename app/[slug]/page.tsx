@@ -113,6 +113,8 @@ export default function SalonPage() {
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerNotes, setCustomerNotes] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [codeSent, setCodeSent] = useState(false)
   const [pending, setPending] = useState(false)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
 
@@ -160,6 +162,27 @@ export default function SalonPage() {
       : [...current, service])
   }
 
+  async function sendBookingCode() {
+    if (!selectedSlot) return
+    setPending(true)
+    setError('')
+    try {
+      const response = await fetch('/api/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: customerEmail, booking: { ...choice, booking_time: selectedSlot.booking_time } }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) throw Error(data.error || 'De code kon niet worden verstuurd.')
+      setOtpCode('')
+      setCodeSent(true)
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'De code kon niet worden verstuurd.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function confirmBooking() {
     if (!selectedSlot) return
     setPending(true)
@@ -171,6 +194,7 @@ export default function SalonPage() {
         customer_email: customerEmail,
         booking_time: selectedSlot.booking_time,
         notes: customerNotes,
+        otpCode,
       }))
       goTo(5)
     } catch (problem) {
@@ -233,11 +257,24 @@ export default function SalonPage() {
           <div><dt>Wanneer</dt><dd>{selectedDate.split('-').reverse().join('-')} · {selectedSlot?.time}</dd></div>
           <div><dt>Totaal</dt><dd>{totalPrice} · {totalDuration} min</dd></div>
         </dl>}
-        {step === 4 && <form className={ui.form} onSubmit={event => { event.preventDefault(); void confirmBooking() }}>
-          <label>Naam<input autoComplete="name" required value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
-          <label>E-mailadres<input type="email" autoComplete="email" required value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} /></label>
-          <label>Opmerkingen (optioneel)<textarea rows={3} value={customerNotes} onChange={e => setCustomerNotes(e.target.value)} /></label>
-          <div className={ui.actions}><button className={ui.primary} disabled={pending}>{pending ? 'Bezig met boeken…' : 'Afspraak bevestigen'}</button></div>
+        {step === 4 && <form className={ui.form} onSubmit={event => {
+          event.preventDefault()
+          if (!pending) void (codeSent ? confirmBooking() : sendBookingCode())
+        }}>
+          <label>Naam<input autoComplete="name" maxLength={150} required value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
+          <label>E-mailadres<input type="email" autoComplete="email" maxLength={254} required disabled={pending} value={customerEmail}
+            onChange={e => { setCustomerEmail(e.target.value); setCodeSent(false); setOtpCode('') }} /></label>
+          <label>Opmerkingen (optioneel)<textarea rows={3} maxLength={2000} value={customerNotes} onChange={e => setCustomerNotes(e.target.value)} /></label>
+          {codeSent && <>
+            <p role="status">We hebben een code naar je e-mailadres gestuurd.</p>
+            <label>E-mailcode<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otpCode} onChange={e => setOtpCode(e.target.value)} /></label>
+          </>}
+          <div className={ui.actions}>
+            <button type="submit" className={ui.primary} disabled={pending}>
+              {pending ? 'Even geduld…' : codeSent ? 'Afspraak bevestigen' : 'Verstuur e-mailcode'}
+            </button>
+            {codeSent && <button type="button" className={ui.secondary} disabled={pending} onClick={() => void sendBookingCode()}>Nieuwe code sturen</button>}
+          </div>
         </form>}
         {step === 5 && receipt && <>
           <p className={ui.notice}>{receipt.emailed ? 'Je ontvangt de bevestiging per e-mail.' : 'Bewaar de annuleringslink. Er is geen bevestiging per e-mail verstuurd.'}</p>

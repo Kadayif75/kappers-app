@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { agendaWeekRange, isAgendaWeek } from '@/app/admin/agenda/agendaDate'
-import { isEmail } from '@/lib/mail'
+import { canReceiveEmail, isContactEmail } from '@/lib/emailValidation'
+import { isMoney, isName, isPlainText } from '@/lib/inputValidation'
+import { otpStore } from '@/lib/otpStore'
+import { limitPublicRequest } from '@/lib/publicRequestLimit'
 import { notifyBooking } from '@/app/actions/emailActions'
 import { readSchedule, validChoice } from '@/lib/bookingSchedule'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -14,6 +17,12 @@ function failure(error: string, status = 400) {
 
 function tokenHash(token: string) {
   return createHash('sha256').update(token).digest('hex')
+}
+
+function validBookingId(value: unknown) {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0
+  return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) &&
+    (value.length < 19 || value <= '9223372036854775807')
 }
 
 export async function GET(request: Request) {
@@ -47,9 +56,20 @@ export async function POST(request: Request) {
     if (access instanceof Response) return access
   }
   const customerName = typeof body.customer_name === 'string' ? body.customer_name.trim() : ''
-  const email = typeof body.customer_email === 'string' ? body.customer_email.trim() : ''
+  const email = typeof body.customer_email === 'string' ? body.customer_email.trim().toLowerCase() : ''
   const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
-  if (!customerName || customerName.length > 150 || ((!manual || email) && !isEmail(email)) || notes.length > 2000) return failure('Controleer je naam, e-mailadres en opmerkingen.')
+  if (!isName(customerName) || ((!manual || email) && !isContactEmail(email)) ||
+    (body.notes != null && !isPlainText(body.notes, 2000, true)) ||
+    (body.customer_email != null && typeof body.customer_email !== 'string')) {
+    return failure('Controleer de naam, het e-mailadres en de opmerkingen. Gebruik geen tijdelijk e-mailadres.')
+  }
+  if (!manual) {
+    if (typeof body.otpCode !== 'string' || !/^\d{6}$/.test(body.otpCode)) {
+      return failure('Vul de zescijferige code uit je e-mail in.')
+    }
+    const limited = await limitPublicRequest(request, 'booking-confirm', 20, 600)
+    if (limited) return limited
+  }
 
   try {
     const schedule = await readSchedule(body, manual)
@@ -57,6 +77,10 @@ export async function POST(request: Request) {
     if (!schedule || !slot) {
       return failure('Dit tijdstip is niet meer beschikbaar. Kies een ander tijdstip.', 409)
     }
+    if (!manual && !await otpStore.verify(email, body.otpCode, body.salon_id)) {
+      return failure('De e-mailcode is ongeldig of verlopen. Vraag zo nodig een nieuwe code aan.')
+    }
+    if (manual && email && !await canReceiveEmail(email)) return failure('Dit e-mailadres kan geen bevestiging ontvangen.')
 
     const token = randomBytes(32).toString('hex')
     const db = createAdminClient()
@@ -93,9 +117,11 @@ export async function POST(request: Request) {
 // A customer can cancel a single confirmed appointment using the private link from checkout.
 export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null)
-  if (typeof body?.id !== 'string' || typeof body?.token !== 'string' || !/^[0-9a-f]{64}$/.test(body.token)) {
+  if (!validBookingId(body?.id) || typeof body?.token !== 'string' || !/^[0-9a-f]{64}$/.test(body.token)) {
     return failure('De annuleringslink is ongeldig.')
   }
+  const limited = await limitPublicRequest(request, 'booking-cancel', 30, 600)
+  if (limited) return limited
   try {
     const db = createAdminClient()
     const hash = tokenHash(body.token)
@@ -121,7 +147,7 @@ export async function PATCH(request: Request) {
 
 export async function PUT(request: Request) {
   const body = await request.json().catch(() => null)
-  if (!body?.id) return failure('Geen boeking opgegeven.')
+  if (!validBookingId(body?.id)) return failure('Geen geldige boeking opgegeven.')
   const fields = ['booking_time', 'status', 'customer_name', 'customer_email', 'notes', 'total_price', 'total_duration', 'tip']
   const changes = Object.fromEntries(Object.entries(body).filter(([field]) => fields.includes(field)))
   if (!Object.keys(changes).length) return failure('Geen wijzigingen opgegeven.')
@@ -132,7 +158,23 @@ export async function PUT(request: Request) {
   const { data: before } = await db.from('bookings').select('salon_id,booking_time,status,customer_email')
     .eq('id', body.id).maybeSingle()
   if (!before || (body.salon_id && before.salon_id !== body.salon_id)) return failure('Afspraak niet gevonden.', 404)
-  if (changes.customer_email && !isEmail(changes.customer_email)) return failure('Controleer het e-mailadres.')
+  if (('customer_name' in changes && !isName(changes.customer_name)) ||
+    ('notes' in changes && changes.notes !== null && !isPlainText(changes.notes, 2000, true)) ||
+    ('status' in changes && !['confirmed', 'completed', 'cancelled', 'no_show'].includes(String(changes.status))) ||
+    ('total_price' in changes && !isMoney(changes.total_price)) || ('tip' in changes && !isMoney(changes.tip)) ||
+    ('total_duration' in changes && (typeof changes.total_duration !== 'number' || !Number.isInteger(changes.total_duration) ||
+      changes.total_duration < 1 || changes.total_duration > 1440)) ||
+    ('booking_time' in changes && (typeof changes.booking_time !== 'string' || changes.booking_time.length > 35 ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/.test(changes.booking_time) || !Number.isFinite(Date.parse(changes.booking_time))))) {
+    return failure('Controleer de afspraakgegevens.')
+  }
+  if ('customer_email' in changes && changes.customer_email !== null && changes.customer_email !== '') {
+    if (typeof changes.customer_email !== 'string') return failure('Controleer het e-mailadres.')
+    changes.customer_email = changes.customer_email.trim().toLowerCase()
+    if (changes.customer_email !== before.customer_email && !await canReceiveEmail(changes.customer_email as string)) {
+      return failure('Controleer het e-mailadres en het maildomein.')
+    }
+  }
 
   // Only the request that applied this transition can trigger the notification.
   let query = db.from('bookings').update(changes).eq('id', body.id)
@@ -154,7 +196,7 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   const body = await request.json().catch(() => null)
-  if (!body?.id) return failure('Geen boeking opgegeven.')
+  if (!validBookingId(body?.id)) return failure('Geen geldige boeking opgegeven.')
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   if (!user) return failure('Log opnieuw in.', 401)

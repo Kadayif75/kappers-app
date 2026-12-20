@@ -270,7 +270,8 @@ function OpeningHours({ hours, onSave, disabled, status }: {
     }))
     for (const [index, day] of hours.entries()) {
       if (!day.open) continue
-      if (day.slots.some((slot, i) => !slot.start || !slot.end || slot.start >= slot.end || (i > 0 && day.slots[i - 1].end > slot.start))) {
+      if (!day.slots.length || day.slots.length > 24 ||
+        day.slots.some((slot, i) => !slot.start || !slot.end || slot.start >= slot.end || (i > 0 && day.slots[i - 1].end > slot.start))) {
         setError(`Controleer de tijden op ${days[index].toLowerCase()}. Tijdvakken moeten een eindtijd na de starttijd hebben en mogen elkaar niet overlappen.`)
         return
       }

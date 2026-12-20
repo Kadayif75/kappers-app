@@ -7,6 +7,7 @@ type BookingRequest = BookingChoice & {
   customer_email: string
   booking_time: string
   notes: string
+  otpCode: string
 }
 
 export const bookingService = {

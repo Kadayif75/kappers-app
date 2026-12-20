@@ -1,6 +1,7 @@
 import { canReceiveEmail, invitationMessage, mailConfig, sendMail } from '@/lib/mail'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isId, managerFor } from '../employees/manager'
+import { limitEmailRequest } from '@/lib/publicRequestLimit'
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
@@ -18,6 +19,8 @@ export async function POST(request: Request) {
   if (!await canReceiveEmail(invitation.email)) {
     return Response.json({ error: 'Controleer het e-mailadres en het maildomein.' }, { status: 400 })
   }
+  const limited = await limitEmailRequest(invitation.email)
+  if (limited) return limited
 
   const sent = await sendMail(invitationMessage(invitation, salon.name))
   if (!sent) return Response.json({ error: 'Versturen is mislukt.' }, { status: 502 })

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import Link from 'next/link'
 import CalendarView from './CalendarView'
 import LiveToast from '@/components/LiveToast'
+import { isName } from '@/lib/inputValidation'
 
 const BESCHIKBARE_DAGEN = [
   { id: 1, label: 'Ma' },
@@ -157,8 +158,10 @@ export default async function EmployeeDashboardPage({
                 const endTime = String(formData.get('end_time') ?? '')
                 const slotDuration = Number(formData.get('slot_duration'))
                 const selectedDays = formData.getAll('working_days').map(Number)
-                if (!newName || !startTime || startTime >= endTime ||
+                const clockFormat = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+                if (!isName(newName) || !clockFormat.test(startTime) || !clockFormat.test(endTime) || startTime >= endTime ||
                   !Number.isInteger(slotDuration) || slotDuration < 1 || slotDuration > 1440 ||
+                  selectedDays.length > 7 || new Set(selectedDays).size !== selectedDays.length ||
                   selectedDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) {
                   redirect('/employee/dashboard?tab=profiel&status=invalid')
                 }

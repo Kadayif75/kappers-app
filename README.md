@@ -16,6 +16,10 @@ Voeg voor e-mailadreswijzigingen de exacte URL van `/account-bevestigen` toe aan
 
 Voor het Stripe-testportaal zijn een gekoppelde Stripe-testklant in `kapper_billing`, een beperkte sandboxsleutel in `STRIPE_RESTRICTED_KEY` en een portalconfiguratie in `STRIPE_PORTAL_CONFIGURATION` nodig. Bewaar die instellingen op de server. Deze route accepteert uitsluitend testmodus. Voor productie zijn Stripe-webhooks nodig die de abonnementsstatus in BARBR bijwerken.
 
+## Validatie voor boekingen
+
+Voer de Supabase-migratie `20261220221944_input_validation.sql` uit vóór je deze appversie deployt. Openbare boekingen gebruiken een eenmalige e-mailcode. Controleer daarom vóór livegang de Resend-instellingen en `NEXT_PUBLIC_BASE_URL` met een proefboeking. In de lokale Docker-testomgeving gaat die e-mail naar Mailpit.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

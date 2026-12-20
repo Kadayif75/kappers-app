@@ -1,12 +1,8 @@
 import 'server-only'
-import { resolveMx } from 'node:dns/promises'
 import { randomUUID } from 'node:crypto'
 import { Resend } from 'resend'
-
-export function isEmail(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 254 &&
-    /^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value)
-}
+import { isEmail } from './emailValidation'
+export { isEmail, canReceiveEmail } from './emailValidation'
 
 function localStack() {
   return process.env.NEXT_PUBLIC_SUPABASE_URL === 'http://127.0.0.1:54321'
@@ -29,16 +25,6 @@ export function mailConfig() {
   const from = process.env.RESEND_FROM_EMAIL?.trim()
   if (!key || !from || /[\r\n]/.test(from) || !isEmail(from.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? from)) return null
   return { mode: 'resend', origin: url.origin, from, key } as const
-}
-
-export async function canReceiveEmail(email: string) {
-  if (!isEmail(email)) return false
-  if (localStack()) return true
-  try {
-    return (await resolveMx(email.split('@')[1])).some(record => Boolean(record.exchange))
-  } catch {
-    return false
-  }
 }
 
 export type Message = {

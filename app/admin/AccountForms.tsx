@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronRight, Monitor, Moon, Sun } from 'lucide-react'
 import useSWR from 'swr'
 import type { AccountPreferences } from '@/lib/accountPreferences'
+import { isName } from '@/lib/inputValidation'
 import { createClient } from '@/lib/supabase/client'
 import styles from './barbr.module.css'
 
@@ -63,7 +64,7 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
     <AccountDisclosure label="Volledige naam" value={name}>
       <AccountForm title="Naam wijzigen" submitLabel="Naam opslaan" onSave={async form => {
         const fullName = String(form.get('name') ?? '').trim()
-        if (!fullName || fullName.length > 100) throw Error('Vul een naam van maximaal 100 tekens in.')
+        if (!isName(fullName, 100)) throw Error('Vul een geldige naam van maximaal 100 tekens in.')
         const { error } = await createClient().auth.updateUser({ data: { full_name: fullName } })
         if (error) throw Error('Je naam kon niet worden opgeslagen.')
         router.refresh()
@@ -76,9 +77,13 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
       <AccountForm title="E-mailadres wijzigen" submitLabel="Wijziging aanvragen" onSave={async form => {
         const address = String(form.get('email') ?? '').trim()
         if (!address || address.toLowerCase() === email?.toLowerCase()) throw Error('Vul een nieuw e-mailadres in.')
-        const emailRedirectTo = new URL('/account-bevestigen', window.location.origin).href
-        const { error } = await createClient().auth.updateUser({ email: address }, { emailRedirectTo })
-        if (error) throw Error('De wijziging kon niet worden aangevraagd. Controleer het adres of probeer het later opnieuw.')
+        const response = await fetch('/api/account/email', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: address }),
+        })
+        if (!response.ok) {
+          const result = await response.json()
+          throw Error(result.error || 'De wijziging kon niet worden aangevraagd.')
+        }
         return 'Volg de bevestigingslinks in je mailbox om het nieuwe adres in te stellen.'
       }}>
         <label>Nieuw e-mailadres <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
@@ -95,7 +100,9 @@ export function SecurityForms({ email }: { email?: string }) {
         const current = String(form.get('current') ?? '')
         const password = String(form.get('password') ?? '')
         if (password !== form.get('confirmation')) throw Error('De nieuwe wachtwoorden komen niet overeen.')
-        if (password === current || password.length < 8) throw Error('Kies een nieuw wachtwoord van minimaal 8 tekens.')
+        if (password === current || password.length < 8 || new TextEncoder().encode(password).length > 72) {
+          throw Error('Kies een ander wachtwoord van minimaal 8 tekens dat niet te lang is.')
+        }
         const auth = createIsolatedClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'barbr-password-check' },
         }).auth

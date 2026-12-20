@@ -29,10 +29,13 @@ async function run(operation) {
   return data
 }
 
-async function request(path, body, method = 'POST', expected = 200) {
+async function request(path, body, method = 'POST', expected = 200, authenticated = true) {
   const response = await fetch(origin + '/api/' + path, {
     method, redirect: 'error',
-    headers: { 'Content-Type': 'application/json', Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(authenticated && { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') }),
+    },
     body: JSON.stringify(body),
   })
   assert.equal(response.status, expected, method + ' ' + path + ' gaf HTTP ' + response.status)
@@ -83,21 +86,26 @@ try {
   const date = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
   const choice = { salon_id, employee_id, date, service_ids: [service.id] }
   const { slots } = await request('bookings/availability', choice)
-  const body = { ...choice, booking_time: slots[0].booking_time, customer_name: 'Test', customer_email: customer }
-  const { booking } = await request('bookings', body)
+  const selectedSlot = { ...choice, booking_time: slots[0].booking_time }
+  const body = { ...selectedSlot, customer_name: 'Test', customer_email: customer }
+  await request('bookings', body, 'POST', 400, false)
+  await request('send-otp', { email: customer, booking: selectedSlot }, 'POST', 200, false)
+  const bookingCode = (await latest(customer)).Text.match(/\b\d{6}\b/)?.[0]
+  assert.ok(bookingCode, 'Geen boekingscode gevonden in Mailpit')
+  const { booking } = await request('bookings', { ...body, otpCode: bookingCode }, 'POST', 200, false)
   assert.ok(booking.emailed)
   assert.ok((await latest(customer)).Text.includes(origin + booking.cancelPath))
   assert.ok(!(await latest(email)).Text.includes('cancel-booking'))
   const move = { id: booking.id, booking_time: slots[1].booking_time }
   await request('bookings', move, 'PUT')
   await request('bookings', move, 'PUT')
-  assert.equal((await messages(customer)).length, 2)
+  assert.equal((await messages(customer)).length, 3)
   assert.equal((await messages(email)).length, 4)
   await settings({ email: { cancel: false } })
   const cancel = { id: booking.id, token: booking.cancelPath.split('#')[1] }
   await request('bookings', cancel, 'PATCH')
   await request('bookings', cancel, 'PATCH', 404)
-  assert.equal((await messages(customer)).length, 3)
+  assert.equal((await messages(customer)).length, 4)
   assert.equal((await messages(email)).length, 4)
   console.log('Boeking, wijziging, annulering en meldingsvoorkeuren geslaagd.')
 

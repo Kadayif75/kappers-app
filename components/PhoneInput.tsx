@@ -209,36 +209,7 @@ export const ALL_COUNTRIES: Country[] = [
   { code: 'ZW', name: 'Zimbabwe', dialCode: '+263', minDigits: 9, maxDigits: 9, example: '71 234 5678' },
 ].sort((a, b) => a.name.localeCompare(b.name, 'nl'))
 
-export function validatePhoneNumber(countryCode: string, phoneRaw: string): { valid: boolean; reason?: string; formatted?: string } {
-  const digitsOnly = phoneRaw.replace(/\D/g, '')
-
-  const country = ALL_COUNTRIES.find(c => c.code === countryCode) || ALL_COUNTRIES[0]
-  const rawDialDigits = country.dialCode.replace(/\D/g, '')
-
-  let localDigits = digitsOnly
-  if (localDigits.startsWith(rawDialDigits)) {
-    localDigits = localDigits.slice(rawDialDigits.length)
-  }
-
-  // In NL wordt vaak 06... ingetypt, de leidende 0 weghalen
-  if (countryCode === 'NL' && localDigits.startsWith('0')) {
-    localDigits = localDigits.slice(1)
-  }
-
-  if (!localDigits) {
-    return { valid: false, reason: 'Vul een telefoonnummer in.' }
-  }
-
-  if (localDigits.length < country.minDigits || localDigits.length > country.maxDigits) {
-    return {
-      valid: false,
-      reason: `Telefoonnummer voor ${country.name} moet tussen de ${country.minDigits} en ${country.maxDigits} cijfers bevatten (bijv. ${country.example}).`
-    }
-  }
-
-  const fullE164 = `${country.dialCode}${localDigits}`
-  return { valid: true, formatted: fullE164 }
-}
+export { validatePhoneNumber } from '@/lib/phoneValidation'
 
 interface PhoneInputProps {
   countryCode: string

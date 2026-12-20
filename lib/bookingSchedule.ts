@@ -26,7 +26,8 @@ export function validChoice(choice: BookingChoice, manual = false) {
   const isId = (id: string) => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
   if (!choice || !isId(choice.salon_id) || !isId(choice.employee_id) ||
       !Array.isArray(choice.service_ids) || !choice.service_ids.length || choice.service_ids.length > 100 ||
-      !choice.service_ids.every(isId) || !/^\d{4}-\d{2}-\d{2}$/.test(choice.date)) return false
+      !choice.service_ids.every(isId) || new Set(choice.service_ids).size !== choice.service_ids.length ||
+      typeof choice.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(choice.date)) return false
   const date = calendarDate(choice.date)
   return Number.isFinite(date.getTime()) && dayKey(date) === choice.date &&
     choice.date >= salonDay(new Date()) && (manual || choice.date <= salonDay(new Date(Date.now() + 14 * day)))

@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { validSalonSlug } from '@/lib/supabase/registration'
 import { management } from '@/lib/supabase/management'
+import { isPlainText } from '@/lib/inputValidation'
 
 export async function selectLocation(id: string) {
   const { salons } = await management()
@@ -17,7 +18,9 @@ export async function addLocation(form: FormData) {
   const name = String(form.get('name') ?? '').trim()
   const address = String(form.get('address') ?? '').trim()
   const slug = String(form.get('slug') ?? '').trim().toLowerCase()
-  if (!name || name.length > 100 || address.length > 180 || !validSalonSlug(slug)) {
+  if (!name || !isPlainText(name, 100) || /[<>]/.test(name) ||
+    !isPlainText(address, 180) || !validSalonSlug(slug) ||
+    typeof form.get('name') !== 'string' || typeof form.get('address') !== 'string' || typeof form.get('slug') !== 'string') {
     return 'Controleer de naam, het adres en de boekingslink.'
   }
   const db = await createClient()

@@ -423,6 +423,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     Salon Notitieblok
                   </span>
                   <textarea
+                    maxLength={4000}
                     value={noteText}
                     onChange={e => setNoteText(e.target.value)}
                     onBlur={e => persist({ note: e.target.value })}

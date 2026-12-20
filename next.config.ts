@@ -2,6 +2,26 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  poweredByHeader: false,
+  async headers() {
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      {
+        key: "Content-Security-Policy",
+        value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+      },
+    ];
+    if (process.env.NODE_ENV === "production") {
+      securityHeaders.push({
+        key: "Content-Security-Policy-Report-Only",
+        value: "script-src 'self' https://va.vercel-scripts.com; script-src-attr 'none'",
+      });
+    }
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   ...(process.env.BARBR_LOCAL_TEST === "1" && { distDir: ".next/local-test" }),
 };
 

@@ -4,6 +4,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { usesEmailLink, validSalonSlug } from '@/lib/supabase/registration'
 import { canReceiveEmail, invitationMessage, mailConfig, sendMail } from '@/lib/mail'
 import { otpStore } from '@/lib/otpStore'
+import { isName, isPlainText } from '@/lib/inputValidation'
+import { validatePhoneNumber } from '@/lib/phoneValidation'
+import { limitPublicRequest } from '@/lib/publicRequestLimit'
 
 export async function POST(request: Request) {
   try {
@@ -12,17 +15,25 @@ export async function POST(request: Request) {
     const { email, password, firstName, lastName, salonName, phoneNumber, country, kvkNumber,
       employees = [], otpCode } = body ?? {}
     const slug = typeof body?.slug === 'string' ? body.slug.trim().toLowerCase() : ''
-    const validText = (value: unknown) => typeof value === 'string' && value.length <= 150 && !/[<>]/.test(value)
-    if (![firstName, lastName, email, salonName, phoneNumber, country, kvkNumber ?? ''].every(validText) ||
-        !salonName.trim() || !validSalonSlug(slug) || !Array.isArray(employees) || employees.length > 40 ||
-        employees.some(emp => !validText(emp?.name) || !emp.name.trim() || !validText(emp.email) || !emp.email.trim()) ||
+    if (!isName(firstName, 100) || !isName(lastName, 100) || !isPlainText(email, 254) ||
+        !isPlainText(salonName, 150) || !salonName.trim() || /[<>]/.test(salonName) ||
+        !isPlainText(phoneNumber, 40) || typeof country !== 'string' ||
+        !validSalonSlug(slug) || !Array.isArray(employees) || employees.length > 40 ||
+        (kvkNumber != null && (!isPlainText(kvkNumber, 32) || (country === 'NL' && kvkNumber.trim() && !/^\d{8}$/.test(kvkNumber.trim())))) ||
+        employees.some(emp => !isName(emp?.name) || !isPlainText(emp.email, 254) || !emp.email.trim()) ||
         new Set(employees.map(emp => emp.email.trim().toLowerCase())).size !== employees.length) {
       return NextResponse.json({ error: 'Controleer de salongegevens, boekingslink en uitnodigingen.' }, { status: 400 })
     }
+    const phone = validatePhoneNumber(country, phoneNumber)
+    if (!phone.valid) return NextResponse.json({ error: phone.reason }, { status: 400 })
+    const limited = await limitPublicRequest(request, 'registration', 12, 600)
+    if (limited) return limited
 
     const normalizedEmail = email.trim().toLowerCase()
     const viaLink = usesEmailLink()
-    const validAddresses = await Promise.all(employees.map(emp => canReceiveEmail(emp.email.trim().toLowerCase())))
+    if (!await canReceiveEmail(normalizedEmail)) return NextResponse.json({ error: 'Gebruik een geldig e-mailadres zonder tijdelijke inbox.' }, { status: 400 })
+    const invitationsToCreate = employees.map(emp => ({ name: emp.name.trim(), email: emp.email.trim().toLowerCase() }))
+    const validAddresses = await Promise.all(invitationsToCreate.map(emp => canReceiveEmail(emp.email)))
     if (validAddresses.includes(false)) {
       return NextResponse.json({ error: 'Controleer de e-mailadressen van de medewerkers.' }, { status: 400 })
     }
@@ -36,6 +47,7 @@ export async function POST(request: Request) {
       userId = user.id
     } else {
       if (typeof otpCode !== 'string' || !/^\d{6}$/.test(otpCode) || typeof password !== 'string' || password.length < 6 ||
+          Buffer.byteLength(password) > 72 ||
           !await otpStore.verify(normalizedEmail, otpCode)) {
         return NextResponse.json({ error: 'Controleer je wachtwoord en verificatiecode. Vraag zo nodig een nieuwe code aan.' }, { status: 400 })
       }
@@ -54,8 +66,8 @@ export async function POST(request: Request) {
 
     // The salon, owner membership, settings and invitations are created together.
     const { data: salonId, error: salonError } = await supabaseAdmin.rpc('register_salon', {
-      p_owner: userId, p_name: salonName.trim(), p_slug: slug, p_phone: phoneNumber,
-      p_country: country, p_kvk: kvkNumber || null, p_address: '', p_invites: employees,
+      p_owner: userId, p_name: salonName.trim(), p_slug: slug, p_phone: phone.formatted,
+      p_country: country, p_kvk: kvkNumber?.trim() || null, p_address: '', p_invites: invitationsToCreate,
     })
     if (salonError || !salonId) {
       if (!viaLink && salonError?.code && /^[0-9A-Z]{5}$/.test(salonError.code)) {

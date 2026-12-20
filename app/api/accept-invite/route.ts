@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isId } from '../employees/manager'
+import { limitPublicRequest } from '@/lib/publicRequestLimit'
 
 async function findInvitation(token: unknown) {
   if (typeof token !== 'string' || (!isId(token) && !/^[0-9a-f]{64}$/i.test(token))) return null
@@ -15,13 +16,16 @@ function invalidInvitation() {
 
 export async function POST(request: Request) {
   const { token, password, preview } = await request.json().catch(() => null) ?? {}
+  if (typeof token !== 'string' || (!isId(token) && !/^[0-9a-f]{64}$/i.test(token))) return invalidInvitation()
+  const limited = await limitPublicRequest(request, 'accept-invite', 30, 600)
+  if (limited) return limited
   if (preview === true) {
     const invitation = await findInvitation(token)
     if (!invitation) return invalidInvitation()
     return Response.json({ success: true, invitation }, { headers: { 'Cache-Control': 'no-store' } })
   }
-  if (typeof password !== 'string' || password.length < 6) {
-    return Response.json({ error: 'Wachtwoord moet minimaal 6 tekens bevatten.' }, { status: 400 })
+  if (typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password) > 72) {
+    return Response.json({ error: 'Controleer de lengte van het wachtwoord.' }, { status: 400 })
   }
   const invitation = await findInvitation(token)
   if (!invitation) return invalidInvitation()

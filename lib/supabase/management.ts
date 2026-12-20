@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from './server'
 import { readAccountPreferences } from '@/lib/accountPreferences'
+import { isName } from '@/lib/inputValidation'
 
 export type Salon = { id: string; name: string; slug: string }
 
@@ -33,7 +34,7 @@ export const management = cache(async () => {
   const salon = salons.find(item => item.id === selected) ?? salons[0]
   const profile = user.user_metadata
   const fullName = profile.full_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ')
-  const name = typeof fullName === 'string' && fullName.trim() ? fullName : user.email?.split('@')[0] || 'Beheerder'
+  const name = isName(fullName, 150) ? fullName.trim() : user.email?.split('@')[0] || 'Beheerder'
   return { userId: user.id, salon, salons, name, email: user.email, billing: billing.data, preferences: readAccountPreferences(profile) }
 })
 

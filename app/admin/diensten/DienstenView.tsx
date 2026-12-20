@@ -1,133 +1,20 @@
 'use client'
-import { useState } from 'react';
-import { useServices } from './_hooks/useServices';
-import { createClient } from '@/lib/supabase/client'
 
-// Voeg { salonId } toe aan de props
-export const DienstenView = ({ salonId }: { salonId: string }) => {
-  // Geef de salonId door aan je hook
-  const { services, isLoading, addService, updateService, removeService } = useServices(salonId);
-  
-  // UI States
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isNewService, setIsNewService] = useState(false);
-  const [selectedService, setSelectedService] = useState<any>(null);
-  
-  const [newName, setNewName] = useState('');
-  const [tempPrice, setTempPrice] = useState('');
-  const [tempDuration, setTempDuration] = useState('');
+import type { Catalog } from '@/services/serviceService'
+import TreatmentWorkspace from './TreatmentWorkspace'
+import { useServices } from './_hooks/useServices'
 
-  const openCreateModal = () => {
-    setIsNewService(true);
-    setSelectedService(null);
-    setNewName(''); setTempPrice(''); setTempDuration('');
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (service: any) => {
-    setIsNewService(false);
-    setSelectedService(service);
-    setNewName(service.name);
-    setTempPrice(service.price.toString());
-    setTempDuration(service.duration.toString());
-    setIsModalOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (!newName || !tempPrice || !tempDuration) return alert("Vul alles in.");
-    
-    // Zorg dat de payload ook de salon_id bevat bij een nieuwe dienst
-    const payload = { 
-      name: newName, 
-      price: Number(tempPrice), 
-      duration: Number(tempDuration),
-      salon_id: salonId // Belangrijk voor nieuwe inserts!
-    };
-    
-    try {
-      if (isNewService) await addService(payload);
-      else await updateService(selectedService.id, payload);
-      setIsModalOpen(false);
-    } catch (e: any) { 
-      console.error("Opslaan mislukt:", e);
-      alert(`Opslaan mislukt: ${e?.message || e || 'Onbekende fout'}`); 
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!selectedService || !confirm(`Verwijder "${selectedService.name}"?`)) return;
-    try {
-      await removeService(selectedService.id);
-      setIsModalOpen(false);
-    } catch (e) { alert("Fout bij verwijderen."); }
-  };
-
-  if (isLoading) return <div className="p-20 text-center font-black italic uppercase text-slate-400">Laden...</div>;
-
+export function DienstenView({ salonId, initialCatalog }: { salonId: string; initialCatalog: Catalog | null }) {
+  const { services, employees, isLoading, loadError, refresh, saveService, removeService } = useServices(salonId, initialCatalog)
   return (
-    <main className="p-8 max-w-[1200px] mx-auto bg-[#F8FAFC] min-h-screen relative">
-      <div className="flex justify-between items-end mb-16 px-2">
-        <div>
-          <h1 className="text-7xl font-black italic uppercase tracking-tighter leading-none mb-3 text-black">Diensten</h1>
-          <p className="text-[11px] font-black text-slate-400 uppercase tracking-[0.4em]">Beheer je aanbod</p>
-        </div>
-        <button onClick={openCreateModal} className="bg-black text-white px-10 py-5 rounded-[2rem] font-black text-[11px] uppercase tracking-widest shadow-2xl hover:scale-105 transition-all">
-          + Nieuwe Dienst
-        </button>
-      </div>
-
-      <div className="grid gap-6">
-        {services.map(s => (
-          <div key={s.id} className="bg-white p-10 rounded-[3rem] shadow-sm border border-slate-50 flex items-center justify-between">
-            <div className="flex items-center gap-8">
-              <div className="bg-slate-50 p-5 rounded-[1.5rem] text-3xl">✂️</div>
-              <div>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Dienstbehandeling</span>
-                <span className="text-3xl font-black italic uppercase text-black tracking-tighter">{s.name}</span>
-              </div>
-            </div>
-            <div className="flex gap-16 items-center">
-              <span className="text-3xl font-black italic text-black tracking-tighter">€{s.price} • {s.duration} min</span>
-              <button onClick={() => openEditModal(s)} className="bg-black text-white px-8 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-500 transition-all">
-                Aanpassen
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl">
-          <div className="bg-white w-full max-w-md rounded-[4rem] p-12 shadow-2xl animate-in fade-in zoom-in duration-300">
-            <h2 className="text-5xl font-black italic uppercase tracking-tighter text-black mb-10 text-center leading-none">
-              {isNewService ? 'Nieuwe Dienst' : 'Bewerken'}
-            </h2>
-            <div className="space-y-6 mb-12">
-              <div>
-                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-3 ml-4">Naam Dienst</label>
-                <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} className="w-full bg-slate-100 text-black border-none rounded-[2rem] p-6 text-xl font-black italic outline-none focus:ring-2 focus:ring-black" />
-              </div>
-              <div>
-                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-3 ml-4">Prijs (€)</label>
-                <input type="number" value={tempPrice} onChange={(e) => setTempPrice(e.target.value)} className="w-full bg-slate-100 text-black border-none rounded-[2rem] p-6 text-3xl font-black italic outline-none focus:ring-2 focus:ring-black" />
-              </div>
-              <div>
-                <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest block mb-3 ml-4">Duur (Minuten)</label>
-                <input type="number" value={tempDuration} onChange={(e) => setTempDuration(e.target.value)} className="w-full bg-slate-100 text-black border-none rounded-[2rem] p-6 text-3xl font-black italic outline-none focus:ring-2 focus:ring-black" />
-              </div>
-            </div>
-            <div className="flex flex-col gap-4 text-center">
-              <button onClick={handleSave} className="w-full bg-black text-white p-7 rounded-[2rem] font-black text-[13px] uppercase tracking-widest shadow-2xl hover:bg-emerald-600 transition-all">
-                {isNewService ? 'Dienst Toevoegen' : 'Opslaan'}
-              </button>
-              <button onClick={() => setIsModalOpen(false)} className="w-full text-slate-400 p-2 font-black text-[11px] uppercase tracking-widest hover:text-black">Annuleren</button>
-              {!isNewService && (
-                <button onClick={handleDelete} className="mt-6 text-[9px] font-black text-slate-300 hover:text-red-500 uppercase tracking-[0.3em] transition-all">✕ Verwijderen</button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </main>
-  );
-};
+    <TreatmentWorkspace
+      services={services}
+      employees={employees}
+      loading={isLoading}
+      loadError={loadError}
+      onRetry={() => { void refresh() }}
+      onSave={saveService}
+      onDelete={removeService}
+    />
+  )
+}

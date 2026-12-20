@@ -1,6 +1,9 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
+import type { AgendaBooking, AgendaEmployee } from '../agenda/AgendaBoard'
+import { salonDay } from '../agenda/agendaDate'
+import { bookingService } from '@/services/bookingService'
 import { createClient } from '@/lib/supabase/client'
 import { WidgetConfig, DEFAULT_WIDGET_LAYOUT, AVAILABLE_WIDGETS } from '@/lib/widgetsConfig'
 import { showLiveToast } from '@/components/LiveToast'
@@ -11,119 +14,78 @@ export default function DashboardView({ salonId }: { salonId: string }) {
   const [isCatalogOpen, setIsCatalogOpen] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  // Realtime data states voor widgets
-  const [todayBookings, setTodayBookings] = useState<any[]>([])
-  const [employees, setEmployees] = useState<any[]>([])
+  const [todayBookings, setTodayBookings] = useState<AgendaBooking[]>([])
+  const [employees, setEmployees] = useState<AgendaEmployee[]>([])
   const [topServices, setTopServices] = useState<{ name: string; count: number }[]>([])
   const [noteText, setNoteText] = useState('')
-
-  const supabase = createClient()
+  const [saveMessage, setSaveMessage] = useState('')
+  const [failed, setFailed] = useState(false)
+  const writes = useRef(Promise.resolve())
 
   useEffect(() => {
-    if (!salonId) return
-    loadDashboardData()
+    const db = createClient()
+    const controller = new AbortController()
+    let version = 0
 
-    // Realtime luisteren voor updates op de boekingen (broadcast + postgres_changes)
-    const channel = supabase
-      .channel('global-app-events')
-      .on('broadcast', { event: 'booking_created' }, (payload: any) => {
-        const b = payload?.payload
-        showLiveToast('Nieuwe afspraak', b?.customer_name ? `${b.customer_name} heeft geboekt` : 'Een nieuwe afspraak is ingepland', '📅')
-        loadDashboardData(true)
-      })
-      .on('broadcast', { event: 'booking_updated' }, () => {
-        loadDashboardData(true)
-      })
-      .on('broadcast', { event: 'booking_deleted' }, () => {
-        loadDashboardData(true)
-      })
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'bookings' },
-        (payload: any) => {
-          if (payload.eventType === 'INSERT') {
-            showLiveToast('Nieuwe afspraak', payload.new?.customer_name ? `${payload.new.customer_name} heeft geboekt` : 'Een klant heeft een afspraak gemaakt', '📅')
-          }
-          loadDashboardData(true)
+    async function refresh() {
+      const current = ++version
+      const [bookings, response] = await Promise.all([
+        bookingService.getAllBookings(salonId) as Promise<AgendaBooking[]>,
+        fetch('/api/employees?salon_id=' + encodeURIComponent(salonId), { signal: controller.signal, cache: 'no-store' }),
+      ])
+      const team = await response.json()
+      if (!response.ok || !team.success) throw new Error('Team laden mislukt.')
+      if (controller.signal.aborted || current !== version) return
+      setEmployees(team.employees)
+      const today = salonDay(new Date())
+      const active = bookings.filter(item => item.status !== 'cancelled')
+      setTodayBookings(active.filter(item => salonDay(new Date(item.booking_time)) === today))
+      const counts = new Map<string, number>()
+      for (const booking of active) {
+        for (const name of booking.service_names?.split(' + ') ?? []) {
+          if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
         }
-      )
-      .subscribe()
+      }
+      setTopServices(Array.from(counts, ([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count).slice(0, 5))
+    }
 
+    async function preferences() {
+      const { data, error } = await db.from('dashboard_preferences')
+        .select('widgets,note').eq('salon_id', salonId).maybeSingle()
+      if (error) throw error
+      if (controller.signal.aborted) return
+      if (Array.isArray(data?.widgets)) setWidgets(data.widgets)
+      setNoteText(data?.note ?? '')
+    }
+
+    function onError() { if (!controller.signal.aborted) setFailed(true) }
+    Promise.all([preferences(), refresh()]).catch(onError).finally(() => {
+      if (!controller.signal.aborted) setLoading(false)
+    })
+    const channel = db.channel('widgets-' + salonId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: 'salon_id=eq.' + salonId }, change => {
+        if (change.eventType === 'INSERT') showLiveToast('Nieuwe afspraak', 'Een klant heeft een afspraak gemaakt', '📅')
+        refresh().catch(onError)
+      }).subscribe()
     return () => {
-      supabase.removeChannel(channel)
+      controller.abort()
+      void db.removeChannel(channel)
     }
   }, [salonId])
 
-  const loadDashboardData = async (isBackground = false) => {
-    if (!isBackground) setLoading(true)
-    try {
-      // 1. Haal opgeslagen layout op uit localStorage of Database (met fallback naar default)
-      const savedLayout = localStorage.getItem(`dashboard_widgets_${salonId}`)
-      if (savedLayout) {
-        try {
-          setWidgets(JSON.parse(savedLayout))
-        } catch {
-          setWidgets(DEFAULT_WIDGET_LAYOUT)
-        }
-      }
-
-      // 2. Haal opgeslagen notities op
-      const savedNote = localStorage.getItem(`dashboard_note_${salonId}`)
-      if (savedNote) setNoteText(savedNote)
-
-      // 3. Haal alle boekingen op via admin API
-      const res = await fetch(`/api/bookings?salon_id=${encodeURIComponent(salonId)}`, { cache: 'no-store' })
-      const bJson = await res.json()
-      const allBookings = bJson.success ? bJson.bookings || [] : []
-
-      // Filter afspraken van vandaag op datum (YYYY-MM-DD)
-      const todayStr = new Date().toISOString().split('T')[0]
-      const todayList = allBookings.filter((b: any) => {
-        if (!b.booking_time) return false
-        const bDateStr = new Date(b.booking_time).toISOString().split('T')[0]
-        return bDateStr === todayStr
-      })
-
-      setTodayBookings(todayList)
-
-      // 4. Haal Populairste Behandelingen op uit alle boekingen
-      if (allBookings.length > 0) {
-        const counts: Record<string, number> = {}
-        allBookings.forEach((b: any) => {
-          if (b.service_names) {
-            const parts = b.service_names.split('+').map((s: string) => s.trim())
-            parts.forEach((name: string) => {
-              if (name) {
-                counts[name] = (counts[name] || 0) + 1
-              }
-            })
-          }
-        })
-
-        const sorted = Object.entries(counts)
-          .map(([name, count]) => ({ name, count }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5)
-
-        setTopServices(sorted)
-      } else {
-        setTopServices([])
-      }
-
-      // 5. Haal medewerkers op via admin API
-      const empRes = await fetch(`/api/employees?salon_id=${encodeURIComponent(salonId)}`, { cache: 'no-store' })
-      const empJson = await empRes.json()
-      setEmployees(empJson.success ? empJson.employees || [] : [])
-    } catch (e) {
-      console.error('Fout bij laden van dashboard data:', e)
-    } finally {
-      setLoading(false)
-    }
+  function persist(patch: { widgets: WidgetConfig[] } | { note: string }) {
+    setSaveMessage('Opslaan…')
+    writes.current = writes.current.then(async () => {
+      const { error } = await createClient().from('dashboard_preferences')
+        .upsert({ salon_id: salonId, ...patch }, { onConflict: 'salon_id,user_id' })
+      setSaveMessage(error ? 'Opslaan mislukt.' : 'Opgeslagen')
+    })
   }
 
-  const saveLayout = (updatedWidgets: WidgetConfig[]) => {
+  function saveLayout(updatedWidgets: WidgetConfig[]) {
     setWidgets(updatedWidgets)
-    localStorage.setItem(`dashboard_widgets_${salonId}`, JSON.stringify(updatedWidgets))
+    persist({ widgets: updatedWidgets })
   }
 
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
@@ -134,7 +96,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     e.dataTransfer.effectAllowed = 'move'
   }
 
-  const handleDragOver = (e: React.DragEvent, index: number) => {
+  const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
   }
@@ -148,19 +110,6 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     updated.splice(dropIndex, 0, draggedItem)
 
     setDraggedIndex(null)
-    saveLayout(updated)
-  }
-
-  // Positie omhoog/omlaag schuiven
-  const moveWidget = (index: number, direction: 'up' | 'down') => {
-    const targetIndex = direction === 'up' ? index - 1 : index + 1
-    if (targetIndex < 0 || targetIndex >= widgets.length) return
-
-    const updated = [...widgets]
-    const temp = updated[index]
-    updated[index] = updated[targetIndex]
-    updated[targetIndex] = temp
-
     saveLayout(updated)
   }
 
@@ -182,7 +131,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     if (!template) return
 
     const newWidget: WidgetConfig = {
-      id: `w-${Date.now()}`,
+      id: `w-${type}`,
       type: template.type,
       title: template.title,
       size: template.size,
@@ -206,14 +155,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     saveLayout(updated)
   }
 
-  const handleNoteChange = (text: string) => {
-    setNoteText(text)
-    localStorage.setItem(`dashboard_note_${salonId}`, text)
-  }
+  const todayRevenue = todayBookings.reduce((sum, b) =>
+    b.status !== 'no_show' ? sum + Number(b.total_price ?? 0) : sum, 0)
 
-  // Berekeningen voor omzet en tellingen
-  const todayRevenue = todayBookings.reduce((sum, b) => sum + (b.total_price || 0), 0)
-
+  if (failed) return <p role="alert" className="p-8">Het dashboard kon niet worden geladen. Vernieuw de pagina.</p>
   if (loading) {
     return (
       <div className="p-20 text-center font-black italic uppercase text-slate-300 animate-pulse">
@@ -225,10 +170,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
   return (
     <main className="p-8 max-w-[1400px] mx-auto min-h-screen">
       
-      {/* HEADER MET KUSTOMISATIE BEDIENING */}
+      <span role="status" className="text-xs text-slate-500">{saveMessage}</span>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
         <div>
-          <h1 className="text-6xl font-black italic uppercase tracking-tighter leading-none mb-2 text-slate-900">
+          <h1 className="text-6xl font-black italic uppercase tracking-tighter leading-none mb-2 text-white">
             Dashboard
           </h1>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">
@@ -251,7 +196,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
             className={`px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-sm ${
               isEditMode
                 ? 'bg-black text-white ring-4 ring-black/10'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-black'
+                : 'bg-[#1a1918] text-slate-700 border border-slate-200 hover:border-black'
             }`}
           >
             {isEditMode ? '✨ Voltooi Aanpassen' : '⚙️ Dashboard Aanpassen'}
@@ -275,9 +220,9 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               key={widget.id}
               draggable={isEditMode}
               onDragStart={(e) => handleDragStart(e, index)}
-              onDragOver={(e) => handleDragOver(e, index)}
+              onDragOver={handleDragOver}
               onDrop={(e) => handleDrop(e, index)}
-              className={`${colSpan} bg-white rounded-[2.5rem] p-7 border border-slate-100 shadow-sm transition-all relative group ${
+              className={`${colSpan} bg-[#1a1918] rounded-[2.5rem] p-7 border border-[#2e2b28] shadow-sm transition-all relative group ${
                 isEditMode
                   ? 'ring-2 ring-dashed ring-slate-300 hover:ring-black cursor-grab active:cursor-grabbing hover:scale-[1.01]'
                   : ''
@@ -317,8 +262,8 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     Omzet Vandaag
                   </span>
                   <div className="my-2">
-                    <span className="text-5xl font-black italic tracking-tighter text-slate-900">
-                      €{todayRevenue}
+                    <span className="text-5xl font-black italic tracking-tighter text-white">
+                      {todayRevenue.toLocaleString('nl-NL', { style: 'currency', currency: 'EUR' })}
                     </span>
                   </div>
                   <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">
@@ -334,10 +279,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     Afspraken Vandaag
                   </span>
                   <div className="my-2 flex items-baseline gap-2">
-                    <span className="text-5xl font-black italic tracking-tighter text-slate-900">
+                    <span className="text-5xl font-black italic tracking-tighter text-white">
                       {todayBookings.length}
                     </span>
-                    <span className="text-xs font-black text-slate-400 uppercase">klanten</span>
+                    <span className="text-xs font-black text-slate-400 uppercase">afspraken</span>
                   </div>
                   <Link
                     href="/admin/agenda"
@@ -357,28 +302,28 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                   <div className="grid grid-cols-2 gap-2.5">
                     <Link
                       href="/admin/agenda"
-                      className="p-4 rounded-2xl bg-slate-50 hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
+                      className="p-4 rounded-2xl bg-[#242220] hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">📅</span>
                       <span className="text-[10px] font-black uppercase tracking-widest">Agenda Openen</span>
                     </Link>
                     <Link
                       href="/admin/medewerkers"
-                      className="p-4 rounded-2xl bg-slate-50 hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
+                      className="p-4 rounded-2xl bg-[#242220] hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">👥</span>
                       <span className="text-[10px] font-black uppercase tracking-widest">Team Beheren</span>
                     </Link>
                     <Link
                       href="/admin/diensten"
-                      className="p-4 rounded-2xl bg-slate-50 hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
+                      className="p-4 rounded-2xl bg-[#242220] hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">✂️</span>
                       <span className="text-[10px] font-black uppercase tracking-widest">Dienst Toevoegen</span>
                     </Link>
                     <button
                       onClick={() => alert('Snelkoppeling: Maak een nieuwe afspraak aan')}
-                      className="p-4 rounded-2xl bg-slate-50 hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
+                      className="p-4 rounded-2xl bg-[#242220] hover:bg-black hover:text-white transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">➕</span>
                       <span className="text-[10px] font-black uppercase tracking-widest">Nieuwe Boeking</span>
@@ -406,17 +351,17 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                       {todayBookings.slice(0, 5).map(b => (
                         <div
                           key={b.id}
-                          className="p-3.5 rounded-2xl bg-slate-50 flex items-center justify-between"
+                          className="p-3.5 rounded-2xl bg-[#242220] flex items-center justify-between"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="text-sm font-black italic bg-white px-2.5 py-1 rounded-xl shadow-xs">
+                            <span className="text-sm font-black italic bg-[#1a1918] px-2.5 py-1 rounded-xl shadow-xs">
                               {new Date(b.booking_time).toLocaleTimeString('nl-NL', {
-                                hour: '2-digit',
+                                timeZone: 'Europe/Amsterdam', hour: '2-digit',
                                 minute: '2-digit'
                               })}
                             </span>
                             <div>
-                              <span className="block font-black text-xs uppercase text-slate-900">
+                              <span className="block font-black text-xs uppercase text-white">
                                 {b.customer_name}
                               </span>
                               <span className="text-[10px] font-bold text-slate-400">
@@ -424,7 +369,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                               </span>
                             </div>
                           </div>
-                          <span className="text-[10px] font-black uppercase text-slate-400 bg-white px-2 py-1 rounded-lg">
+                          <span className="text-[10px] font-black uppercase text-slate-400 bg-[#1a1918] px-2 py-1 rounded-lg">
                             {b.employees?.name || 'Kapper'}
                           </span>
                         </div>
@@ -447,10 +392,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                       {employees.map(emp => (
                         <div
                           key={emp.id}
-                          className="flex items-center justify-between p-3 rounded-2xl bg-slate-50"
+                          className="flex items-center justify-between p-3 rounded-2xl bg-[#242220]"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center font-black italic text-xs shadow-xs">
+                            <div className="w-8 h-8 rounded-xl bg-[#1a1918] flex items-center justify-center font-black italic text-xs shadow-xs">
                               {emp.name?.charAt(0).toUpperCase()}
                             </div>
                             <span className="font-black text-xs uppercase italic">{emp.name}</span>
@@ -479,13 +424,14 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                   </span>
                   <textarea
                     value={noteText}
-                    onChange={e => handleNoteChange(e.target.value)}
-                    placeholder="Typ hier snelle herinneringen voor het team..."
+                    onChange={e => setNoteText(e.target.value)}
+                    onBlur={e => persist({ note: e.target.value })}
+                    placeholder="Typ hier je notities..."
                     rows={4}
-                    className="w-full bg-slate-50 rounded-2xl p-4 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-black resize-none"
+                    className="w-full bg-[#242220] rounded-2xl p-4 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-black resize-none"
                   />
                   <span className="text-[9px] font-bold text-slate-300 mt-2 text-right">
-                    Slaat automatisch op
+                    Wordt opgeslagen als je het tekstvak verlaat
                   </span>
                 </div>
               )}
@@ -503,7 +449,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                   ) : (
                     <div className="space-y-2">
                       {topServices.map((service, rankIndex) => (
-                        <div key={service.name} className="p-3 bg-slate-50 rounded-2xl flex justify-between items-center">
+                        <div key={service.name} className="p-3 bg-[#242220] rounded-2xl flex justify-between items-center">
                           <span className="font-black text-xs uppercase truncate max-w-[200px]">
                             {service.name}
                           </span>
@@ -512,7 +458,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                               {service.count}x geboekt
                             </span>
                             <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
-                              rankIndex === 0 ? 'text-emerald-600 bg-emerald-50' : 'text-slate-500 bg-white'
+                              rankIndex === 0 ? 'text-emerald-600 bg-emerald-50' : 'text-slate-500 bg-[#1a1918]'
                             }`}>
                               #{rankIndex + 1}
                             </span>
@@ -532,8 +478,8 @@ export default function DashboardView({ salonId }: { salonId: string }) {
       {/* CATALOGUS MODAL OM NIEUWE WIDGETS TOE TE VOOEGEN */}
       {isCatalogOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl">
-          <div className="bg-white w-full max-w-xl rounded-[3rem] p-10 shadow-2xl animate-in fade-in zoom-in duration-300">
-            <h2 className="text-4xl font-black italic uppercase tracking-tighter text-slate-900 mb-2 text-center">
+          <div className="bg-[#1a1918] w-full max-w-xl rounded-[3rem] p-10 shadow-2xl animate-in fade-in zoom-in duration-300">
+            <h2 className="text-4xl font-black italic uppercase tracking-tighter text-white mb-2 text-center">
               Widget Catalogus
             </h2>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center mb-8">
@@ -551,7 +497,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     className={`p-5 rounded-2xl transition-all text-left flex flex-col justify-between group border ${
                       isAlreadyAdded
                         ? 'bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed'
-                        : 'bg-slate-50 border-slate-100 hover:border-black hover:bg-black hover:text-white'
+                        : 'bg-[#242220] border-[#2e2b28] hover:border-black hover:bg-black hover:text-white'
                     }`}
                   >
                     <div className="flex justify-between items-start mb-1">

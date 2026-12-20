@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
+
+// Run against npm run dev:local. Use a disposable salon and the local inbox only.
+const local = JSON.parse(execSync('npx --yes supabase@3.6.0 status -o json', {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+}))
+assert.equal(local.API_URL, 'http://127.0.0.1:54321')
+const origin = 'http://127.0.0.1:' + Number(process.argv[2] || 3000)
+const inbox = 'http://127.0.0.1:54324/api/v1'
+const testId = randomUUID()
+const email = testId + '@owner.test'
+const staff = testId + '@staff.test'
+const customer = testId + '@customer.test'
+const password = randomUUID() + 'aA1!'
+const admin = createClient(local.API_URL, local.SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+let cookies = []
+const db = createServerClient(local.API_URL, local.ANON_KEY, {
+  cookies: { getAll: () => cookies, setAll: next => { cookies = next } },
+})
+
+async function run(operation) {
+  const { data, error } = await operation
+  if (error) throw new Error(error.code || 'Lokale databasefout')
+  return data
+}
+
+async function request(path, body, method = 'POST', expected = 200) {
+  const response = await fetch(origin + '/api/' + path, {
+    method, redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') },
+    body: JSON.stringify(body),
+  })
+  assert.equal(response.status, expected, method + ' ' + path + ' gaf HTTP ' + response.status)
+  return response.json()
+}
+
+async function messages(recipient) {
+  const { messages } = await (await fetch(inbox + '/messages?limit=100')).json()
+  return messages.filter(item => item.To[0]?.Address === recipient)
+}
+
+async function latest(recipient) {
+  const [message] = await messages(recipient)
+  assert.ok(message, 'Geen testbericht gevonden in Mailpit')
+  return (await fetch(inbox + '/message/' + message.ID)).json()
+}
+
+await fetch(inbox + '/info')
+await request('send-otp', { email })
+const otpCode = (await latest(email)).Text.match(/\b\d{6}\b/)?.[0]
+assert.ok(otpCode, 'Start eerst npm run dev:local')
+await request('send-otp', { email }, 'POST', 429)
+const salonName = 'Mailtest ' + testId
+const registration = await request('register', {
+  email, password, otpCode, salonName, slug: 'mail-' + testId,
+  firstName: 'Test', lastName: 'Eigenaar', country: 'NL', phoneNumber: '0611111111',
+  employees: [{ name: 'Test & Team', email: staff }],
+})
+const salon_id = registration.salonId
+const { user } = await run(db.auth.signInWithPassword({ email, password }))
+assert.equal(user.email, email)
+try {
+  assert.ok(registration.welcomed && registration.invited)
+  const invite = await latest(staff)
+  assert.ok(invite.HTML.includes('Test &amp; Team'))
+  const token = invite.Text.split('/invite#token=')[1]?.split(/\s/)[0]
+  assert.ok(token)
+  const preview = await request('accept-invite', { token, preview: true })
+  assert.equal(preview.invitation.email, staff)
+  console.log('Verificatie, wachttijd, welkomstmail en uitnodiging geslaagd.')
+
+  const settings = changes => run(admin.from('kapper_salon_settings').update(changes).eq('salon_id', salon_id))
+  await settings({ requires_subscription: false })
+  const { id: employee_id } = await run(admin.from('employees')
+    .insert({ salon_id, name: 'Test', working_days: [0, 1, 2, 3, 4, 5, 6] }).select('id').single())
+  const service = await run(admin.from('services')
+    .insert({ salon_id, name: 'Test', duration: 30, price: 20 }).select('id').single())
+  const date = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10)
+  const choice = { salon_id, employee_id, date, service_ids: [service.id] }
+  const { slots } = await request('bookings/availability', choice)
+  const body = { ...choice, booking_time: slots[0].booking_time, customer_name: 'Test', customer_email: customer }
+  const { booking } = await request('bookings', body)
+  assert.ok(booking.emailed)
+  assert.ok((await latest(customer)).Text.includes(origin + booking.cancelPath))
+  assert.ok(!(await latest(email)).Text.includes('cancel-booking'))
+  const move = { id: booking.id, booking_time: slots[1].booking_time }
+  await request('bookings', move, 'PUT')
+  await request('bookings', move, 'PUT')
+  assert.equal((await messages(customer)).length, 2)
+  assert.equal((await messages(email)).length, 4)
+  await settings({ email: { cancel: false } })
+  const cancel = { id: booking.id, token: booking.cancelPath.split('#')[1] }
+  await request('bookings', cancel, 'PATCH')
+  await request('bookings', cancel, 'PATCH', 404)
+  assert.equal((await messages(customer)).length, 3)
+  assert.equal((await messages(email)).length, 4)
+  console.log('Boeking, wijziging, annulering en meldingsvoorkeuren geslaagd.')
+
+  await request('password-recovery', { email })
+  for (let i = 0; i < 30 && (await messages(email)).length < 5; i++) await wait(200)
+  const hash = (await latest(email)).Text.split('#herstel=')[1]?.split(/\s/)[0]
+  assert.ok(hash)
+  const { auth } = createClient(local.API_URL, local.ANON_KEY, { auth: { persistSession: false } })
+  const verification = { type: 'recovery', token_hash: decodeURIComponent(hash) }
+  await run(auth.verifyOtp(verification))
+  await run(auth.updateUser({ password: randomUUID() + 'aA1!' }))
+  assert.ok((await auth.verifyOtp(verification)).error)
+  await auth.signOut({ scope: 'local' })
+  console.log('Eenmalig wachtwoordherstel geslaagd.')
+} finally {
+  await run(db.rpc('delete_owned_salon', { p_salon: salon_id, p_name: salonName }))
+  await run(admin.auth.admin.deleteUser(user.id))
+}

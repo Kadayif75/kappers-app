@@ -1,83 +1,65 @@
-import { useState, useEffect, useCallback } from 'react';
-import { serviceService } from '@/services/serviceService';
-import { Service, ServicePayload } from '@/lib/types';
-import { useAdminSalon } from '@/app/admin/layout';
-import { createClient } from '@/lib/supabase/client';
-import { showLiveToast } from '@/components/LiveToast';
+import { useEffect } from 'react'
+import useSWR from 'swr'
+import { serviceService, type Catalog } from '@/services/serviceService'
+import type { ServicePayload } from '@/lib/types'
+import { createClient } from '@/lib/supabase/client'
+import { showLiveToast } from '@/components/LiveToast'
 
-export const useServices = (salonIdParam?: string) => {
-  const context = useAdminSalon();
-  const salonId = salonIdParam || context?.salonId;
-  const [services, setServices] = useState<Service[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchServices = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await serviceService.getAllServices(salonId || ''); 
-      setServices(data || []);
-    } catch (e) {
-      console.error("Fout bij laden diensten:", e);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [salonId]);
+export function useServices(salonId: string, initialCatalog: Catalog | null) {
+  const { data: catalog, error, mutate } = useSWR(
+    ['services', salonId], () => serviceService.getAllServices(salonId),
+    { fallbackData: initialCatalog ?? undefined },
+  )
 
   useEffect(() => {
-    fetchServices();
-  }, [fetchServices]);
-
-  // Realtime listener voor updates
-  useEffect(() => {
-    const supabase = createClient();
+    const supabase = createClient()
+    let connected = false
     const channel = supabase
-      .channel(`services-changes-${salonId || 'all'}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'services' },
-        (payload: any) => {
-          if (payload.eventType === 'INSERT') {
-            showLiveToast('Nieuwe dienst', payload.new?.name ? `"${payload.new.name}" is toegevoegd` : 'Een nieuwe dienst is aangemaakt', '✂️')
-          } else if (payload.eventType === 'DELETE') {
-            showLiveToast('Dienst verwijderd', 'Een dienst is uit het aanbod verwijderd', '🗑️')
-          } else {
-            showLiveToast('Dienst bijgewerkt', 'Het dienstenaanbod is gewijzigd', '✏️')
-          }
-          fetchServices();
-        }
-      )
-      .subscribe();
+      .channel(`services-changes-${salonId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, payload => {
+        if (payload.eventType === 'DELETE' || payload.new.salon_id === salonId) void mutate()
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'services' }, payload => {
+        if (payload.eventType !== 'DELETE' && payload.new.salon_id !== salonId) return
+        if (payload.eventType === 'INSERT') showLiveToast('Nieuwe dienst', 'Een behandeling is toegevoegd', '✂️')
+        if (payload.eventType === 'UPDATE') showLiveToast('Dienst bijgewerkt', 'Het behandelaanbod is gewijzigd', '✏️')
+        void mutate()
+      })
+      .subscribe(state => {
+        if (state !== 'SUBSCRIBED') return
+        if (connected) void mutate()
+        connected = true
+      })
+    return () => { void supabase.removeChannel(channel) }
+  }, [salonId, mutate])
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [salonId, fetchServices]);
+  function updateCatalog(update: (value: Catalog) => Catalog) {
+    return mutate(current => update(current ?? catalog ?? { services: [], employees: [] }), { revalidate: false })
+  }
 
-  const addService = async (payload: Omit<ServicePayload, 'salon_id'> & { salon_id?: string }) => {
-    const targetSalonId = payload.salon_id || salonId || '';
-    await serviceService.createService({
-      ...payload,
-      salon_id: targetSalonId
-    });
-    await fetchServices();
-  };
+  async function saveService(id: string | null, payload: ServicePayload) {
+    const saved = id
+      ? await serviceService.updateService(salonId, id, payload)
+      : await serviceService.createService(salonId, payload)
+    await updateCatalog(current => ({
+      ...current,
+      services: [...current.services.filter(service => service.id !== saved.id), saved],
+    }))
+    return saved
+  }
 
-  const updateService = async (id: string, payload: Partial<ServicePayload>) => {
-    await serviceService.updateService(id, payload);
-    await fetchServices();
-  };
-
-  const removeService = async (id: string) => {
-    await serviceService.deleteService(id);
-    await fetchServices();
-  };
+  async function removeService(id: string) {
+    await serviceService.deleteService(salonId, id)
+    await updateCatalog(current => ({ ...current, services: current.services.filter(service => service.id !== id) }))
+  }
 
   return {
-    services,
-    isLoading,
-    addService,
-    updateService,
+    services: catalog?.services ?? [],
+    employees: catalog?.employees ?? [],
+    isLoading: !catalog && !error,
+    loadError: Boolean(error),
+    refresh: mutate,
+    saveService,
     removeService,
-    refresh: fetchServices
-  };
-};
+  }
+}

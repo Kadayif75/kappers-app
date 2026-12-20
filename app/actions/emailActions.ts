@@ -1,127 +1,81 @@
-'use server'
-import { Resend } from 'resend';
+import 'server-only'
+import { isEmail, mailConfig, sendMail, type Message } from '@/lib/mail'
+import type { EmailPreference } from '@/lib/salonSettings'
+import { createAdminClient } from '@/lib/supabase/admin'
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+type Booking = {
+  id: string | number
+  salon_id: string
+  customer_name: string
+  customer_email: string | null
+  service_names: string | null
+  booking_time: string
+  employees: { name: string } | { name: string }[] | null
+  notes: string | null
+}
 
-export async function sendBookingConfirmation({
-  to,
-  customerName,
-  serviceName,
-  employeeName,
-  bookingTime,
-  bookingId,
-  notes      
-}: {
-  to: string;
-  customerName: string;
-  serviceName: string;
-  employeeName: string;
-  bookingTime: string;
-  bookingId: string;
-  notes?: string; 
-}) {
+type Change = { event: 'new'; cancelPath: string } | { event: 'cancel' } | { event: 'moved'; previous: string }
+
+const date = new Intl.DateTimeFormat('nl-NL', {
+  timeZone: 'Europe/Amsterdam', dateStyle: 'full', timeStyle: 'short',
+})
+
+async function notifyManagers(salonId: string, message: Omit<Message, 'to'>) {
+  const db = createAdminClient()
+  const { data: managers } = await db.from('salon_managers').select('user_id').eq('salon_id', salonId)
+  if (!managers?.length) return false
+  const recipients = await Promise.all(managers.map(async manager => {
+    const { data: { user } } = await db.auth.admin.getUserById(manager.user_id)
+    return user?.email_confirmed_at ? user.email : null
+  }))
+  const emails = [...new Set(recipients.filter(isEmail))]
+  if (!emails.length) return false
+  return sendMail(emails.map(to => ({ ...message, to })))
+}
+
+// Only call after a successful database mutation. Mail failure must not undo the appointment.
+export async function notifyBooking(booking: Booking, change: Change) {
+  if (!mailConfig()) return false
   try {
-    const dateObj = new Date(bookingTime);
-    const datum = dateObj.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
-    const tijd = dateObj.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    const db = createAdminClient()
+    const [shop, preferences] = await Promise.all([
+      db.from('salons').select('name').eq('id', booking.salon_id).single(),
+      db.from('salon_preferences').select('email,address').eq('salon_id', booking.salon_id).single(),
+    ])
+    if (!shop.data) return false
+    const name = shop.data.name
+    const settings: EmailPreference | undefined = preferences.data?.email
+    const employee = Array.isArray(booking.employees) ? booking.employees[0] : booking.employees
+    const details: [string, string][] = []
+    if (change.event === 'moved') details.push(['Oude afspraak', date.format(new Date(change.previous))])
+    details.push([change.event === 'moved' ? 'Nieuwe afspraak' : 'Datum en tijd', date.format(new Date(booking.booking_time))])
+    if (booking.service_names) details.push(['Behandeling', booking.service_names])
+    if (employee?.name) details.push(['Medewerker', employee.name])
+    if (preferences.data?.address) details.push(['Adres', preferences.data.address])
 
-    const cancelUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/cancel-booking/${bookingId}`;
-
-    // Optionele opmerking (zonder extra stippellijnen)
-    const notesHtml = notes && notes.trim() !== '' 
-      ? `
-        <div class="detail-item" style="padding-top: 15px; flex-direction: column; align-items: flex-start; border: none; margin-bottom: 0; padding-bottom: 0;">
-          <span class="detail-label" style="display:block; margin-bottom: 4px;">Jouw opmerking</span>
-          <span class="detail-value" style="text-align: left; font-size: 13px; font-style: italic; color: #475569; display:block; width: 100%; font-weight: normal;">${notes}</span>
-        </div>
-      `
-      : '';
-
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'barbr.pw <noreply@barbr.pw>';
-
-    const { data, error } = await resend.emails.send({
-      from: fromEmail,
-      to: [to],
-      subject: `Bevestiging: Je afspraak bij de Salon`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <style>
-              .container { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1a1a1a; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #f0f0f0; border-radius: 12px; }
-              .header { text-align: center; padding-bottom: 20px; border-bottom: 2px solid #000; }
-              .header h1 { text-transform: uppercase; font-style: italic; font-weight: 900; letter-spacing: -1px; margin: 0; font-size: 32px; }
-              .content { padding: 30px 0; }
-              .greeting { font-size: 24px; font-weight: bold; margin-bottom: 10px; }
-              .details-box { background-color: #f8fafc; padding: 25px; border-radius: 16px; margin: 20px 0; }
-              .detail-item { margin-bottom: 15px; display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
-              .detail-label { font-size: 10px; font-weight: 900; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; }
-              .detail-value { font-weight: bold; font-size: 16px; text-align: right; }
-              .footer { text-align: center; font-size: 12px; color: #94a3b8; padding-top: 20px; }
-              .cancel-button { 
-                display: inline-block; 
-                background-color: #000; 
-                color: #fff !important; 
-                padding: 15px 30px; 
-                border-radius: 50px; 
-                text-decoration: none; 
-                font-weight: 900; 
-                text-transform: uppercase; 
-                font-size: 11px; 
-                letter-spacing: 1px;
-                font-style: italic;
-                margin-top: 15px;
-              }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <h1>MUSTI SALON</h1>
-              </div>
-              <div class="content">
-                <div class="greeting">Hoi ${customerName}! 👋</div>
-                <p>Je bent helemaal ingepland. We hebben een stoel voor je klaargezet.</p>
-                
-                <div class="details-box">
-                  <div class="detail-item">
-                    <span class="detail-label">Wat</span>
-                    <span class="detail-value">${serviceName}</span>
-                  </div>
-                  <div class="detail-item">
-                    <span class="detail-label">Wie</span>
-                    <span class="detail-value">${employeeName}</span>
-                  </div>
-                  <div class="detail-item">
-                    <span class="detail-label">Datum</span>
-                    <span class="detail-value">${datum}</span>
-                  </div>
-                  
-                  <div class="detail-item">
-                    <span class="detail-label">Tijd</span>
-                    <span class="detail-value" style="font-size: 24px; color: #000;">${tijd}</span>
-                  </div>
-                  
-                  ${notesHtml}
-                </div>
-
-                <div style="text-align: center; margin-top: 30px; padding-top: 10px;">
-                    <p style="font-size: 11px; font-weight: 900; color: #94a3b8; text-transform: uppercase; margin: 0 0 5px 0;">Plannen gewijzigd?</p>
-                    <a href="${cancelUrl}" class="cancel-button">Annuleer Afspraak</a>
-                </div>
-              </div>
-              <div class="footer">
-                &copy; 2026 Musti Salon | Jouw straat 123, Stad
-              </div>
-            </div>
-          </body>
-        </html>
-      `
-    });
-
-    if (error) return { success: false, error };
-    return { success: true, data };
-  } catch (err) {
-    return { success: false, error: err };
+    const label = { new: 'Nieuwe afspraak', cancel: 'Afspraak geannuleerd', moved: 'Afspraak verzet' }[change.event]
+    const state = { new: 'bevestigd', cancel: 'geannuleerd', moved: 'verzet' }[change.event]
+    const customer = booking.customer_email && isEmail(booking.customer_email)
+      ? sendMail({
+        to: booking.customer_email, subject: `Je afspraak bij ${name} is ${state}`,
+        title: `Hallo ${booking.customer_name},`, description: `Je afspraak bij ${name} is ${state}.`,
+        details: change.event === 'new' && booking.notes ? [...details, ['Jouw opmerking', booking.notes]] : details,
+        action: change.event === 'new' ? { label: 'Afspraak annuleren', path: change.cancelPath } : undefined,
+        footnote: change.event === 'moved' ? 'De annuleringslink uit je oorspronkelijke bevestiging blijft geldig.' : undefined,
+      }, change.event === 'new' ? 'booking/' + booking.id : undefined)
+      : false
+    const managers = settings?.[change.event] === true
+      ? notifyManagers(booking.salon_id, {
+        subject: `${label} · ${name}`, title: label, description: name,
+        details: [['Klant', booking.customer_name], ...details],
+        action: { label: 'Open agenda', path: '/admin/agenda' },
+      }).catch(() => false)
+      : true
+    const [emailed, notified] = await Promise.all([customer, managers])
+    if (!notified) console.warn('De salonmelding kon niet worden verzonden.')
+    return emailed
+  } catch {
+    console.error('De afspraak is verwerkt maar de e-mail kon niet worden voorbereid.')
+    return false
   }
 }

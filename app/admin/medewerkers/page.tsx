@@ -1,57 +1,17 @@
-import TeamView from './TeamView';
+import { readBookings, readTeam } from '@/lib/supabase/reads'
 import { createClient } from '@/lib/supabase/server'
-import { redirect } from 'next/navigation'
+import { activeSalon } from '@/lib/supabase/management'
+import TeamView from './TeamView'
 
 export async function generateMetadata() {
-  const supabase = await createClient();
-  
-  // Haal de ingelogde gebruiker op
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { title: 'Team | Kappers App' }
-
-  // Haal de gekoppelde salon op via salon_managers
-  const { data: managerData } = await supabase
-    .from('salon_managers')
-    .select('salon_id, salons(name)')
-    .eq('user_id', user.id)
-    .single()
-
-  const salonName = (managerData?.salons as any)?.name
-  return { title: `Team | ${salonName || 'Kappers App'}` };
+  return { title: `Team | ${(await activeSalon()).name}` }
 }
 
 export default async function MedewerkersPage() {
-  const supabase = await createClient();
-  
-  // 1. Haal de ingelogde gebruiker op
-  const { data: { user } } = await supabase.auth.getUser()
-  
-  if (!user) {
-    redirect('/login')
-  }
-
-  // 2. Haal de gekoppelde salon op uit salon_managers
-  let { data: managerData } = await supabase
-    .from('salon_managers')
-    .select('salon_id')
-    .eq('user_id', user.id)
-    .maybeSingle()
-
-  let targetSalonId = managerData?.salon_id
-
-  if (!targetSalonId) {
-    const { data: firstSalon } = await supabase
-      .from('salons')
-      .select('id')
-      .limit(1)
-      .maybeSingle()
-
-    targetSalonId = firstSalon?.id
-  }
-
-  if (!targetSalonId) {
-    redirect('/login')
-  }
-
-  return <TeamView salonId={targetSalonId} />;
+  const [salon, db] = await Promise.all([activeSalon(), createClient()])
+  const [initialTeam, initialBookings] = await Promise.all([
+    readTeam(db, salon.id, true).catch(() => null),
+    readBookings(db, { salonId: salon.id }).catch(() => null),
+  ])
+  return <TeamView key={salon.id} salonId={salon.id} initialTeam={initialTeam} initialBookings={initialBookings} />
 }

@@ -1,84 +1,47 @@
 'use client'
-import { useEffect, useState } from 'react'
+import BookingLayout from '@/components/BookingLayout'
+import ui from '@/components/booking.module.css'
+import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
 
 export default function CancelBookingPage() {
   const { id } = useParams()
   const router = useRouter()
   const [status, setStatus] = useState<'confirm' | 'loading' | 'success' | 'error'>('confirm')
-  const supabase = createClient()
+  const [problem, setProblem] = useState('')
 
   const handleCancel = async () => {
     setStatus('loading')
     try {
-      // Verwijder de boeking direct uit Supabase op basis van het ID uit de mail-link
-      const { error } = await supabase
-        .from('bookings')
-        .delete()
-        .eq('id', id)
-
-      if (error) throw error
+      const response = await fetch('/api/bookings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, token: window.location.hash.slice(1) }),
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error)
+      }
+      window.history.replaceState(null, '', window.location.pathname)
       setStatus('success')
     } catch (err) {
-      console.error(err)
+      setProblem(err instanceof Error ? err.message : 'Probeer het later opnieuw.')
       setStatus('error')
     }
   }
 
   return (
-    <main className="min-h-screen bg-white flex items-center justify-center p-4 text-center font-sans">
-      <div className="max-w-md w-full">
-        {status === 'confirm' && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <h1 className="text-4xl font-black uppercase italic tracking-tighter mb-2">Afspraak annuleren?</h1>
-            <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest mb-8">Weet je zeker dat je je plek wilt opgeven?</p>
-            <div className="space-y-3">
-              <button 
-                onClick={handleCancel}
-                className="w-full bg-black text-white p-6 rounded-[2rem] font-black uppercase tracking-widest text-[10px] shadow-2xl transition-transform active:scale-95"
-              >
-                Ja, annuleer mijn afspraak
-              </button>
-              <button 
-                onClick={() => router.push('/')}
-                className="block w-full text-[10px] font-black uppercase tracking-widest text-slate-300 hover:text-black transition-colors py-2"
-              >
-                Nee, behoud mijn afspraak
-              </button>
-            </div>
-          </div>
-        )}
-
-        {status === 'loading' && (
-          <div className="animate-pulse">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Verwerken...</span>
-            <h2 className="text-2xl font-black uppercase italic tracking-tighter mt-2">Afspraak wordt verwijderd</h2>
-          </div>
-        )}
-
-        {status === 'success' && (
-          <div className="animate-in zoom-in-95 duration-500">
-            <div className="w-20 h-20 bg-black text-white rounded-full flex items-center justify-center text-3xl mx-auto mb-6 shadow-xl">✓</div>
-            <h1 className="text-4xl font-black uppercase italic tracking-tighter mb-2">Geannuleerd</h1>
-            <p className="text-slate-400 font-medium italic mb-8">Je afspraak is succesvol verwijderd. Je plek is weer vrij voor anderen.</p>
-            <button 
-              onClick={() => router.push('/')} 
-              className="bg-white border-2 border-black px-10 py-4 rounded-full font-black text-[10px] uppercase tracking-widest hover:bg-black hover:text-white transition-all shadow-md"
-            >
-              Terug naar home
-            </button>
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="animate-in shake duration-300">
-            <h1 className="text-4xl font-black uppercase italic tracking-tighter mb-2">Oeps!</h1>
-            <p className="text-slate-400 font-medium italic mb-6">We konden deze afspraak niet vinden. Waarschijnlijk is hij al geannuleerd.</p>
-            <button onClick={() => router.push('/')} className="text-[10px] font-black border-b-2 border-black pb-1 uppercase tracking-widest">Naar home</button>
-          </div>
-        )}
-      </div>
-    </main>
+    <BookingLayout>
+      <h1>{status === 'success' ? 'Afspraak geannuleerd' : 'Afspraak annuleren'}</h1>
+      {status === 'confirm' && <>
+        <p>Wil je deze afspraak annuleren? Je tijdstip komt dan weer vrij.</p>
+        <div className={ui.actions}><button className={ui.primary} onClick={handleCancel}>Ja, annuleer mijn afspraak</button>
+          <button className={ui.secondary} onClick={() => router.push('/')}>Behoud mijn afspraak</button></div>
+      </>}
+      {status === 'loading' && <p role="status">Je afspraak wordt geannuleerd…</p>}
+      {status === 'success' && <p role="status">Je tijdstip is weer vrijgegeven.</p>}
+      {status === 'error' && <p className={ui.notice} role="alert">{problem}</p>}
+      {(status === 'success' || status === 'error') && <div className={ui.actions}><button className={ui.secondary} onClick={() => router.push('/')}>Terug naar salons</button></div>}
+    </BookingLayout>
   )
 }

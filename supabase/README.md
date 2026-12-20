@@ -1,0 +1,59 @@
+# Supabase voor Kappers
+
+## Online werken
+
+Met `npm run dev` gebruikt Next.js het project uit `.env.local`. Op deze computer is dat Barber. Wijzigingen via het dashboard komen dus in de online database. Open [Inloggen](http://localhost:3000/login) met een Supabase Auth-account van dit project. De CLI-login geeft geen toegang tot het dashboard.
+
+De server gebruikt de volgende omgevingsvariabelen.
+
+| Variabele | Doel |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project-URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publiceerbare sleutel voor de browser en het inloggen |
+| `SUPABASE_SERVICE_ROLE_KEY` | Geheime sleutel voor serverroutes die extra rechten nodig hebben |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_BASE_URL` | E-mailverzending via Resend en de URL voor knoppen in de berichten |
+
+Houd de geheime sleutel buiten de browser, versiebeheer en logbestanden. Herstart de ontwikkelserver als je de configuratie verandert. Gebruik bij een afzonderlijke hostingomgeving de eigen publieke URL en stel daar de variabelen vóór de build in.
+
+## E-mail
+
+Bij `npm run dev` met Barber gaan berichten echt naar de opgegeven adressen. Gebruik een [geverifieerd Resend-domein](https://resend.com/domains) en bewaar de [API-sleutel](https://resend.com/api-keys) alleen op de server. Een sleutel met alleen verzendrechten voor het afzenderdomein volstaat. Vul in `.env.local` de drie regels in.
+
+```dotenv
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=noreply@barbr.pw
+NEXT_PUBLIC_BASE_URL=http://localhost:3000
+```
+
+Links met localhost werken alleen op de computer die Next.js draait. Zet bij publicatie de basis-URL op het echte HTTPS-adres van de website en bouw opnieuw. De productieserver accepteert geen localhost als basis voor Resend.
+
+- Registratie verstuurt een code die tien minuten geldig is. Na bevestiging volgen een welkomstmail en afzonderlijke uitnodigingen. Via Team kun je een openstaande uitnodiging opnieuw versturen.
+- Bij wachtwoordherstel maakt Supabase Auth de eenmalige code aan. De app verstuurt de link via Resend. De link wordt gebruikt zodra je het nieuwe wachtwoord opslaat.
+- De klant krijgt een bevestiging met een persoonlijke annuleringslink. Bij een annulering of verplaatsing via de boekings-API krijgt de klant een wijzigingsmail. De beheerders van de vestiging ontvangen een aparte melding volgens Instellingen → E-mail notificaties. Rechtstreekse wijzigingen in de database versturen geen mail.
+- Bij een verzendfout blijft een opgeslagen boeking geldig. De klant kan de annuleringslink op de bevestigingspagina bewaren. Controleer de afleverstatus in [Resend](https://resend.com/emails).
+
+Zonder Resend verloopt de registratie via Supabase Auth met de e-mailbevestigingsinstelling van het project. Eventuele uitnodigingen worden bewaard. Een klant krijgt na het boeken de annuleringslink op de bevestigingspagina.
+
+## Lokaal testen
+
+Start Docker Desktop. Stop de bestaande Next.js-ontwikkelserver voordat je van omgeving wisselt. Voer in de projectmap uit
+
+```powershell
+npx supabase@3.6.0 start -x edge-runtime,logflare,vector,supavisor,imgproxy,storage-api
+npx supabase@3.6.0 migration up
+npm run dev:local
+```
+
+Het testcommando leest de lokale sleutels uit de draaiende Supabase-stack, schakelt Resend uit en stopt bij een ontbrekende lokale installatie. Testberichten vind je in [Mailpit](http://127.0.0.1:54324). Het commando laat `.env.local` intact. De lokale database en Auth-gebruikers staan los van Barber. Een nieuwe lokale installatie bevat geen bedrijfsgegevens.
+
+Voer in een tweede terminal `npm run test:mail` uit terwijl `npm run dev:local` draait. Bij een afwijkende poort gebruik je bijvoorbeeld `npm run test:mail -- 3101`. De test controleert de e-mails in Mailpit met een tijdelijke lokale salon en ruimt de salon en het testaccount weer op.
+
+Draai `npm run test:db` met de lokale stack actief. De databaseproeven draaien in een transactie die na afloop wordt teruggedraaid. Gebruik `npm run lint` en `npm run build` voor de webapp.
+
+## Gegevens en toegangsrechten
+
+- De actieve vestiging komt uit de salonkoppelingen van het ingelogde account. Een cookie bewaart de locatiekeuze. Postgres controleert de toegang per rij.
+- De tabel `kapper_salon_settings` bewaart wijzigingen. De view `salon_preferences` vult ontbrekende instellingen aan, waaronder de openingstijden. Controleer die tijden per vestiging voordat je boekingen aanneemt.
+- Status, fooi, tijdstip, medewerker en prijs komen uit de boekingen. De omzet op het dashboard is boekingswaarde exclusief annuleringen en no-shows. Contante transacties worden apart in het kasboek vastgelegd. Een kasdag afsluiten is definitief.
+- Openbare boekingen vereisen een beschikbare medewerker, een actieve behandeling en toestemming om online te boeken. Voor salons met `requires_subscription` blijft de bestaande abonnementscontrole gelden.
+- De integratiestatus van Google Agenda, de schermen en de e-mailvoorkeuren staan in de database. Externe synchronisatie en het koppelen van nieuwe tv's vragen om de betreffende diensten.

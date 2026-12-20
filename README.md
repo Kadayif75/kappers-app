@@ -10,6 +10,12 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## BARBR-accountinstellingen
+
+Voeg voor e-mailadreswijzigingen de exacte URL van `/account-bevestigen` toe aan de Redirect URLs in Supabase Auth. Gebruik hetzelfde domein als bij de aanvraag en configureer de bevestigingsmail in Supabase. Het lokale project bevat de callback-URL's voor poort 3000 en de testomgeving op poort 3001.
+
+Voor het Stripe-testportaal zijn een gekoppelde Stripe-testklant in `kapper_billing`, een beperkte sandboxsleutel in `STRIPE_RESTRICTED_KEY` en een portalconfiguratie in `STRIPE_PORTAL_CONFIGURATION` nodig. Bewaar die instellingen op de server. Deze route accepteert uitsluitend testmodus. Voor productie zijn Stripe-webhooks nodig die de abonnementsstatus in BARBR bijwerken.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

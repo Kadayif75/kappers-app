@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/client' 
+import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 
@@ -8,7 +8,7 @@ import { revalidatePath } from 'next/cache'
  * Meldt de gebruiker af, wist de cache en stuurt door naar de loginpagina.
  */
 export async function signOut() {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Log de gebruiker uit bij de database
   await supabase.auth.signOut()

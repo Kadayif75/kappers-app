@@ -1,0 +1,45 @@
+-- Local integration tests. Every fixture is scoped to this transaction.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select plan(14);
+
+insert into auth.users (id, email) values
+  ('b6b323c4-5c0c-471f-b973-4c9603f79001','owner-a@example.invalid'),
+  ('b6b323c4-5c0c-471f-b973-4c9603f79002','owner-b@example.invalid'),
+  ('b6b323c4-5c0c-471f-b973-4c9603f79003','employee@example.invalid');
+set local role service_role;
+select set_config('qa.a', register_salon('b6b323c4-5c0c-471f-b973-4c9603f79001',
+  'Salon A','qa-salon-a','','NL',null,'','[{"name":"Employee","email":"employee@example.invalid"}]')::text,true);
+select set_config('qa.b', register_salon('b6b323c4-5c0c-471f-b973-4c9603f79002',
+  'Salon B','qa-salon-b','','NL',null,'','[]')::text,true);
+select accept_salon_invitation((select token from salon_invitations where salon_id=current_setting('qa.a')::uuid),
+  'b6b323c4-5c0c-471f-b973-4c9603f79003');
+select is((select count(*) from employees where salon_id=current_setting('qa.a')::uuid), 1::bigint, 'Employee linked by invitation');
+select ok(kapper_set_otp('qa@example.invalid',repeat('a',64)), 'Verification code created');
+select ok(kapper_verify_otp('qa@example.invalid',repeat('a',64)), 'Code accepted once');
+select ok(not kapper_verify_otp('qa@example.invalid',repeat('a',64)), 'Code cannot be reused');
+select ok(not has_table_privilege('anon','public.bookings','SELECT'), 'No public customer access');
+select ok(not has_column_privilege('authenticated','public.salon_invitations','token','SELECT'), 'Invitation tokens stay server-side');
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"role":"authenticated","sub":"b6b323c4-5c0c-471f-b973-4c9603f79001"}',true);
+select is((select count(*) from salons),1::bigint,'One salon visible to its owner');
+select is((select count(*) from salon_preferences),1::bigint,'Settings view follows row policies');
+select is((select jsonb_array_length(opening_hours) from salon_preferences),7,'Full week available');
+select throws_ok($$insert into services(salon_id,name,duration,price) values
+  (current_setting('qa.b')::uuid,'Other',30,20)$$,'42501',null,'Cannot add a service to another salon');
+select ok(not has_column_privilege('authenticated','public.kapper_salon_settings','requires_subscription','UPDATE'),
+  'Owners cannot circumvent billing');
+insert into cash_days(salon_id,day,opening) values(current_setting('qa.a')::uuid,current_date,100);
+insert into kapper_cash_entries(salon_id,occurred_on,kind,payment_method,description,amount_cents)
+  values(current_setting('qa.a')::uuid,current_date,'income','cash','Haircut',2250);
+select is((cashbook_day(current_setting('qa.a')::uuid,current_date)->>'balance')::int,2350,'Balance is calculated in cents');
+update cash_days set closed=true where day=current_date;
+select throws_ok($$insert into kapper_cash_entries(salon_id,occurred_on,kind,payment_method,description,amount_cents)
+  values(current_setting('qa.a')::uuid,current_date,'income','cash','Haircut',2250)$$,
+  'P0001','Deze kasdag is afgesloten','Closed day blocks new entries');
+select set_config('request.jwt.claims','{"role":"authenticated","sub":"b6b323c4-5c0c-471f-b973-4c9603f79003"}',true);
+select is((select count(*) from kapper_cash_entries),0::bigint,'An employee cannot read the cashbook');
+select * from finish();
+rollback;

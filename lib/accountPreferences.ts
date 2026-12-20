@@ -1,0 +1,10 @@
+export function readAccountPreferences(metadata: { [key: string]: unknown } | undefined) {
+  const theme = metadata?.barbr_theme
+  return {
+    startPage: metadata?.barbr_start_page === 'agenda' ? 'agenda' : 'dashboard',
+    notifications: metadata?.barbr_dashboard_notifications !== false,
+    theme: theme === 'light' || theme === 'system' ? theme : 'dark',
+  } as const
+}
+
+export type AccountPreferences = ReturnType<typeof readAccountPreferences>

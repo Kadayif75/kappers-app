@@ -1,0 +1,151 @@
+.teamList button { justify-content: flex-start; min-height: 48px; gap: 12px; }
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #272b23;
+  color: #e3e7d8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.avatar[data-large="true"] { font-size: 16px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profileHeader { display: flex; align-items: center; gap: 16px; min-height: 56px; }
+.identity { flex: 1; min-width: 0; }
+.identity > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.identity h1 { font-size: 18px; font-weight: 600; line-height: 25px; overflow-wrap: anywhere; }
+.identity p { margin-top: 2px; color: var(--muted); line-height: 20px; }
+.badge { font-size: 12px; line-height: 20px; padding-inline: 12px; border-radius: 999px; background: #b6fbd3; color: #133425; }
+.badge[data-inactive="true"] { background: #3c3734; color: #eee1da; }
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: #282623;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.edit:hover { background: #242424; }
+.tabs { display: flex; gap: 4px; margin-top: 24px; border-bottom: 1px solid #242220; }
+.tabs button, .profileTab { min-height: 32px; padding-inline: 16px; }
+.tabs button { cursor: pointer; color: var(--muted); }
+.tabs button:hover, .tabs button[aria-selected="true"] { color: #f6f3ee; }
+.tabs button[aria-selected="true"] { font-weight: 600; }
+.details { padding-top: 40px; }
+.email { display: flex; align-items: center; gap: 10px; min-height: 20px; }
+.email svg { flex: none; color: var(--muted); }
+.email a { overflow-wrap: anywhere; }
+.email a:hover { text-decoration: underline; }
+.specialty { color: var(--muted); margin-top: 16px; line-height: 20px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(100%, 512px); margin-top: 40px; }
+.metrics > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 74px;
+  padding: 8px 4px;
+  border: 1px solid #171717;
+  border-radius: 6px;
+}
+
+.metrics dt { color: var(--muted); font-size: 13px; }
+.metrics dd { font-size: 18px; line-height: 24px; font-weight: 600; }
+.appointments { width: min(100%, 640px); }
+.appointments li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-bottom: 1px solid #212121; padding: 12px 0; }
+.appointments li span, .appointments time { color: var(--muted); }
+.appointments time { margin-left: auto; }
+.profileTab { display: grid; place-items: center; margin-top: 46px; border-bottom: 1px solid #242220; font-weight: 600; }
+.profileForm { width: min(100%, 576px); padding-top: 32px; }
+.profileForm fieldset { min-width: 0; }
+.intro { color: var(--muted); line-height: 22px; }
+.switches { display: grid; gap: 10px; margin-top: 24px; }
+.switches label { display: flex; align-items: center; position: relative; gap: 8px; min-height: 30px; width: fit-content; font-weight: 600; cursor: pointer; }
+.switches label:has(input:disabled) { cursor: default; }
+.switches input { position: absolute; width: 32px; height: 18px; opacity: 0; cursor: inherit; }
+.switches :focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.switches label > span { display: flex; align-items: center; width: 32px; height: 18px; padding: 1px; border-radius: 999px; background: #606060; }
+.switches label > span::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: #151515; }
+.switches input:checked + span { justify-content: end; background: var(--accent); }
+.portraitField { margin-top: 26px; }
+.portraitField > p { line-height: 20px; font-weight: 600; margin-bottom: 8px; }
+.portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 256px);
+  aspect-ratio: 1;
+  border: 1px solid #34312d;
+  border-radius: 14px;
+  background: #242220;
+  color: var(--muted);
+}
+
+.portrait img { object-fit: cover; border-radius: inherit; }
+.photoActions { position: absolute; display: flex; gap: 8px; bottom: 16px; left: 16px; }
+.photoActions button {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  min-width: 46px;
+  border-radius: 6px;
+  background: #fff;
+  color: #1a1918;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.photoActions button:hover:not(:disabled) { background: #f2f2f2; }
+.photoActions button:disabled { background: #242424; color: #a8a39c; cursor: default; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; gap: 19px 16px; }
+.fields label, .inviteDialog label { display: grid; gap: 8px; line-height: 20px; font-weight: 600; }
+.profileForm > fieldset > .fields label:nth-child(n + 5) { margin-top: 12px; }
+.fields input, .inviteDialog input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding-inline: 18px;
+  border-radius: 6px;
+  background: #242220;
+  color: #f6f3ee;
+  font-weight: 400;
+}
+
+.fields input:disabled { color: var(--muted); }
+.fields input[type="number"] { appearance: textfield; }
+.fields input::-webkit-inner-spin-button { appearance: none; }
+.save { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; padding-top: 32px; border-top: 1px solid #212121; }
+.more, .schedule { margin-top: 24px; color: var(--muted); }
+.more summary, .schedule summary { width: fit-content; cursor: pointer; }
+.workdays { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.workdays label { display: flex; gap: 5px; align-items: center; }
+.workdays input { accent-color: var(--accent); }
+.inviteAction { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.inviteDialog .emailChoice { display: flex; align-items: center; cursor: pointer; }
+.emailChoice input { width: 16px; height: 16px; accent-color: var(--accent); }
+.inviteDialog button[type="submit"] { justify-self: start; }
+
+@media (max-width: 480px) {
+  .profileHeader { flex-wrap: wrap; gap: 12px; }
+  .edit { padding-inline: 10px; }
+  .profileTab { margin-top: 24px; }
+  .details { padding-top: 24px; }
+  .metrics { gap: 6px; }
+  .metrics dd { font-size: 15px; }
+}
+
+@media (max-width: 350px) {
+  .fields { grid-template-columns: 1fr; }
+  .profileForm > fieldset > .fields label:nth-child(n + 5) { margin-top: 0; }
+}

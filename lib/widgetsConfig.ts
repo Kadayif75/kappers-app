@@ -1,4 +1,3 @@
-import { Service } from '@/lib/types';
 
 export interface WidgetConfig {
   id: string;          // Unieke instantie ID (bijv. 'widget-revenue-1')

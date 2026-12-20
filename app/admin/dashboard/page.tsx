@@ -1,43 +1,29 @@
-import DashboardView from './DashboardView';
-import { createClient } from '@/lib/supabase/server';
-import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server'
+import { readBookings, readTeam } from '@/lib/supabase/reads'
+import { day, summarize } from './overviewData'
+import { activeSalon, management } from '@/lib/supabase/management'
+import DashboardView from './DashboardView'
+import LiveOverview from './LiveOverview'
 
 export async function generateMetadata() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { title: 'Dashboard | Kappers App' };
-
-  const { data: managerData } = await supabase
-    .from('salon_managers')
-    .select('salon_id, salons(name)')
-    .eq('user_id', user.id)
-    .single();
-
-  const salonName = (managerData?.salons as any)?.name;
-  return { title: `Dashboard | ${salonName || 'Kappers App'}` };
+  return { title: `Dashboard | ${(await activeSalon()).name}` }
 }
 
-export default async function DashboardPage() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  
-  if (!user) {
-    redirect('/login');
+export default async function DashboardPage({ searchParams }: {
+  searchParams: Promise<{ weergave?: string }>
+}) {
+  const [salon, { weergave }] = await Promise.all([activeSalon(), searchParams])
+  if (weergave === 'widgets') {
+    return <div className="bg-[#111110] text-white"><DashboardView salonId={salon.id} /></div>
   }
-
-  const { data: managerData, error } = await supabase
-    .from('salon_managers')
-    .select('salon_id')
-    .eq('user_id', user.id)
-    .single();
-
-  if (error || !managerData?.salon_id) {
-    return (
-      <div className="p-20 text-center font-black italic uppercase text-red-500">
-        Geen salon gekoppeld aan dit account.
-      </div>
-    );
-  }
-
-  return <DashboardView salonId={managerData.salon_id} />;
+  const db = await createClient()
+  const date = new Date()
+  const initialData = await Promise.all([
+    readBookings(db, { salonId: salon.id }),
+    readTeam(db, salon.id, false),
+    db.from('waitlist').select('id', { count: 'exact', head: true })
+      .eq('salon_id', salon.id).eq('day', day.format(date)).is('served_at', null).throwOnError(),
+  ]).then(([bookings, team, waiting]) => summarize(bookings, team.employees, date, waiting.count ?? 0))
+    .catch(() => null)
+  return <LiveOverview accountName={(await management()).name} salonName={salon.name} key={salon.id} salonId={salon.id} initialData={initialData} initialDate={date.toISOString()} />
 }

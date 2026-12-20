@@ -1,9 +1,6 @@
 // lib/types.ts
-export interface Service {
+export interface Service extends ServicePayload {
   id: string;
-  name: string;
-  price: number;
-  duration: number;
   salon_id: string;
 }
 
@@ -11,5 +8,8 @@ export interface ServicePayload {
   name: string;
   price: number;
   duration: number;
-  salon_id?: string;
+  description: string;
+  active: boolean;
+  reminder_days: number;
+  employee_ids: string[];
 }

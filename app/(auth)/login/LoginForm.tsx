@@ -1,147 +1,192 @@
 'use client'
-import { useState } from 'react'
+
+import { useEffect, useState, type FormEvent } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { createClient as createRecoveryClient } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
+import shell from '../../admin/barbr.module.css'
+import styles from './login.module.css'
+import { readAccountPreferences } from '@/lib/accountPreferences'
 
-export default function LoginForm({ salonName }: { salonName: string }) {
+const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+
+export default function LoginForm({ recovery = false, registered = false, mailWarning, accountNotice }: { mailWarning?: string; recovery?: boolean; registered?: boolean; accountNotice?: string }) {
+  const [mode, setMode] = useState<'login' | 'request' | 'recovery'>(recovery ? 'recovery' : 'login')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [light, setLight] = useState(false)
+  const [error, setError] = useState('')
+  const warning = mailWarning === 'invites' ? ' Niet alle uitnodigingen zijn verzonden. Verstuur ze opnieuw via Team.'
+    : mailWarning === 'welcome' ? ' De welkomstmail kon niet worden verstuurd.' : ''
+  const [notice, setNotice] = useState(registered ? 'Je account is aangemaakt. Je kunt nu inloggen.' + warning : accountNotice ?? '')
   const [loading, setLoading] = useState(false)
-  
+  const [recoveryState, setRecoveryState] = useState<'waiting' | 'ready' | 'token' | 'invalid'>(configured ? 'waiting' : 'invalid')
   const router = useRouter()
-  const supabase = createClient()
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    if (!recovery || !configured) return
+    const supabase = createClient()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
+      if (event === 'PASSWORD_RECOVERY') setRecoveryState('ready')
+      if (event === 'INITIAL_SESSION') {
+        // Only consume the recovery token when the user submits a new password.
+        const token = new URLSearchParams(window.location.hash.slice(1)).get('herstel')
+        setRecoveryState(current => token ? 'token' : current === 'waiting' ? 'invalid' : current)
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [recovery])
+
+  function changeMode(next: 'login' | 'request') {
+    setMode(next)
+    setShowPassword(false)
+    setError('')
+    setNotice('')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password') ?? '')
+    const address = email.trim()
     setLoading(true)
-    setErrorMsg(null)
-
     try {
-      // 1. Log in via de cookie-based Supabase Client
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
+      if (!configured) {
+        throw new Error('Inloggen is niet beschikbaar zolang de Supabase-instellingen ontbreken.')
+      }
 
-      if (authError) throw authError
-      if (!authData?.user) throw new Error('Inloggen mislukt.')
-
-      const userId = authData.user.id
-
-      // 2. Check EERST of de user een medewerker (employee) is
-      const { data: employee } = await supabase
-        .from('employees')
-        .select('id')
-        .eq('user_id', userId)
-        .maybeSingle()
-
-      if (employee) {
-        router.refresh()
-        router.replace('/employee/dashboard')
+      const supabase = createClient()
+      if (mode === 'request') {
+        const response = await fetch('/api/password-recovery', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: address }),
+        })
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error || 'De herstellink kon niet worden aangevraagd.')
+        if (result.useSupabase) {
+          const { error } = await supabase.auth.resetPasswordForEmail(address, {
+            redirectTo: new URL('/login?herstel=1', window.location.origin).href,
+          })
+          if (error) throw new Error('De herstellink kon niet worden aangevraagd. Probeer het opnieuw.')
+        }
+        setNotice('Als er een account met dit e-mailadres bestaat, ontvang je een herstellink.')
         return
       }
 
-      // 3. Check DAN pas of de user een manager is
-      const { data: manager } = await supabase
-        .from('salon_managers')
-        .select('id')
-        .eq('user_id', userId)
-        .maybeSingle()
-
-      if (manager) {
-        router.refresh()
-        router.replace('/admin/agenda')
+      if (mode === 'recovery') {
+        if (recoveryState !== 'ready' && recoveryState !== 'token') return
+        if (password !== form.get('confirmation')) throw new Error('De wachtwoorden komen niet overeen.')
+        const token = recoveryState === 'token' ? new URLSearchParams(window.location.hash.slice(1)).get('herstel') : null
+        if (recoveryState === 'token' && !token) {
+          setRecoveryState('invalid')
+          return
+        }
+        const auth = token ? createRecoveryClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+        ).auth : supabase.auth
+        if (token) {
+          const { error, data } = await auth.verifyOtp({ type: 'recovery', token_hash: token })
+          if (error || !data.session) {
+            setRecoveryState('invalid')
+            return
+          }
+        }
+        const { error } = await auth.updateUser({ password })
+        await auth.signOut({ scope: 'local' })
+        if (error) {
+          setRecoveryState('invalid')
+          throw new Error('Het wachtwoord kon niet worden gewijzigd. Vraag een nieuwe link aan en kies een sterker wachtwoord.')
+        }
+        setRecoveryState('invalid')
+        changeMode('login')
+        setNotice('Je wachtwoord is gewijzigd. Je kunt nu inloggen.')
+        window.history.replaceState(null, '', '/login')
         return
       }
 
-      // 4. Geen van beiden gevonden
-      throw new Error('Dit account is niet gekoppeld aan een salon of medewerker.')
+      const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: address, password })
+      if (loginError || !data.user) throw new Error('Inloggen is mislukt. Controleer je e-mailadres en wachtwoord.')
+      const id = data.user.id
+      const [manager, employee] = await Promise.all([
+        supabase.from('salon_managers').select('id').eq('user_id', id).limit(1).maybeSingle(),
+        supabase.from('employees').select('id').eq('user_id', id).eq('is_active', true).limit(1).maybeSingle(),
+      ])
+      if (employee.error || manager.error) throw new Error('Je salongegevens konden niet worden geladen.')
+      if (manager.data || employee.data) {
+        router.refresh()
+        router.replace(manager.data ? `/admin/${readAccountPreferences(data.user.user_metadata).startPage}` : '/employee/dashboard')
+        return
+      }
 
-    } catch (err: any) {
-      setErrorMsg(err.message)
+      router.replace('/admin/locaties')
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Er ging iets mis. Probeer het opnieuw.')
+    } finally {
       setLoading(false)
     }
   }
 
+  const title = mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Wachtwoord vergeten' : 'Nieuw wachtwoord'
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900 font-sans">
-      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 transition-all">
-        <div className="text-center mb-8">
-          <p className="text-xs font-medium uppercase tracking-widest text-slate-400">
-            Admin Portaal - {salonName}
+    <main className={styles.page} data-light={light}>
+      <header className={styles.top}>
+        <Link aria-label="BARBR home" href="/" className={shell.brand}>BARBR</Link>
+        <button type="button" className={styles.theme} aria-label={light ? 'Donker thema' : 'Licht thema'} onClick={() => setLight(value => !value)}>
+          {light ? <Moon size={16} /> : <Sun size={16} />}
+        </button>
+      </header>
+      <div className={styles.content}>
+        <h1>{title}</h1>
+        {error ? <p className={styles.error} role="alert">{error}</p> : null}
+        {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
+        {mode !== 'recovery' || recoveryState === 'ready' || recoveryState === 'token' ? (
+          <form key={mode} onSubmit={submit}>
+            {mode !== 'recovery' ? (
+              <div className={styles.field}>
+                <label htmlFor="login-email">E-mailadres</label>
+                <input id="login-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
+              </div>
+            ) : null}
+            {mode !== 'request' ? (
+              <div className={styles.field}>
+                <div className={styles.fieldHeading}>
+                  <label htmlFor="login-password">{mode === 'login' ? 'Wachtwoord' : 'Nieuw wachtwoord'}</label>
+                  {mode === 'login' ? <button className={styles.subtle} type="button" onClick={() => changeMode('request')}>Vergeten?</button> : null}
+                </div>
+                <div className={styles.password}>
+                  <input id="login-password" name="password" type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="••••••••"
+                    minLength={mode === 'recovery' ? 8 : undefined} required />
+                  <button type="button" className={styles.reveal} aria-label={showPassword ? 'Verberg wachtwoord' : 'Toon wachtwoord'}
+                    onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+                </div>
+              </div>
+            ) : null}
+            {mode === 'recovery' ? (
+              <div className={styles.field}>
+                <label htmlFor="login-confirm">Herhaal wachtwoord</label>
+                <input id="login-confirm" name="confirmation" type="password" autoComplete="new-password" minLength={8} required />
+              </div>
+            ) : null}
+            <button type="submit" className={styles.submit} disabled={loading}>
+              {loading ? 'Even geduld…' : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Verstuur herstellink' : 'Opslaan'}
+            </button>
+          </form>
+        ) : <p className={styles.notice} role="status">{recoveryState === 'waiting' ? 'Herstellink controleren…' : 'De herstellink is ongeldig of verlopen.'}</p>}
+        {mode === 'login' ? (
+          <p className={styles.signup}>Nog geen account? <Link href="/register">Aanmelden</Link></p>
+        ) : (
+          <p className={styles.signup}>
+            {mode === 'recovery' && recoveryState === 'invalid' ? (
+              <button type="button" onClick={() => changeMode('request')}>Nieuwe herstellink aanvragen</button>
+            ) : <button type="button" onClick={() => changeMode('login')}>Terug naar inloggen</button>}
           </p>
-        </div>
-        
-        {errorMsg && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium flex items-center gap-2">
-            <span>⚠️</span>
-            <span>{errorMsg}</span>
-          </div>
         )}
-        
-        <form onSubmit={handleLogin} className="space-y-5">
-          <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-2">
-              E-mailadres
-            </label>
-            <input 
-              type="email" 
-              value={email} 
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl p-3.5 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50 text-black" 
-              placeholder="naam@barbershop.nl"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-600 block mb-2">
-              Wachtwoord
-            </label>
-            <div className="relative">
-              <input 
-                type={showPassword ? 'text' : 'password'} 
-                value={password} 
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full border border-slate-200 rounded-xl p-3.5 pr-12 text-sm font-medium outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all placeholder:text-slate-400 bg-slate-50/50 text-black" 
-                placeholder="••••••••"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-slate-900 transition-colors px-2 py-1"
-              >
-                {showPassword ? 'Verberg' : 'Toon'}
-              </button>
-            </div>
-          </div>
-
-          <button 
-            disabled={loading}
-            type="submit"
-            className="w-full bg-slate-950 text-white p-4 rounded-xl font-semibold text-sm hover:bg-slate-800 active:scale-[0.98] transition-all disabled:opacity-50 disabled:pointer-events-none shadow-sm mt-2"
-          >
-            {loading ? 'Verifiëren...' : 'Inloggen'}
-          </button>
-        </form>
-
-        <div className="mt-6 pt-6 border-t border-slate-100 text-center">
-          <p className="text-xs font-semibold text-slate-500 mb-3">Nog geen eigen salon?</p>
-          <Link 
-            href="/register" 
-            className="inline-block w-full text-center border-2 border-slate-900 text-slate-900 font-bold text-xs uppercase tracking-widest p-3.5 rounded-xl hover:bg-slate-900 hover:text-white transition-all shadow-sm"
-          >
-            Nieuwe Salon Registreren →
-          </Link>
-        </div>
-
-        <div className="mt-6 pt-4 text-[10px] font-medium text-slate-400 uppercase tracking-widest text-center">
-          Beveiligde Omgeving
-        </div>
       </div>
     </main>
   )

@@ -1,70 +1,67 @@
-import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-
-function getAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error('Supabase configuratiefout: URL of service role key ontbreekt.')
-  }
-
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-      detectSessionInUrl: false
-    }
-  })
-}
+import { createAdminClient } from '@/lib/supabase/admin'
+import { createClient } from '@/lib/supabase/server'
+import type { Closure } from '@/lib/salonSettings'
+import { salonDay, salonMinute } from '@/app/admin/agenda/agendaDate'
+import { isClosed } from '@/lib/bookingSchedule'
+import { publicBookingAccess } from '@/lib/publicBookingAccess'
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url)
-    const slug = searchParams.get('slug')
-
-    const supabaseAdmin = getAdminClient()
-
-    if (slug) {
-      // Haal specifieke salon op via slug
-      const { data: salon, error: salonError } = await supabaseAdmin
-        .from('salons')
-        .select('*')
-        .eq('slug', slug)
-        .maybeSingle()
-
-      if (salonError || !salon) {
-        return NextResponse.json({ error: 'Salon niet gevonden' }, { status: 404 })
-      }
-
-      // Haal bijbehorende diensten en actieve medewerkers op
-      const [servRes, empRes] = await Promise.all([
-        supabaseAdmin.from('services').select('*').eq('salon_id', salon.id).order('created_at', { ascending: true }),
-        supabaseAdmin.from('employees').select('*').eq('salon_id', salon.id).eq('is_active', true).order('created_at', { ascending: true })
-      ])
-
-      return NextResponse.json({
-        success: true,
-        salon,
-        services: servRes.data || [],
-        employees: empRes.data || []
-      })
+    const slug = new URL(request.url).searchParams.get('slug')
+    const db = createAdminClient()
+    const salons = db.from('salons').select('id,name,slug')
+    if (!slug) {
+      const { data } = await salons.order('name').throwOnError()
+      return Response.json({ success: true, salons: data })
     }
 
-    // Haal alle salons op voor de hoofdpagina
-    const { data: salons, error } = await supabaseAdmin
-      .from('salons')
-      .select('*')
-      .order('created_at', { ascending: true })
+    const { data: salon } = await salons.eq('slug', slug).maybeSingle().throwOnError()
+    if (!salon) return Response.json({ error: 'Salon niet gevonden.' }, { status: 404 })
 
-    if (error) {
-      console.error('Fout bij ophalen salons via admin route:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
+    const [services, employees, settings, reviews, allowed] = await Promise.all([
+      db.from('services').select('id,name,description,duration,price,employee_ids')
+        .eq('salon_id', salon.id).eq('active', true).order('name').throwOnError(),
+      db.from('employees').select('id,name,specialty,photo,working_days')
+        .eq('salon_id', salon.id).eq('is_active', true).eq('shown_on_page', true).order('name').throwOnError(),
+      db.from('salon_preferences').select('opening_hours,closures,address,intro')
+        .eq('salon_id', salon.id).single().throwOnError(),
+      db.from('kapper_reviews').select('id,name:author,barber,rating,text:body')
+        .eq('salon_id', salon.id).eq('published', true).order('created_at', { ascending: false }).throwOnError(),
+      publicBookingAccess(db, salon.id),
+    ])
+    const now = new Date()
+    const date = salonDay(now)
+    const minute = salonMinute(now)
+    const closures: Closure[] = settings.data.closures ?? []
+    const messages = closures.filter(item => item.message && isClosed([item], date, minute, minute + 1))
+      .map(item => item.message)
+    const treatments = services.data.map(({ employee_ids, ...service }) => ({
+      ...service,
+      employees: employees.data.filter(person => !employee_ids?.length || employee_ids.includes(person.id))
+        .map(person => person.id),
+    }))
 
-    return NextResponse.json({ success: true, salons: salons || [] })
-  } catch (err: any) {
-    console.error('Fout in API salons GET:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return Response.json({
+      success: true, salon: { ...salon, address: settings.data.address, intro: settings.data.intro },
+      services: treatments, employees: employees.data, reviews: reviews.data,
+      hours: settings.data.opening_hours, messages, ...allowed,
+    }, { headers: { 'Cache-Control': 'private, no-store' } })
+  } catch {
+    return Response.json({ error: 'De salongegevens konden niet worden geladen.' }, { status: 503 })
   }
+}
+
+export async function DELETE(request: Request) {
+  const id = new URL(request.url).searchParams.get('salon_id')
+  const body = await request.json().catch(() => null)
+  if (!id || typeof body?.name !== 'string' || !body.name.trim()) {
+    return Response.json({ error: 'Bevestig de naam van de salon.' }, { status: 400 })
+  }
+  const db = await createClient()
+  const { data: { user } } = await db.auth.getUser()
+  if (!user) return Response.json({ error: 'Log opnieuw in.' }, { status: 401 })
+
+  const { data, error } = await db.rpc('delete_owned_salon', { p_salon: id, p_name: body.name })
+  if (error || data !== true) return Response.json({ error: 'Deze salon kon niet worden verwijderd.' }, { status: 403 })
+  return Response.json({ success: true })
 }

@@ -1,0 +1,47 @@
+.page {
+  --background: #0e0e0e;
+  --foreground: #f6f3ee;
+  --input: #242220;
+  --muted: #a8a39c;
+  --accent: #e7c8a4;
+  --display-font: Impact, Oswald, "Arial Narrow", sans-serif;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 80px 24px;
+  background: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+  font: 14px/1.4 "Inter Variable", sans-serif;
+}
+
+.page[data-light="true"] { --background: #f5f5f2; --foreground: #171717; --input: #e8e8e4; --muted: #5e6057; color-scheme: light; }
+.top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; min-height: 62px; padding: 0 54px 0 40px; }
+.theme { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
+.theme:hover { background: var(--input); }
+.content { width: min(384px, 100%); }
+.content h1 { font-size: 24px; font-weight: 500; line-height: 32px; margin-bottom: 20px; }
+.content form { display: grid; gap: 18px; }
+.field { display: grid; gap: 8px; }
+.field label { font-weight: 600; }
+.fieldHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.content input { display: block; width: 100%; height: 44px; border-radius: 6px; background: var(--input); color: var(--foreground); padding-inline: 18px; }
+.content input::placeholder { color: var(--muted); letter-spacing: 2px; }
+.page :is(input, button, a):focus-visible { outline: 2px solid #87913f; outline-offset: 1px; }
+.subtle { color: var(--muted); font-size: 13px; cursor: pointer; }
+.subtle:hover { color: var(--foreground); }
+.password { position: relative; }
+.password input { padding-right: 44px; }
+.reveal { position: absolute; right: 7px; top: 6px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; color: var(--muted); opacity: 0; cursor: pointer; }
+.password:hover .reveal, .password:focus-within .reveal { opacity: 1; }
+.submit { margin-top: 6px; min-height: 44px; border-radius: 6px; background: var(--accent); color: #141800; cursor: pointer; }
+.submit:hover:not(:disabled) { background: #f1dabf; }
+.submit:disabled { opacity: .55; cursor: default; }
+.signup { margin-top: 30px; color: var(--muted); }
+.signup :is(a, button) { color: var(--foreground); font-weight: 600; cursor: pointer; }
+.signup :is(a, button):hover { text-decoration: underline; }
+.error, .notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; background: var(--input); }
+.error { color: #ff858a; }
+.page[data-light="true"] .error { color: #9e242c; }
+@media (max-width: 600px) { .top { padding-inline: 20px; } }

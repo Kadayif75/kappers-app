@@ -1,63 +1,25 @@
-import AgendaView from './AgendaView';
 import { createClient } from '@/lib/supabase/server'
-import { redirect } from 'next/navigation';
+import { readBookings, readTeam } from '@/lib/supabase/reads'
+import { activeSalon } from '@/lib/supabase/management'
+import AgendaView from './AgendaView'
+import { agendaWeekRange, salonDay, startOfAgendaWeek } from './agendaDate'
 
 export async function generateMetadata() {
-  const supabase = await createClient();
-  
-  // 1. Haal de ingelogde gebruiker op
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { title: 'Agenda | Kappers App' };
-
-  // 2. Zoek de salon die aan deze gebruiker is gekoppeld
-  const { data: managerData } = await supabase
-    .from('salon_managers')
-    .select('salon_id, salons(name)')
-    .eq('user_id', user.id)
-    .single();
-
-  const salonName = (managerData?.salons as any)?.name;
-  return { title: `Agenda | ${salonName || 'Kappers App'}` };
+  return { title: `Agenda | ${(await activeSalon()).name}` }
 }
 
-export default async function AgendaPage() {
-  const supabase = await createClient();
-
-  // 1. Haal de ingelogde gebruiker op
-  const { data: { user } } = await supabase.auth.getUser();
-  
-  // Als er geen gebruiker is, stuur ze terug naar login
-  if (!user) {
-    redirect('/login');
-  }
-
-  // 2. Haal de specifieke salon op via de salon_managers tabel
-  let { data: managerData } = await supabase
-    .from('salon_managers')
-    .select('salon_id')
-    .eq('user_id', user.id)
-    .maybeSingle();
-
-  let targetSalonId = managerData?.salon_id;
-
-  // Fallback: Als er nog geen manager-koppeling is, pakken we de eerste salon in het systeem
-  if (!targetSalonId) {
-    const { data: firstSalon } = await supabase
-      .from('salons')
-      .select('id')
-      .limit(1)
-      .maybeSingle();
-
-    targetSalonId = firstSalon?.id;
-  }
-
-  if (!targetSalonId) {
-    return (
-      <div className="p-20 text-center font-black italic uppercase text-red-500">
-        Geen salon gevonden in het systeem.
-      </div>
-    );
-  }
-
-  return <AgendaView salonId={targetSalonId} />;
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{date?: string}> }) {
+  const [salon, db] = await Promise.all([activeSalon(), createClient()])
+  const { date } = await searchParams
+  const today = date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : salonDay(new Date())
+  const range = agendaWeekRange(startOfAgendaWeek(today))
+  const [preferences, bookings, team] = await Promise.all([
+    db.from('salon_preferences').select('opening_hours,closures').eq('salon_id', salon.id).single(),
+    readBookings(db, { salonId: salon.id, range }).catch(() => null),
+    readTeam(db, salon.id, false).catch(() => null),
+  ])
+  if (preferences.error) throw new Error('Openingstijden konden niet worden geladen.')
+  return <AgendaView key={salon.id + today} salonId={salon.id} initialDay={today}
+    initialBookings={bookings} initialEmployees={team?.employees ?? null}
+    openingHours={preferences.data.opening_hours} closures={preferences.data.closures} />
 }

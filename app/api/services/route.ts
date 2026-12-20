@@ -1,143 +1,65 @@
-import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-
-function getAdminClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error('Supabase configuratiefout: URL of service role key ontbreekt.')
-  }
-
-  return createClient(supabaseUrl, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-      detectSessionInUrl: false
-    }
-  })
-}
-
-async function resolveSalonId(supabaseAdmin: any, requestedSalonId?: string | null) {
-  let targetSalonId = requestedSalonId
-  if (!targetSalonId || targetSalonId === 'demo-salon-id') {
-    const { data: firstSalon } = await supabaseAdmin.from('salons').select('id').limit(1).maybeSingle()
-    if (firstSalon) {
-      targetSalonId = firstSalon.id
-    }
-  }
-  return targetSalonId
-}
+import { readCatalog, serviceFields as columns } from '@/lib/supabase/reads'
+import { isId, managerFor } from '../employees/manager'
 
 export async function GET(request: Request) {
+  const access = await managerFor(new URL(request.url).searchParams.get('salon_id'))
+  if (access instanceof Response) return access
+  const { db, salonId } = access
   try {
-    const { searchParams } = new URL(request.url)
-    const salonIdParam = searchParams.get('salon_id')
-
-    const supabaseAdmin = getAdminClient()
-    const targetSalonId = await resolveSalonId(supabaseAdmin, salonIdParam)
-
-    let query = supabaseAdmin.from('services').select('*').order('created_at', { ascending: true })
-    if (targetSalonId) {
-      query = query.eq('salon_id', targetSalonId)
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-      console.error('Fout bij ophalen diensten via server route:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true, services: data || [] })
-  } catch (err: any) {
-    console.error('Fout in API services GET:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    const catalog = await readCatalog(db, salonId)
+    return Response.json({ success: true, ...catalog })
+  } catch {
+    return Response.json({ error: 'Behandelingen ophalen is mislukt.' }, { status: 500 })
   }
 }
 
-export async function POST(request: Request) {
-  try {
-    const { name, price, duration, salon_id } = await request.json()
+async function save(request: Request, creating: boolean) {
+  const body = await request.json().catch(() => null)
+  const access = await managerFor(body?.salon_id)
+  if (access instanceof Response) return access
+  const { db, salonId } = access
+  const { id, name, price, duration, description, active, reminder_days, employee_ids } = body
 
-    if (!name || price === undefined || duration === undefined) {
-      return NextResponse.json({ error: 'Ontbrekende gegevens' }, { status: 400 })
-    }
-
-    const supabaseAdmin = getAdminClient()
-    const targetSalonId = await resolveSalonId(supabaseAdmin, salon_id)
-
-    const { data, error } = await supabaseAdmin
-      .from('services')
-      .insert([{
-        name,
-        price: Number(price),
-        duration: Number(duration),
-        salon_id: targetSalonId
-      }])
-      .select()
-      .single()
-
-    if (error) {
-      console.error('Fout bij toevoegen dienst via server route:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true, service: data })
-  } catch (err: any) {
-    console.error('Fout in API services POST:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  if ((!creating && !isId(id)) || typeof name !== 'string' || !name.trim() ||
+    !Number.isFinite(price) || price < 0 || !Number.isInteger(duration) || duration < 1 || duration > 1440 ||
+    typeof description !== 'string' || typeof active !== 'boolean' ||
+    !Number.isInteger(reminder_days) || reminder_days < 0 ||
+    !Array.isArray(employee_ids) || !employee_ids.every(isId)) {
+    return Response.json({ error: 'Controleer de behandelgegevens.' }, { status: 400 })
   }
+
+  if (employee_ids.length) {
+    const { data, error } = await db.from('employees').select('id')
+      .eq('salon_id', salonId).in('id', employee_ids)
+    if (error || data.length !== employee_ids.length) {
+      return Response.json({ error: 'Controleer de geselecteerde medewerkers.' }, { status: 400 })
+    }
+  }
+
+  const values = { name: name.trim(), price, duration, description, active, reminder_days, employee_ids }
+  const query = creating
+    ? db.from('services').insert({ ...values, salon_id: salonId })
+    : db.from('services').update(values).eq('salon_id', salonId).eq('id', id)
+  const { data: service, error } = await query.select(columns).single()
+  if (error) return Response.json({ error: 'Behandeling opslaan is mislukt.' }, { status: 409 })
+  return Response.json({ success: true, service })
 }
 
-export async function PUT(request: Request) {
-  try {
-    const { id, name, price, duration } = await request.json()
+export function POST(request: Request) {
+  return save(request, true)
+}
 
-    if (!id || !name || price === undefined || duration === undefined) {
-      return NextResponse.json({ error: 'Ontbrekende gegevens voor update' }, { status: 400 })
-    }
-
-    const supabaseAdmin = getAdminClient()
-    const { data, error } = await supabaseAdmin
-      .from('services')
-      .update({
-        name,
-        price: Number(price),
-        duration: Number(duration)
-      })
-      .eq('id', id)
-      .select()
-      .single()
-
-    if (error) {
-      console.error('Fout bij bijwerken dienst via server route:', error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true, service: data })
-  } catch (err: any) {
-    console.error('Fout in API services PUT:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
-  }
+export function PUT(request: Request) {
+  return save(request, false)
 }
 
 export async function DELETE(request: Request) {
-  try {
-    const { id } = await request.json()
-    if (!id) {
-      return NextResponse.json({ error: 'Geen ID opgegeven' }, { status: 400 })
-    }
-
-    const supabaseAdmin = getAdminClient()
-    const { error } = await supabaseAdmin.from('services').delete().eq('id', id)
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
-  }
+  const body = await request.json().catch(() => null)
+  const access = await managerFor(body?.salon_id)
+  if (access instanceof Response) return access
+  if (!isId(body.id)) return Response.json({ error: 'Ongeldige behandeling.' }, { status: 400 })
+  const { error } = await access.db.from('services').delete()
+    .eq('id', body.id).eq('salon_id', access.salonId).select('id').single()
+  if (error) return Response.json({ error: 'Behandeling verwijderen is mislukt.' }, { status: 409 })
+  return Response.json({ success: true })
 }

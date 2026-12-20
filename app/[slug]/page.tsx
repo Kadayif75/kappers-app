@@ -1,339 +1,249 @@
 'use client'
+import BookingLayout from '@/components/BookingLayout'
+import ui from '@/components/booking.module.css'
+
+import Image from 'next/image'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { useParams } from 'next/navigation'
-import { sendBookingConfirmation } from '@/app/actions/emailActions'
-import { bookingService } from '@/services/bookingService'
+import { calendarDate, offsetDays, salonDay } from '@/app/admin/agenda/agendaDate'
+import { bookingService, type BookingReceipt } from '@/services/bookingService'
+import type { AvailableSlot, BookingChoice } from '@/lib/bookingSchedule'
+import type { OpeningDay } from '@/lib/salonSettings'
+
+type Service = { id: string; name: string; price: number; duration: number; description?: string; employees: string[] }
+type Employee = { id: string; name: string; specialty?: string; photo?: string; working_days: number[] }
+type BookingPage = {
+  salon: { id: string; name: string; address?: string; intro?: string }
+  bookable: boolean
+  developerPreview: boolean
+  services: Service[]
+  employees: Employee[]
+  hours: OpeningDay[]
+  messages: string[]
+  reviews: { id: string; name: string; rating: number; text: string; barber: string }[]
+}
+
+const euros = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })
+
+const fullDay = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'full', timeZone: 'UTC' })
+const calendarRange = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+function BookingCalendar({ hours, workingDays, selected, onSelect }: {
+  hours: OpeningDay[]
+  workingDays: number[]
+  selected: string
+  onSelect: (date: string) => void
+}) {
+  const today = salonDay(new Date())
+  const first = calendarDate(today)
+  const last = calendarDate(offsetDays(today, 13))
+  return <fieldset className={ui.calendar}>
+    <legend className="sr-only">Kies een dag</legend>
+    <div className={ui.calendarRange}>{calendarRange.formatRange(first, last)}</div>
+    <div className={ui.calendarDays}>
+      {['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'].map(day =>
+        <span key={day} aria-hidden="true" className={ui.weekday}>{day}</span>
+      )}
+      {Array.from({ length: 14 }, (_, index) => {
+        const date = offsetDays(today, index)
+        const day = calendarDate(date)
+        const weekday = day.getUTCDay()
+        const column = (weekday + 6) % 7
+        return <button key={date} type="button" className={ui.calendarDay}
+          style={index === 0 ? { gridColumnStart: column + 1 } : undefined}
+          disabled={!hours[column]?.open || !workingDays.includes(weekday)}
+          aria-label={fullDay.format(day)} aria-current={index === 0 ? 'date' : undefined}
+          aria-pressed={selected === date} onClick={() => onSelect(date)}>
+          <span>{day.getUTCDate()}</span>
+        </button>
+      })}
+    </div>
+  </fieldset>
+}
+
+function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: (slot: AvailableSlot) => void }) {
+  const [slots, setSlots] = useState<AvailableSlot[] | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      try {
+        const response = await fetch('/api/bookings/availability', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Tijdstippen ophalen is mislukt.')
+        if (!controller.signal.aborted) setSlots(data.slots)
+      } catch (problem) {
+        if (!controller.signal.aborted) setError(problem instanceof Error ? problem.message : 'Tijdstippen ophalen is mislukt.')
+      }
+    }
+    void load()
+    return () => controller.abort()
+  }, [requestBody, attempt])
+
+  return <section className={ui.section} aria-label="Beschikbare tijdstippen">
+    <h3 className="font-semibold">Beschikbare tijdstippen</h3>
+    {error ? <div className={ui.notice} role="alert">
+      <p>{error}</p>
+      <button className={ui.secondary} onClick={() => { setError(''); setAttempt(n => n + 1) }}>Opnieuw proberen</button>
+    </div> : slots === null ? <p role="status" className={ui.muted}>Tijdstippen laden…</p>
+      : slots.length === 0 ? <p role="status" className={ui.notice}>Er is geen plek voor deze behandeling op deze dag. Kies een andere datum.</p>
+      : <div className={ui.grid}>{slots.map(slot =>
+        <button key={slot.booking_time} className={ui.slot} onClick={() => onSelect(slot)}>{slot.time}</button>
+      )}</div>}
+  </section>
+}
 
 export default function SalonPage() {
-  const { slug } = useParams()
+  const { slug } = useParams<{ slug: string }>()
   const [step, setStep] = useState(1)
-  const [salon, setSalon] = useState<any>(null)
-  const [services, setServices] = useState<any[]>([])
-  const [employees, setEmployees] = useState<any[]>([])
-  
-  // State voor selecties
-  const [selectedServices, setSelectedServices] = useState<any[]>([])
-  const [selectedEmp, setSelectedEmp] = useState<any>(null)
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
-  
-  const [availableSlots, setAvailableSlots] = useState<{time: string, isBooked: boolean}[]>([])
+  const [page, setPage] = useState<BookingPage | null>(null)
+  const [error, setError] = useState('')
+  const [selectedServices, setSelectedServices] = useState<Service[]>([])
+  const [selectedEmp, setSelectedEmp] = useState<Employee | null>(null)
+  const [selectedDate, setSelectedDate] = useState('')
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null)
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
-  const [customerNotes, setCustomerNotes] = useState('') // Opmerkingen-state toegevoegd
-  const [isBooking, setIsBooking] = useState(false)
-  const [loading, setLoading] = useState(true)
-
-  const supabase = createClient()
-
-  // Berekeningen voor de geselecteerde diensten
-  const totalDuration = selectedServices.reduce((acc, s) => acc + s.duration, 0)
-  const totalPrice = selectedServices.reduce((acc, s) => acc + s.price, 0)
+  const [customerNotes, setCustomerNotes] = useState('')
+  const [pending, setPending] = useState(false)
+  const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true)
+    const controller = new AbortController()
+    async function load() {
       try {
-        const res = await fetch(`/api/salons?slug=${encodeURIComponent(slug as string)}`, { cache: 'no-store' })
-        const data = await res.json()
-        if (res.ok && data.success) {
-          setSalon(data.salon)
-          setServices(data.services || [])
-          setEmployees(data.employees || [])
-        }
-      } catch (e) {
-        console.error('Fout bij ophalen salon gegevens:', e)
-      } finally {
-        setLoading(false)
+        const response = await fetch(`/api/salons?slug=${encodeURIComponent(slug)}`, { cache: 'no-store', signal: controller.signal })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error)
+        setPage(data)
+      } catch (problem) {
+        if (!controller.signal.aborted) setError(problem instanceof Error ? problem.message : 'De salon kon niet worden geladen.')
       }
     }
-    if (slug) {
-      fetchData()
-    }
+    void load()
+    return () => controller.abort()
   }, [slug])
 
-  useEffect(() => {
-    if (selectedEmp && selectedServices.length > 0 && step === 4) {
-      fetchAvailableSlots()
-    }
-  }, [selectedEmp, selectedDate, selectedServices, step])
+  if (!page) return (
+    <BookingLayout>
+      {error ? <p role="alert">{error} <Link href="/">Terug naar salons</Link></p> : 'Laden…'}
+    </BookingLayout>
+  )
 
-  const fetchAvailableSlots = async () => {
-    const dayOfWeek = new Date(selectedDate).getDay()
-    const workingDays = selectedEmp.working_days || []
-    if (workingDays.length > 0 && !workingDays.includes(dayOfWeek)) {
-      setAvailableSlots([])
-      return
-    }
-
-    const res = await fetch(`/api/bookings?employee_id=${encodeURIComponent(selectedEmp.id)}`, { cache: 'no-store' })
-    const bData = await res.json()
-    const allBookings = bData.success ? bData.bookings || [] : []
-
-    const busyMinutes: number[] = []
-    
-    allBookings.forEach((b: any) => {
-      if (b.status !== 'confirmed' || !b.booking_time) return
-      
-      const bDate = new Date(b.booking_time)
-      const bDateStr = bDate.toISOString().split('T')[0]
-      if (bDateStr !== selectedDate) return
-
-      const startInMinutes = bDate.getHours() * 60 + bDate.getMinutes()
-      const duration = b.total_duration || 30 
-      
-      for (let i = 0; i < duration; i++) {
-        busyMinutes.push(startInMinutes + i)
-      }
-    })
-
-    const slots = []
-    const [startH, startM] = (selectedEmp.start_time || '09:00').split(':').map(Number)
-    const [endH, endM] = (selectedEmp.end_time || '18:00').split(':').map(Number)
-    
-    let currentInMinutes = startH * 60 + startM
-    const endInMinutes = endH * 60 + endM
-
-    while (currentInMinutes + totalDuration <= endInMinutes) {
-      let isOverlap = false
-      for (let i = 0; i < totalDuration; i++) {
-        if (busyMinutes.includes(currentInMinutes + i)) {
-          isOverlap = true
-          break
-        }
-      }
-
-      const h = Math.floor(currentInMinutes / 60)
-      const m = currentInMinutes % 60
-      const timeString = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`
-
-      if (!isOverlap) {
-        slots.push({ time: timeString, isBooked: false })
-      }
-      
-      currentInMinutes += 15 
-    }
-    setAvailableSlots(slots)
+  const { salon, services, hours, messages, reviews } = page
+  const employees = page.employees.filter(emp => selectedServices.every(service => service.employees.includes(emp.id)))
+  const totalDuration = selectedServices.reduce((total, service) => total + service.duration, 0)
+  const totalPrice = euros.format(selectedServices.reduce((total, service) => total + service.price, 0))
+  const choice: BookingChoice = {
+    salon_id: salon.id,
+    employee_id: selectedEmp?.id ?? '',
+    date: selectedDate,
+    service_ids: selectedServices.map(service => service.id),
   }
 
-  const toggleService = (service: any) => {
-    const exists = selectedServices.find(s => s.id === service.id)
-    if (exists) {
-      setSelectedServices(selectedServices.filter(s => s.id !== service.id))
-    } else {
-      setSelectedServices([...selectedServices, service])
-    }
+  function goTo(next: number) {
+    setError('')
+    setStep(next)
   }
 
-  const confirmBooking = async () => {
-    if (!customerName || !customerEmail) return alert('Vul je gegevens in.')
-    if (!selectedSlot) return alert('Kies een tijdstip.')
-    
-    setIsBooking(true)
-    
-    const [hours, minutes] = selectedSlot.split(':').map(Number)
-    const bookingDate = new Date(selectedDate)
-    bookingDate.setHours(hours, minutes, 0, 0)
+  function toggleService(service: Service) {
+    setSelectedServices(current => current.some(item => item.id === service.id)
+      ? current.filter(item => item.id !== service.id)
+      : [...current, service])
+  }
 
-    const serviceNamesString = selectedServices.map(s => s.name).join(' + ')
-
+  async function confirmBooking() {
+    if (!selectedSlot) return
+    setPending(true)
+    setError('')
     try {
-      const newBooking = await bookingService.createBooking({
-        salon_id: salon.id, 
-        employee_id: selectedEmp.id,
-        customer_name: customerName, 
+      setReceipt(await bookingService.createBooking({
+        ...choice,
+        customer_name: customerName,
         customer_email: customerEmail,
-        booking_time: bookingDate.toISOString(),
-        status: 'confirmed',
-        service_names: serviceNamesString,
-        total_price: totalPrice,
-        total_duration: totalDuration,
-        notes: customerNotes // Meegestuurd naar database
-      })
-
-      if (newBooking && newBooking.id) {
-        await sendBookingConfirmation({
-          to: customerEmail,
-          customerName: customerName,
-          serviceName: serviceNamesString,
-          employeeName: selectedEmp.name,
-          bookingTime: bookingDate.toISOString(),
-          bookingId: newBooking.id,
-          notes: customerNotes,
-        })
-        
-        setStep(6)
-      } else {
-        alert('Er ging iets mis bij het genereren van de boeking.')
-      }
-    } catch (error: any) {
-      console.error('Boekingsfout:', error)
-      alert('Fout bij het boeken: ' + error.message)
+        booking_time: selectedSlot.booking_time,
+        notes: customerNotes,
+      }))
+      goTo(5)
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'De boeking kon niet worden verwerkt.')
     } finally {
-      setIsBooking(false)
+      setPending(false)
     }
   }
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center font-black uppercase text-xs tracking-widest">Laden...</div>
-
+  const steps = ['Behandelingen', 'Medewerker', 'Datum en tijd', 'Jouw gegevens']
   return (
-    <main className="min-h-screen bg-white p-4 md:p-12 text-slate-900 font-sans">
-      <div className="max-w-xl mx-auto">
-        
-        {step < 6 && (
-          <div className="flex justify-between mb-12 gap-1">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <div key={s} className={`h-1 flex-1 rounded-full transition-all duration-500 ${step >= s ? 'bg-black' : 'bg-slate-100'}`} />
-            ))}
-          </div>
-        )}
-
-        {/* STAP 1: SERVICES */}
-        {step === 1 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <h1 className="text-4xl font-black mb-2 uppercase italic tracking-tighter text-left">Services</h1>
-            <p className="text-slate-400 mb-8 font-bold text-[10px] uppercase tracking-widest text-left">Selecteer je behandelingen</p>
-            <div className="grid gap-3">
-              {services.map((s) => {
-                const isSelected = selectedServices.find(serv => serv.id === s.id)
-                return (
-                  <button key={s.id} onClick={() => toggleService(s)} className={`p-6 rounded-[2rem] border-2 transition-all flex justify-between items-center ${isSelected ? 'bg-black text-white border-black shadow-xl scale-[1.02]' : 'bg-slate-50 border-slate-50 hover:border-slate-200'}`}>
-                    <div className="text-left">
-                      <span className="block font-black text-xl uppercase italic tracking-tight">{s.name}</span>
-                      <span className="text-[10px] font-black opacity-50 uppercase tracking-widest">{s.duration} MIN</span>
-                    </div>
-                    <span className="font-black text-xl leading-none">€{s.price}</span>
-                  </button>
-                )
-              })}
-            </div>
-            {selectedServices.length > 0 && (
-              <button onClick={() => setStep(2)} className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black mt-8 uppercase tracking-widest text-[10px] shadow-2xl">
-                Volgende ({totalDuration} min • €{totalPrice})
+    <BookingLayout>
+      <h1>{salon.name}</h1>
+      {page.developerPreview && <p className={ui.notice} role="status">Ontwikkelmodus · Je test als saloneigenaar. Bevestigde afspraken komen in je agenda en kunnen e-mails versturen.</p>}
+      {salon.address && <p>{salon.address}</p>}
+      {step === 1 && salon.intro && <p className="mt-3 whitespace-pre-line">{salon.intro}</p>}
+      {!page.bookable && <p role="status" className={ui.notice}>Deze salon neemt momenteel geen online afspraken aan. Neem rechtstreeks contact op met de salon om een afspraak te maken.</p>}
+      {messages.map((message, index) => <p role="status" className={ui.notice} key={index}>{message}</p>)}
+      {error && <p role="alert" className={ui.notice}>{error}</p>}
+      {page.bookable && step <= steps.length && <>
+        <div className={ui.progress} aria-hidden="true">{steps.map((label, index) => <span key={label} data-filled={index < step} />)}</div>
+        <div className={ui.step}><span>Stap {step} van {steps.length}</span>{step > 1 && <button disabled={pending} onClick={() => goTo(step - 1)}>← Terug</button>}</div>
+      </>}
+      <section className={ui.section}>
+        <h2>{step === 5 ? 'Afspraak bevestigd' : steps[step - 1]}</h2>
+        {step === 1 && <>
+          <div className={ui.options}>
+            {!services.length && <p className={ui.muted}>Er zijn nog geen behandelingen beschikbaar.</p>}
+            {services.map(service => {
+              const selected = selectedServices.some(item => item.id === service.id)
+              return <button key={service.id} className={ui.choice} aria-pressed={selected} disabled={!page.bookable || !service.employees.length} onClick={() => toggleService(service)}>
+                <span><strong>{service.name}</strong>{service.description && <small>{service.description}</small>}<small>{service.duration} min{!service.employees.length && ' · Geen medewerker beschikbaar'}</small></span>
+                <span className="whitespace-nowrap">{selected && '✓ '}{euros.format(service.price)}</span>
               </button>
-            )}
+            })}
           </div>
-        )}
-
-        {/* STAP 2: SPECIALIST */}
-        {step === 2 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <button onClick={() => setStep(1)} className="text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest text-left block">← Terug</button>
-            <h1 className="text-4xl font-black mb-8 uppercase italic tracking-tighter text-left">Specialist</h1>
-            <div className="grid gap-3">
-              {employees.map((emp) => (
-                <button key={emp.id} onClick={() => { setSelectedEmp(emp); setStep(3); }} className="p-6 rounded-[2rem] bg-slate-50 border-2 border-slate-50 hover:border-black flex items-center gap-6 transition-all text-left">
-                  <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center text-3xl shadow-inner">{emp.avatar_emoji || '👤'}</div>
-                  <div>
-                    <span className="block font-black text-xl uppercase italic">{emp.name}</span>
-                    <span className="text-[10px] uppercase tracking-widest text-slate-400 font-black">Professional</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* STAP 3: DATUM */}
-        {step === 3 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <button onClick={() => setStep(2)} className="text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest text-left block">← Terug</button>
-            <h1 className="text-4xl font-black mb-8 uppercase italic tracking-tighter text-left">Datum</h1>
-            <div className="flex gap-3 overflow-x-auto pb-6 no-scrollbar">
-              {Array.from({ length: 14 }, (_, i) => {
-                const d = new Date(); d.setDate(d.getDate() + i)
-                const dateString = d.toISOString().split('T')[0]
-                const isSelected = selectedDate === dateString
-                const dayOfWeek = d.getDay()
-                const isOffDay = selectedEmp?.working_days && !selectedEmp.working_days.includes(dayOfWeek)
-                return (
-                  <button key={dateString} disabled={isOffDay} onClick={() => setSelectedDate(dateString)} className={`flex-shrink-0 w-20 h-28 rounded-[2rem] flex flex-col items-center justify-center transition-all ${isOffDay ? 'opacity-20 grayscale cursor-not-allowed' : isSelected ? 'bg-black text-white shadow-xl scale-105' : 'bg-slate-50 text-slate-400'}`}>
-                    <span className="text-[10px] uppercase font-black mb-2 opacity-60">{d.toLocaleDateString('nl-NL', { weekday: 'short' })}</span>
-                    <span className="text-2xl font-black tracking-tighter">{d.getDate()}</span>
-                  </button>
-                )
-              })}
-            </div>
-            <button 
-              onClick={() => {
-                fetchAvailableSlots()
-                setStep(4)
-              }} 
-              className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black mt-8 uppercase tracking-widest text-[10px]"
-            >
-              Tijden laden
-            </button>
-          </div>
-        )}
-
-        {/* STAP 4: TIJDSTIP */}
-        {step === 4 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <button onClick={() => setStep(3)} className="text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest text-left block">← Terug</button>
-            <h1 className="text-4xl font-black mb-2 uppercase italic tracking-tighter text-left">Tijd</h1>
-            <p className="text-slate-400 mb-8 font-bold text-[10px] uppercase tracking-widest italic text-left">{totalDuration} min vrij nodig</p>
-            <div className="grid grid-cols-3 gap-3">
-              {availableSlots.map((slot) => {
-                const isSelected = selectedSlot === slot.time
-                return (
-                  <button 
-                    key={slot.time} 
-                    onClick={() => { setSelectedSlot(slot.time); setStep(5); }} 
-                    className={`py-5 rounded-[1.5rem] font-black text-sm border-2 transition-all shadow-sm ${
-                      isSelected 
-                        ? 'bg-black text-white border-black scale-105 shadow-md' 
-                        : 'bg-white border-slate-100 hover:border-black text-slate-900'
-                    }`}
-                  >
-                    {slot.time}
-                  </button>
-                )
-              })}
-            </div>
-            {availableSlots.length === 0 && <p className="text-center p-12 text-slate-300 italic">Geen plek beschikbaar voor deze duur.</p>}
-          </div>
-        )}
-
-        {/* STAP 5: GEGEVENS & CHECKOUT */}
-        {step === 5 && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-             <button onClick={() => setStep(4)} className="text-[10px] font-black text-slate-300 mb-4 uppercase tracking-widest text-left block">← Terug</button>
-             <h1 className="text-4xl font-black mb-8 italic uppercase tracking-tighter text-center">Checkout</h1>
-             <div className="bg-slate-50 p-8 rounded-[3rem] mb-8 border border-slate-100 text-[10px] font-black uppercase tracking-widest">
-                <div className="flex justify-between mb-4 border-b pb-4"><span>Service</span><span className="text-right max-w-[150px]">{selectedServices.map(s => s.name).join(' + ')}</span></div>
-                <div className="flex justify-between mb-4 border-b pb-4"><span>Kapper</span><span>{selectedEmp.name}</span></div>
-                <div className="flex justify-between text-black text-lg"><span>Totaal</span><span>€{totalPrice}</span></div>
-             </div>
-             <div className="space-y-4">
-                <input type="text" placeholder="Naam" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all" />
-                <input type="email" placeholder="E-mail" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all" />
-                
-                {/* Opmerkingenveld toegevoegd */}
-                <textarea 
-                  placeholder="Eventuele opmerkingen (optioneel)" 
-                  value={customerNotes} 
-                  onChange={(e) => setCustomerNotes(e.target.value)} 
-                  rows={3}
-                  className="w-full p-6 rounded-[2rem] bg-slate-50 border-none font-bold focus:ring-2 focus:ring-black outline-none transition-all resize-none" 
-                />
-                
-                <button onClick={confirmBooking} disabled={isBooking} className="w-full bg-black text-white p-7 rounded-[2.5rem] font-black uppercase tracking-widest text-[10px] shadow-2xl mt-4">{isBooking ? 'Verwerken...' : 'Nu Boeken'}</button>
-             </div>
-          </div>
-        )}
-
-        {/* STAP 6: SUCCES */}
-        {step === 6 && (
-          <div className="text-center pt-16 animate-in zoom-in-95 duration-700">
-            <div className="w-24 h-24 bg-black text-white rounded-full flex items-center justify-center text-4xl mx-auto mb-8 shadow-2xl">✓</div>
-            <h1 className="text-5xl font-black mb-4 uppercase italic tracking-tighter">Geboekt!</h1>
-            <p className="text-slate-400 font-medium mb-12 italic">Bedankt {customerName}, we zien je dan!</p>
-            <button onClick={() => window.location.href = '/'} className="bg-white border-2 border-black px-12 py-5 rounded-full font-black text-[10px] uppercase tracking-widest hover:bg-black hover:text-white transition-all shadow-md">Sluiten</button>
-          </div>
-        )}
-
-      </div>
-    </main>
+          {selectedServices.length > 0 && <div className={ui.actions}><button className={ui.primary} onClick={() => goTo(2)}>Verder · {totalDuration} min · {totalPrice}</button></div>}
+          {reviews.length > 0 && <section className={ui.section}><h2>Reviews</h2>{reviews.map(review => <figure key={review.id} className={ui.review}>
+            <figcaption><strong>{review.name}</strong> · {review.rating}/5</figcaption><blockquote>{review.text}</blockquote>{review.barber && <small>Geholpen door {review.barber}</small>}
+          </figure>)}</section>}
+        </>}
+        {step === 2 && <div className={ui.options}>
+          {!employees.length && <p>Geen medewerker kan deze combinatie uitvoeren. Kies andere behandelingen.</p>}
+          {employees.map(emp => <button key={emp.id} className={ui.choice} onClick={() => { setSelectedEmp(emp); setSelectedDate(''); setSelectedSlot(null); goTo(3) }}>
+            <span className={ui.person}>{emp.photo ? <Image unoptimized width={42} height={42} className={ui.avatar} src={emp.photo} alt="" /> : <span className={ui.avatar}>{emp.name.charAt(0)}</span>}
+            <span><strong>{emp.name}</strong><small>{emp.specialty}</small></span></span><span aria-hidden="true">→</span>
+          </button>)}
+        </div>}
+        {step === 3 && <>
+          <BookingCalendar hours={hours} workingDays={selectedEmp?.working_days ?? []} selected={selectedDate}
+            onSelect={date => { setSelectedDate(date); setSelectedSlot(null) }} />
+          {selectedDate && <DailyTimes key={selectedDate} requestBody={JSON.stringify(choice)} onSelect={slot => {
+            setSelectedSlot(slot)
+            goTo(4)
+          }} />}
+        </>}
+        {step >= 4 && <dl className={ui.card}>
+          <div><dt>Behandeling</dt><dd>{selectedServices.map(s => s.name).join(' + ')}</dd></div>
+          <div><dt>Medewerker</dt><dd>{selectedEmp?.name}</dd></div>
+          <div><dt>Wanneer</dt><dd>{selectedDate.split('-').reverse().join('-')} · {selectedSlot?.time}</dd></div>
+          <div><dt>Totaal</dt><dd>{totalPrice} · {totalDuration} min</dd></div>
+        </dl>}
+        {step === 4 && <form className={ui.form} onSubmit={event => { event.preventDefault(); void confirmBooking() }}>
+          <label>Naam<input autoComplete="name" required value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
+          <label>E-mailadres<input type="email" autoComplete="email" required value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} /></label>
+          <label>Opmerkingen (optioneel)<textarea rows={3} value={customerNotes} onChange={e => setCustomerNotes(e.target.value)} /></label>
+          <div className={ui.actions}><button className={ui.primary} disabled={pending}>{pending ? 'Bezig met boeken…' : 'Afspraak bevestigen'}</button></div>
+        </form>}
+        {step === 5 && receipt && <>
+          <p className={ui.notice}>{receipt.emailed ? 'Je ontvangt de bevestiging per e-mail.' : 'Bewaar de annuleringslink. Er is geen bevestiging per e-mail verstuurd.'}</p>
+          <div className={ui.actions}><Link className={ui.primary} href="/">Terug naar salons</Link><a className={ui.secondary} href={receipt.cancelPath}>Afspraak annuleren</a></div>
+        </>}
+      </section>
+    </BookingLayout>
   )
 }

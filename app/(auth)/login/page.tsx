@@ -1,14 +1,10 @@
-import LoginForm from './LoginForm';
-import { createClient } from '@/lib/supabase/server'
+import LoginForm from './LoginForm'
 
-export async function generateMetadata() {
-  const supabase = await createClient(); // VOEG AWAIT TOE
-  const { data: salon } = await supabase.from('salons').select('name').single();
-  return { title: `Login | ${salon?.name || 'Musti Barber'}` };
-}
+export const metadata = { title: 'Inloggen | BARBR' }
 
-export default async function LoginPage() {
-  const supabase = await createClient(); // VOEG AWAIT TOE
-  const { data: salon } = await supabase.from('salons').select('name').single();
-  return <LoginForm salonName={salon?.name || 'Musti Barber'} />;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ herstel?: string; registered?: string; mail?: string; account?: string }> }) {
+  const { herstel, registered, mail, account } = await searchParams
+  const accountNotice = account === 'bevestigd' ? 'De bevestigingslink is verwerkt. Je kunt inloggen.'
+    : account === 'controleren' ? 'Controleer of je alle bevestigingslinks hebt geopend in de browser waar je de wijziging aanvroeg.' : undefined
+  return <LoginForm recovery={herstel === '1'} mailWarning={mail} registered={registered === 'true'} accountNotice={accountNotice} />
 }

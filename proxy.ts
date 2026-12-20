@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -29,12 +29,13 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Belangrijk: getUser() is veiliger in middleware dan getSession() om spoofing te voorkomen
-  const { data: { user } } = await supabase.auth.getUser()
+  // Verify signed claims and refresh expired cookies here. Pages and mutations
+  // still check the current user and salon permissions before accessing data.
+  const { data, error } = await supabase.auth.getClaims()
   const url = new URL(request.url)
 
   // 1. Bescherm de admin- en employee-omgeving: Geen actieve gebruiker? Terug naar login.
-  if ((url.pathname.startsWith('/admin') || url.pathname.startsWith('/employee')) && !user) {
+  if ((url.pathname.startsWith('/admin') || url.pathname.startsWith('/employee')) && (error || !data?.claims.sub)) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -48,5 +49,5 @@ export async function middleware(request: NextRequest) {
 
 // Toegevoegd: /employee/:path* zodat de cookies daar ook worden bijgewerkt
 export const config = {
-  matcher: ['/admin/:path*', '/employee/:path*', '/login'],
+  matcher: ['/admin/:path*', '/employee/:path*'],
 }

@@ -53,6 +53,12 @@ export default function AccountMenu({ name, email, billing, preferences, billing
     dialog.current?.showModal()
   }
 
+  function navigate() {
+    if (details.current) details.current.open = false
+    dialog.current?.close()
+    onNavigate()
+  }
+
   return (
     <>
       <details className={styles.account} ref={details}
@@ -82,6 +88,9 @@ export default function AccountMenu({ name, email, billing, preferences, billing
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           ))}
+          {needsSalon && <Link href="/admin/locaties" className={styles.accountItem} onClick={navigate}>
+            <Store size={16} aria-hidden="true" /> Salon koppelen
+          </Link>}
           <hr />
           {signOut}
         </div>
@@ -113,10 +122,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
                   <span className={styles.avatar} aria-hidden="true">{initials}</span>
                 </div>
                 <ProfileForms name={name} email={email} />
-                <Link className={styles.accountLink} href={needsSalon ? '/admin/locaties' : '/admin/dashboard?weergave=widgets'} onClick={() => {
-                  dialog.current?.close()
-                  onNavigate()
-                }}>
+                <Link className={styles.accountLink} href={needsSalon ? '/admin/locaties' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
                   {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon koppelen</>
                     : <><LayoutDashboard size={17} aria-hidden="true" /> Dashboard aanpassen</>}
                   <ArrowUpRight size={15} aria-hidden="true" />
@@ -126,7 +132,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
             {open && section === 'security' && <SecurityForms email={email} />}
             {open && section === 'appearance' && <AppearanceForm theme={preferences.theme} />}
             {open && section === 'preferences' && <PreferencesForm preferences={preferences} />}
-            {open && section === 'subscription' && <AccountBilling billing={billing} portalEnabled={billingPortalEnabled} />}
+            {open && section === 'subscription' && <AccountBilling billing={billing} portalEnabled={billingPortalEnabled} onPlans={navigate} />}
           </section>
         </div>
       </dialog>

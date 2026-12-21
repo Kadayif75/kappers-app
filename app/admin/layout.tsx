@@ -2,9 +2,7 @@ import { management } from '@/lib/supabase/management'
 import LiveToast from '@/components/LiveToast'
 import AdminShell from './AdminShell'
 import { AdminSalonProvider } from './AdminSalonProvider'
-import Locations from './locaties/Locations'
 import LogoutButton from './LogoutButton'
-import { hasActiveSubscription } from '@/lib/subscription'
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { userId, salon, name, email, billing, preferences } = await management()
@@ -18,7 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           {children}
           {preferences.notifications && <LiveToast salonId={salon.id} />}
         </AdminSalonProvider>
-      ) : <Locations locations={[]} canCreateFirstSalon={hasActiveSubscription(billing?.status)} />}
+      ) : children}
     </AdminShell>
   )
 }

@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       db.auth.signInWithPassword({ email: address, password }).catch(() => null),
       sendMail({
         to: address, subject: 'Welkom bij BARBR', title: 'Welkom, ' + metadata.first_name + '!',
-        description: 'Je BARBR-account is klaar. Log in om je salon te koppelen zodra je abonnement actief is.',
+        description: 'Je BARBR-account is klaar. Log in om je salon in te stellen of een abonnement te kiezen.',
         action: { label: 'Naar BARBR', path: '/login' },
       }, 'welcome/' + data.user.id).catch(() => false),
     ])

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
 import { hasActiveSubscription } from '@/lib/subscription'
 import styles from './barbr.module.css'
@@ -28,7 +29,7 @@ const statusLabels = {
 type Billing = { plan: string | null; status: string | null; cycle: string | null } | null
 type PortalAction = 'pakket' | 'facturen'
 
-export default function AccountBilling({ billing, portalEnabled }: { billing: Billing; portalEnabled: boolean }) {
+export default function AccountBilling({ billing, portalEnabled, onPlans }: { billing: Billing; portalEnabled: boolean; onPlans?: () => void }) {
   const [pending, setPending] = useState<PortalAction | null>(null)
   const [error, setError] = useState('')
   const business = billing?.plan?.toLowerCase() === 'business'
@@ -40,8 +41,7 @@ export default function AccountBilling({ billing, portalEnabled }: { billing: Bi
   const cycle = billing?.cycle === 'year' ? 'Jaarlijks' : billing?.cycle === 'month' ? 'Maandelijks' : null
   const features = business ? [...coreFeatures, businessFeature] : coreFeatures
   const canChangePlan = portalEnabled && active
-  const planChangeUnavailable = !active ? 'Pakket wijzigen is beschikbaar bij een actief abonnement.'
-    : !portalEnabled ? 'Het Stripe-portaal is nog niet gekoppeld.' : null
+  const planChangeUnavailable = active && !portalEnabled ? 'Het Stripe-portaal is nog niet gekoppeld.' : null
 
   async function openPortal(action: PortalAction) {
     setError('')
@@ -71,11 +71,13 @@ export default function AccountBilling({ billing, portalEnabled }: { billing: Bi
         </div>
       </div>
       <div className={styles.accountPlanAction}>
-        <button type="button" className={styles.accountBillingAction} disabled={!canChangePlan || pending !== null}
+        {active ? <button type="button" className={styles.accountBillingAction} disabled={!canChangePlan || pending !== null}
           aria-busy={pending === 'pakket'} onClick={() => void openPortal('pakket')}>
           {pending === 'pakket' ? 'Stripe openen…' : 'Pakket wijzigen'}
           <ArrowUpRight size={15} aria-hidden="true" />
-        </button>
+        </button> : <Link className={styles.accountBillingAction} href="/admin/abonnement" onClick={onPlans}>
+          Abonnement kiezen <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>}
         {planChangeUnavailable && <p>{planChangeUnavailable}</p>}
       </div>
     </div>

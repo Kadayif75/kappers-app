@@ -68,11 +68,13 @@ let salon_id
 try {
   assert.ok(registration.welcomed && registration.signedIn)
   assert.deepEqual(await run(db.from('salon_managers').select('id').eq('user_id', user.id)), [])
-  const setup = await fetch(origin + '/admin/locaties', {
-    redirect: 'error', headers: { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') },
-  })
-  assert.equal(setup.status, 200)
-  assert.match(await setup.text(), /Een actief abonnement is nodig/)
+  const headers = { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') }
+  const welcome = await fetch(origin + '/admin/welkom', { redirect: 'error', headers })
+  assert.equal(welcome.status, 200)
+  assert.match(await welcome.text(), /Overslaan voor nu/)
+  const dashboard = await fetch(origin + '/admin/dashboard', { redirect: 'error', headers })
+  assert.equal(dashboard.status, 200)
+  assert.match(await dashboard.text(), /Salon aanmelden/)
   salon_id = await run(admin.rpc('register_salon', {
     p_owner: user.id, p_name: salonName, p_slug: 'mail-' + testId, p_phone: '', p_country: 'NL',
     p_kvk: null, p_address: '', p_invites: [{ name: 'Test & Team', email: staff }],
@@ -88,6 +90,7 @@ try {
   console.log('Verificatie, wachttijd, welkomstmail en uitnodiging geslaagd.')
 
   const settings = changes => run(admin.from('kapper_salon_settings').update(changes).eq('salon_id', salon_id))
+  assert.equal(await run(admin.rpc('kapper_booking_allowed', { p_salon: salon_id })), false)
   await settings({ requires_subscription: false })
   const { id: employee_id } = await run(admin.from('employees')
     .insert({ salon_id, name: 'Test', working_days: [0, 1, 2, 3, 4, 5, 6] }).select('id').single())

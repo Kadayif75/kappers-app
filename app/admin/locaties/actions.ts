@@ -7,7 +7,6 @@ import { validSalonSlug } from '@/lib/supabase/registration'
 import { management } from '@/lib/supabase/management'
 import { isPlainText } from '@/lib/inputValidation'
 import { validatePhoneNumber } from '@/lib/phoneValidation'
-import { hasActiveSubscription } from '@/lib/subscription'
 import { isSupportedCountry } from 'libphonenumber-js/max'
 
 export async function selectLocation(id: string) {
@@ -42,13 +41,6 @@ export async function addLocation(form: FormData) {
   }
   const contact = phone ? validatePhoneNumber(country, phone) : null
   if (contact && !contact.valid) return contact.reason
-
-  if (firstSalon) {
-    const { data: billing, error } = await db.from('kapper_billing')
-      .select('status').eq('owner_id', user.id).maybeSingle()
-    if (error) return 'Je abonnement kon niet worden gecontroleerd. Probeer het opnieuw.'
-    if (!hasActiveSubscription(billing?.status)) return 'Je hebt een actief abonnement nodig om je salon te koppelen.'
-  }
 
   const params = { p_owner: user.id, p_name: name, p_slug: slug,
     p_phone: contact?.formatted ?? '', p_country: country, p_address: address }

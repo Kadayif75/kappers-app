@@ -123,7 +123,7 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
         return
       }
 
-      router.replace('/admin/locaties')
+      router.replace(registered ? '/admin/welkom' : '/admin/dashboard')
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Er ging iets mis. Probeer het opnieuw.')
     } finally {

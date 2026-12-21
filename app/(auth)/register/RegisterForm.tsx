@@ -65,7 +65,7 @@ export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
         setDetails(current => ({ ...current, password: '' }))
         setPhase('link')
       } else {
-        window.location.assign(result.signedIn ? '/admin/locaties' : '/login?registered=true')
+        window.location.assign(result.signedIn ? '/admin/welkom' : '/login?registered=true')
       }
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Aanmelden mislukt. Probeer het opnieuw.')
@@ -100,7 +100,7 @@ export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
           {notice && <p className={styles.notice} role="status">{notice}</p>}
           {phase === 'link' ? <>
             <div className={styles.recipient}><Mail size={18} aria-hidden="true" /><strong>{details.email}</strong></div>
-            <div className={styles.actions}><Link className={styles.primary} href="/login">Naar inloggen <ArrowRight size={16} aria-hidden="true" /></Link></div>
+            <div className={styles.actions}><Link className={styles.primary} href="/login?registered=true">Naar inloggen <ArrowRight size={16} aria-hidden="true" /></Link></div>
           </> : <form onSubmit={submit}>
             <fieldset disabled={busy} className={styles.fields}>
               {phase === 'account' ? <>

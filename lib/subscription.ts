@@ -2,8 +2,27 @@ export function hasActiveSubscription(status: string | null | undefined) {
   return status === 'active' || status === 'trialing'
 }
 
-export type PlanPreference = 'single' | 'business'
+export type PlanPreference = 'basic' | 'starter' | 'professional' | 'business'
 
 export function readPlanPreference(value: unknown): PlanPreference | null {
-  return value === 'single' || value === 'business' ? value : null
+  return value === 'basic' || value === 'starter' || value === 'professional' || value === 'business' ? value : null
+}
+
+export type PlanNeeds = { barbers: number; locations: number }
+export type SubscriptionPlan = {
+  id: PlanPreference
+  name: string
+  max_barbers: number
+  max_locations: number
+}
+
+export function readPlanNeeds(barbers: unknown, locations: unknown): PlanNeeds | null {
+  if (typeof barbers !== 'number' || typeof locations !== 'number' ||
+      !Number.isSafeInteger(barbers) || !Number.isSafeInteger(locations) ||
+      barbers < 1 || locations < 1) return null
+  return { barbers, locations }
+}
+
+export function planFits(plan: SubscriptionPlan, needs: PlanNeeds) {
+  return plan.max_barbers >= needs.barbers && plan.max_locations >= needs.locations
 }

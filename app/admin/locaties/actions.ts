@@ -8,6 +8,7 @@ import { management } from '@/lib/supabase/management'
 import { isPlainText } from '@/lib/inputValidation'
 import { validatePhoneNumber } from '@/lib/phoneValidation'
 import { isSupportedCountry } from 'libphonenumber-js/max'
+import { hasActiveSubscription, readPlanNeeds, readPlanPreference } from '@/lib/subscription'
 
 export async function selectLocation(id: string) {
   const { salons } = await management()
@@ -32,6 +33,14 @@ export async function addLocation(form: FormData) {
     .select('salon_id').eq('user_id', user.id).eq('role', 'owner').limit(1)
   if (linkError) return 'Het account kon niet worden gecontroleerd.'
   const firstSalon = links.length === 0
+  const { barbr_plan_preference, barbr_plan_barbers, barbr_plan_locations } = user.user_metadata
+  const hasPlanChoice = readPlanPreference(barbr_plan_preference) && readPlanNeeds(barbr_plan_barbers, barbr_plan_locations)
+  if (firstSalon && !hasPlanChoice) {
+    const { data: billing, error } = await db.from('kapper_billing')
+      .select('status').eq('owner_id', user.id).maybeSingle()
+    if (error) return 'Je abonnement kon niet worden gecontroleerd. Probeer het opnieuw.'
+    if (!hasActiveSubscription(billing?.status)) return 'Kies eerst een pakket voor je salon.'
+  }
   const country = String(form.get('country') ?? 'NL').trim().toUpperCase()
   const phone = String(form.get('phone') ?? '').trim()
   const companyNumber = String(form.get('companyNumber') ?? '').trim()

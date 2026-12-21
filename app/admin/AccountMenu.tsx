@@ -88,8 +88,8 @@ export default function AccountMenu({ name, email, billing, preferences, billing
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           ))}
-          {needsSalon && <Link href="/admin/locaties" className={styles.accountItem} onClick={navigate}>
-            <Store size={16} aria-hidden="true" /> Salon koppelen
+          {needsSalon && <Link href="/admin/abonnement?start=1" className={styles.accountItem} onClick={navigate}>
+            <Store size={16} aria-hidden="true" /> Salon instellen
           </Link>}
           <hr />
           {signOut}
@@ -122,8 +122,8 @@ export default function AccountMenu({ name, email, billing, preferences, billing
                   <span className={styles.avatar} aria-hidden="true">{initials}</span>
                 </div>
                 <ProfileForms name={name} email={email} />
-                <Link className={styles.accountLink} href={needsSalon ? '/admin/locaties' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
-                  {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon koppelen</>
+                <Link className={styles.accountLink} href={needsSalon ? '/admin/abonnement?start=1' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
+                  {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon instellen</>
                     : <><LayoutDashboard size={17} aria-hidden="true" /> Dashboard aanpassen</>}
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </Link>

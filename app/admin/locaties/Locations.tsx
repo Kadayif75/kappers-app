@@ -46,7 +46,7 @@ export default function Locations({ locations, active }: {
     try {
       const problem = await addLocation(new FormData(event.currentTarget))
       if (problem) setError(problem)
-      else window.location.assign(firstSalon ? '/admin/abonnement?start=1' : '/admin/locaties')
+      else window.location.assign(firstSalon ? '/admin/dashboard' : '/admin/locaties')
     } catch {
       setError('De locatie kon niet worden aangemaakt.')
     } finally {
@@ -75,7 +75,7 @@ export default function Locations({ locations, active }: {
       </details>
       {error ? <p role="alert" className={form.error}>{error}</p> : null}
       <div className={form.dialogActions}>
-        {firstSalon ? <Link className={form.secondary} href="/admin/dashboard">Overslaan voor nu</Link>
+        {firstSalon ? <Link className={form.secondary} href="/admin/abonnement?start=1">Pakket bekijken</Link>
           : <button type="button" disabled={busy} className={form.secondary} onClick={() => dialog.current?.close()}>Annuleren</button>}
         <button disabled={busy} className={form.primary}>{busy ? 'Even geduld…' : firstSalon ? 'Salon koppelen' : 'Toevoegen'}</button>
       </div>

@@ -6,7 +6,9 @@
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start;
   padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
 }
-.option:hover, .option:has(input:checked) { border-color: var(--accent, #e7c8a4); }
+.option:hover, .option:has(input:checked), .option[data-recommended="true"] { border-color: var(--accent, #e7c8a4); }
+.option[data-unavailable="true"] { opacity: .7; }
+.option span .recommendation { color: var(--accent, #e7c8a4); font-weight: 650; }
 .option h2, .option strong { font-size: 15px; font-weight: 650; }
 .option p, .option span span { display: block; color: var(--muted); margin-top: 5px; line-height: 1.45; }
 .option input { margin-top: 3px; accent-color: var(--accent, #e7c8a4); }
@@ -14,4 +16,9 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .feedback { margin-block: 8px 14px; font-size: 14px; }
 .billing { margin-top: 24px; }
+.questions { display: grid; gap: 18px; max-width: 440px; margin-block: 24px; }
+.questions label { display: grid; gap: 6px; font-weight: 600; }
+.questions input { width: 100%; padding: 10px 12px; color: inherit; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.questions small { color: var(--muted); font-weight: 400; }
+.questions button { justify-self: start; }
 @media (max-width: 650px) { .options { grid-template-columns: minmax(0, 1fr); } }

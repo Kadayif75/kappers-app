@@ -2,20 +2,34 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(14);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('b6b323c4-5c0c-471f-b973-4c9603f79001','owner-a@example.invalid'),
   ('b6b323c4-5c0c-471f-b973-4c9603f79002','owner-b@example.invalid'),
   ('b6b323c4-5c0c-471f-b973-4c9603f79003','employee@example.invalid');
 set local role service_role;
+insert into public.kapper_billing (owner_id, stripe_customer, plan, status)
+values ('b6b323c4-5c0c-471f-b973-4c9603f79001', 'cus_basic_fixture', 'basic', 'active');
 select set_config('qa.a', register_salon('b6b323c4-5c0c-471f-b973-4c9603f79001',
   'Salon A','qa-salon-a','','NL',null,'','[{"name":"Employee","email":"employee@example.invalid"}]')::text,true);
 select set_config('qa.b', register_salon('b6b323c4-5c0c-471f-b973-4c9603f79002',
   'Salon B','qa-salon-b','','NL',null,'','[]')::text,true);
+select is((barbr_plan_usage('b6b323c4-5c0c-471f-b973-4c9603f79001')->>'barbers')::integer,
+  1, 'A pending invitation reserves a barber place');
+select throws_ok($$insert into employees(salon_id,name) values(current_setting('qa.a')::uuid,'Extra')$$,
+  'PZ001','Je hebt de teamlimiet van je abonnement bereikt.','A pending invite fills Basic');
+select throws_ok($$insert into salon_invitations(salon_id,name,email)
+  values(current_setting('qa.b')::uuid,'Extra','other@example.invalid')$$,
+  'PZ001','Je hebt een actief abonnement nodig om je team uit te breiden.','A draft salon cannot add a team');
 select accept_salon_invitation((select token from salon_invitations where salon_id=current_setting('qa.a')::uuid),
   'b6b323c4-5c0c-471f-b973-4c9603f79003');
 select is((select count(*) from employees where salon_id=current_setting('qa.a')::uuid), 1::bigint, 'Employee linked by invitation');
+select throws_ok($$insert into salon_invitations(salon_id,name,email)
+  values(current_setting('qa.a')::uuid,'Extra','other@example.invalid')$$,
+  'PZ001','Je hebt de teamlimiet van je abonnement bereikt.','An active employee fills Basic');
+select ok(not has_function_privilege('authenticated','public.barbr_plan_usage(uuid)','EXECUTE'),
+  'Capacity use of a different owner is unreadable from the browser');
 select ok(kapper_set_otp('qa@example.invalid',repeat('a',64)), 'Verification code created');
 select ok(kapper_verify_otp('qa@example.invalid',repeat('a',64)), 'Code accepted once');
 select ok(not kapper_verify_otp('qa@example.invalid',repeat('a',64)), 'Code cannot be reused');

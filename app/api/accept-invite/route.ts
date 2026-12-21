@@ -54,7 +54,9 @@ export async function POST(request: Request) {
 
   const result = await admin.rpc('accept_salon_invitation', { p_token: token, p_user_id: userId })
   if (result.error) {
-    return Response.json({ error: 'De uitnodiging kon niet worden gekoppeld. Controleer je uitnodiging en probeer opnieuw.' }, { status: 409 })
+    return Response.json({ error: result.error.code === 'PZ001'
+      ? 'De salon kan deze uitnodiging momenteel niet koppelen. Neem contact op met de eigenaar.'
+      : 'De uitnodiging kon niet worden gekoppeld. Controleer je uitnodiging en probeer opnieuw.' }, { status: 409 })
   }
   return Response.json({ success: true })
 }

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   if (body.type === 'employee') {
     const { data: employee, error } = await createAdminClient().from('employees')
       .insert({ name, email: email || null, salon_id: salonId }).select(profileFields).single()
-    if (error) return Response.json({ error: 'Medewerker toevoegen is mislukt.' }, { status: 409 })
+    if (error) return Response.json({ error: error.code === 'PZ001' ? error.message : 'Medewerker toevoegen is mislukt.' }, { status: 409 })
     return Response.json({ success: true, employee })
   }
 
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   const { data: invitation, error } = await createAdminClient().from('salon_invitations')
     .insert({ name, email, salon_id: salonId, status: 'pending' }).select(invitationFields).single()
   if (error) {
-    const message = error.code === '23505'
+    const message = error.code === 'PZ001' ? error.message : error.code === '23505'
       ? 'Er staat al een uitnodiging open voor dit e-mailadres.'
       : 'Uitnodiging opslaan is mislukt.'
     return Response.json({ error: message }, { status: 409 })
@@ -94,7 +94,7 @@ export async function PUT(request: Request) {
       is_active, start_time, end_time, slot_duration, working_days,
     })
     .eq('id', id).eq('salon_id', access.salonId).select(profileFields).single()
-  if (error) return Response.json({ error: 'Medewerker opslaan is mislukt.' }, { status: 409 })
+  if (error) return Response.json({ error: error.code === 'PZ001' ? error.message : 'Medewerker opslaan is mislukt.' }, { status: 409 })
   return Response.json({ success: true, employee })
 }
 

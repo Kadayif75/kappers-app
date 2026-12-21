@@ -1,34 +1,58 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import type { PlanPreference } from '@/lib/subscription'
+import { useRouter } from 'next/navigation'
+import { planFits, readPlanNeeds, type PlanNeeds, type PlanPreference, type SubscriptionPlan } from '@/lib/subscription'
+import { savePlanPreference } from './actions'
 import styles from '../setup.module.css'
 import controls from '../barbr.module.css'
 
-const plans = [
-  { value: 'single', title: 'Eén salon', description: 'Voor één vestiging met een agenda, team en online boekingspagina.' },
-  { value: 'business', title: 'Business', description: 'Voor meerdere vestigingen onder hetzelfde account.' },
-] as const
-
-export default function PlanPreferenceForm({ current }: { current: PlanPreference | null }) {
+export default function PlanPreferenceForm({ current, previous, plans, usage, continueToSalon }: {
+  current: PlanPreference | null
+  previous: PlanNeeds | null
+  plans: SubscriptionPlan[]
+  usage: PlanNeeds
+  continueToSalon: boolean
+}) {
+  const minimum = { barbers: Math.max(1, usage.barbers), locations: Math.max(1, usage.locations) }
+  const [values, setValues] = useState({
+    barbers: Math.max(previous?.barbers ?? 1, minimum.barbers),
+    locations: Math.max(previous?.locations ?? 1, minimum.locations),
+  })
+  const [needs, setNeeds] = useState<PlanNeeds | null>(null)
   const [selected, setSelected] = useState(current)
-  const [saved, setSaved] = useState(current)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const router = useRouter()
+  const recommended = needs && plans.find(plan => planFits(plan, needs))
+  const compatibleSelection = needs && plans.some(plan => plan.id === selected && planFits(plan, needs))
+
+  function compare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const parsed = readPlanNeeds(values.barbers, values.locations)
+    if (!parsed) return
+    setNeeds(parsed)
+    setSelected(current && plans.some(plan => plan.id === current && planFits(plan, parsed)) ? current : null)
+    setStatus('')
+    setError('')
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!selected || selected === saved || busy) return
+    if (!needs || !selected || !compatibleSelection || busy) return
     setBusy(true)
     setStatus('')
     setError('')
     try {
-      const { error } = await createClient().auth.updateUser({ data: { barbr_plan_preference: selected } })
-      if (error) throw error
-      setSaved(selected)
-      setStatus('Je voorkeur is opgeslagen.')
+      const problem = await savePlanPreference(selected, needs.barbers, needs.locations)
+      if (problem) {
+        setError(problem)
+      } else if (continueToSalon) {
+        router.push('/admin/locaties')
+      } else {
+        setStatus('Je voorkeur is opgeslagen.')
+      }
     } catch {
       setError('Je voorkeur kon niet worden opgeslagen. Probeer het opnieuw.')
     } finally {
@@ -36,16 +60,45 @@ export default function PlanPreferenceForm({ current }: { current: PlanPreferenc
     }
   }
 
+  if (!needs) return <form className={styles.questions} onSubmit={compare}>
+    <label>Hoeveel barbers werken in je agenda?
+      <input type="number" step={1} min={minimum.barbers} required value={values.barbers || ''}
+        onChange={event => setValues(current => ({ ...current, barbers: Number(event.target.value) }))} />
+      <small>Tel jezelf mee als je ook afspraken aanneemt.</small>
+    </label>
+    <label>Hoeveel vestigingen wil je beheren?
+      <input type="number" step={1} min={minimum.locations} required value={values.locations || ''}
+        onChange={event => setValues(current => ({ ...current, locations: Number(event.target.value) }))} />
+    </label>
+    <button className={controls.accountBillingAction} type="submit">Bekijk de vier pakketten</button>
+  </form>
+
   return <form onSubmit={save}>
+    <div className={`${styles.actions} ${styles.billing}`}>
+      <p>{needs.barbers} {needs.barbers === 1 ? 'barber' : 'barbers'} · {needs.locations} {needs.locations === 1 ? 'vestiging' : 'vestigingen'}</p>
+      <button type="button" className={styles.skip} disabled={busy} onClick={() => setNeeds(null)}>Antwoorden wijzigen</button>
+    </div>
+    {!recommended && <p className={styles.feedback} role="status">Geen pakket biedt ruimte aan dit team en aantal vestigingen.</p>}
     <fieldset className={styles.options} aria-label="Pakketopties" disabled={busy}>
-      {plans.map(plan => <label className={styles.option} key={plan.value}>
-        <input type="radio" name="plan" value={plan.value} checked={selected === plan.value}
-          onChange={() => { setSelected(plan.value); setStatus(''); setError('') }} />
-        <span><strong>{plan.title}</strong><span>{plan.description}</span></span>
-      </label>)}
+      {plans.map(plan => {
+        const fits = planFits(plan, needs)
+        const highlighted = plan.id === recommended?.id
+        return <label className={styles.option} data-recommended={highlighted} data-unavailable={!fits} key={plan.id}>
+          <input type="radio" name="plan" value={plan.id} checked={selected === plan.id} disabled={!fits}
+            onChange={() => { setSelected(plan.id); setStatus(''); setError('') }} />
+          <span>
+            <strong>{plan.name}</strong>
+            <span>Maximaal {plan.max_barbers} {plan.max_barbers === 1 ? 'barber' : 'barbers'}</span>
+            <span>{plan.max_locations === 1 ? '1 vestiging' : 'Maximaal ' + plan.max_locations + ' vestigingen'}</span>
+            {highlighted && <span className={styles.recommendation}>Aanbevolen voor jouw salon</span>}
+            {!fits && <span>{plan.max_barbers < needs.barbers && plan.max_locations < needs.locations ? 'Te weinig plekken en vestigingen'
+              : plan.max_barbers < needs.barbers ? 'Te weinig plekken voor je team' : 'Te weinig vestigingen'}</span>}
+          </span>
+        </label>
+      })}
     </fieldset>
-    <button className={controls.accountBillingAction} disabled={!selected || selected === saved || busy} type="submit">
-      {busy ? 'Opslaan…' : 'Voorkeur opslaan'}
+    <button className={controls.accountBillingAction} disabled={!compatibleSelection || busy} type="submit">
+      {busy ? 'Opslaan…' : continueToSalon ? 'Pakket kiezen en salon instellen' : 'Voorkeur opslaan'}
     </button>
     {status && <p className={styles.feedback} role="status">{status}</p>}
     {error && <p className={styles.feedback} role="alert">{error}</p>}

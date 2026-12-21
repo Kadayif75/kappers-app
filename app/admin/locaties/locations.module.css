@@ -1,6 +1,11 @@
 .content h1 { font-size: 24px; font-weight: 500; line-height: 32px; }
 .content header p, .card p, .status { color: var(--muted); line-height: 20px; margin-top: 4px; }
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.subscription { margin-top: 24px; max-width: 480px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.subscription h2 { font-size: 15px; font-weight: 650; }
+.subscription p { margin-top: 6px; color: var(--muted); line-height: 1.5; }
+.details summary { padding-block: 8px; cursor: pointer; }
+.details label { margin-top: 10px; }
 .card, .add { min-height: 168px; padding: 24px; border-radius: 6px; }
 .card { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; background: var(--surface); }
 .card h2 { font-size: 18px; font-weight: 600; }

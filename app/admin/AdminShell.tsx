@@ -221,7 +221,7 @@ export default function AdminShell({
             )}
           </div>
           <AccountMenu name={accountName} email={email} billing={billing} preferences={preferences}
-            billingPortalEnabled={billingPortalEnabled} signOut={signOut} onNavigate={close} />
+            billingPortalEnabled={billingPortalEnabled} needsSalon={!bookingUrl} signOut={signOut} onNavigate={close} />
         </div>
       </div>
       {page !== "Overzicht" && (

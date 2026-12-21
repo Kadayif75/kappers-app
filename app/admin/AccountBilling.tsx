@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
+import { hasActiveSubscription } from '@/lib/subscription'
 import styles from './barbr.module.css'
 
 const coreFeatures = [
@@ -32,7 +33,7 @@ export default function AccountBilling({ billing, portalEnabled }: { billing: Bi
   const [error, setError] = useState('')
   const business = billing?.plan?.toLowerCase() === 'business'
   const status = billing?.status
-  const active = status === 'active' || status === 'trialing'
+  const active = hasActiveSubscription(status)
   const label = status && Object.hasOwn(statusLabels, status)
     ? statusLabels[status as keyof typeof statusLabels]
     : 'Geen actieve status'

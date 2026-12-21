@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, ChevronsUpDown, CreditCard, LayoutDashboard, Palette, Settings2, ShieldCheck, UserRound, X } from 'lucide-react'
+import { ArrowUpRight, ChevronsUpDown, CreditCard, LayoutDashboard, Palette, Settings2, ShieldCheck, Store, UserRound, X } from 'lucide-react'
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { AppearanceForm, PreferencesForm, ProfileForms, SecurityForms } from './AccountForms'
 import AccountBilling from './AccountBilling'
@@ -17,12 +17,13 @@ const sections = [
 ] as const
 type Section = (typeof sections)[number]['id']
 
-export default function AccountMenu({ name, email, billing, preferences, billingPortalEnabled, signOut, onNavigate }: {
+export default function AccountMenu({ name, email, billing, preferences, billingPortalEnabled, needsSalon, signOut, onNavigate }: {
   name: string
   email?: string
   billing: { plan: string | null; status: string | null; cycle: string | null } | null
   preferences: AccountPreferences
   billingPortalEnabled: boolean
+  needsSalon: boolean
   signOut?: ReactNode
   onNavigate: () => void
 }) {
@@ -112,11 +113,13 @@ export default function AccountMenu({ name, email, billing, preferences, billing
                   <span className={styles.avatar} aria-hidden="true">{initials}</span>
                 </div>
                 <ProfileForms name={name} email={email} />
-                <Link className={styles.accountLink} href="/admin/dashboard?weergave=widgets" onClick={() => {
+                <Link className={styles.accountLink} href={needsSalon ? '/admin/locaties' : '/admin/dashboard?weergave=widgets'} onClick={() => {
                   dialog.current?.close()
                   onNavigate()
                 }}>
-                  <LayoutDashboard size={17} aria-hidden="true" /> Dashboard aanpassen <ArrowUpRight size={15} aria-hidden="true" />
+                  {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon koppelen</>
+                    : <><LayoutDashboard size={17} aria-hidden="true" /> Dashboard aanpassen</>}
+                  <ArrowUpRight size={15} aria-hidden="true" />
                 </Link>
               </>
             )}

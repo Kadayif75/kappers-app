@@ -60,15 +60,25 @@ assert.ok(otpCode, 'Start eerst npm run dev:local')
 await request('send-otp', { email }, 'POST', 429)
 const salonName = 'Mailtest ' + testId
 const registration = await request('register', {
-  email, password, otpCode, salonName, slug: 'mail-' + testId,
-  firstName: 'Test', lastName: 'Eigenaar', country: 'NL', phoneNumber: '0611111111',
-  employees: [{ name: 'Test & Team', email: staff }],
+  email, password, otpCode, firstName: 'Test', lastName: 'Eigenaar',
 })
-const salon_id = registration.salonId
 const { user } = await run(db.auth.signInWithPassword({ email, password }))
 assert.equal(user.email, email)
+let salon_id
 try {
-  assert.ok(registration.welcomed && registration.invited)
+  assert.ok(registration.welcomed && registration.signedIn)
+  assert.deepEqual(await run(db.from('salon_managers').select('id').eq('user_id', user.id)), [])
+  const setup = await fetch(origin + '/admin/locaties', {
+    redirect: 'error', headers: { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') },
+  })
+  assert.equal(setup.status, 200)
+  assert.match(await setup.text(), /Een actief abonnement is nodig/)
+  salon_id = await run(admin.rpc('register_salon', {
+    p_owner: user.id, p_name: salonName, p_slug: 'mail-' + testId, p_phone: '', p_country: 'NL',
+    p_kvk: null, p_address: '', p_invites: [{ name: 'Test & Team', email: staff }],
+  }))
+  const invitation = await run(admin.from('salon_invitations').select('id').eq('salon_id', salon_id).single())
+  await request('send-invite', { salon_id, id: invitation.id })
   const invite = await latest(staff)
   assert.ok(invite.HTML.includes('Test &amp; Team'))
   const token = invite.Text.split('/invite#token=')[1]?.split(/\s/)[0]
@@ -121,6 +131,6 @@ try {
   await auth.signOut({ scope: 'local' })
   console.log('Eenmalig wachtwoordherstel geslaagd.')
 } finally {
-  await run(db.rpc('delete_owned_salon', { p_salon: salon_id, p_name: salonName }))
+  if (salon_id) await run(db.rpc('delete_owned_salon', { p_salon: salon_id, p_name: salonName }))
   await run(admin.auth.admin.deleteUser(user.id))
 }

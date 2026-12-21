@@ -3,7 +3,7 @@ import { usesEmailLink } from '@/lib/supabase/registration'
 import RegisterForm from './RegisterForm'
 
 export const metadata = {
-  title: 'Salon registreren | BARBR',
+  title: 'Account aanmaken | BARBR',
 }
 
 export default async function RegisterPage() {

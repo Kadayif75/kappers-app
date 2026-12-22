@@ -1,9 +1,10 @@
-import { notFound, redirect } from 'next/navigation'
+import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { management } from '@/lib/supabase/management'
-import { hasActiveSubscription } from '@/lib/subscription'
+import type { SubscriptionPlan } from '@/lib/subscription'
 import { PageHeading } from '../StudioUi'
-import PlatformTables, { type Billing, type PlatformAccount, type Salon } from './PlatformTables'
+import PlatformTables, { type PlatformAccount, type Salon } from './PlatformTables'
+import type { PlatformBilling } from './billing'
+import { platformAccount, platformAdminDatabase } from './platformData'
 import styles from './platform.module.css'
 
 export const metadata = { title: 'Platformbeheer | BARBR' }
@@ -16,10 +17,7 @@ async function accounts(db: AdminClient) {
   for (let page = 1; page; ) {
     const { data, error } = await db.auth.admin.listUsers({ page, perPage: pageSize })
     if (error) throw error
-    for (const user of data.users) rows.push({
-      id: user.id, email: user.email, created_at: user.created_at,
-      role: user.app_metadata.barbr_platform_admin === true ? 'Platformbeheerder' : 'Gebruiker',
-    })
+    rows.push(...data.users.map(platformAccount))
     page = data.nextPage ?? 0
   }
   return rows
@@ -36,25 +34,34 @@ async function allRows<T>(read: (first: number, last: number) => PromiseLike<{ d
 }
 
 export default async function PlatformPage() {
-  const { platformRole, platformAdmin } = await management()
-  if (!platformRole) notFound()
-  if (!platformAdmin) redirect('/admin/platform/verificatie')
-
-  const db = createAdminClient()
-  const [users, salons, billing] = await Promise.all([
+  const db = await platformAdminDatabase()
+  const [users, salons, billingRows, plans] = await Promise.all([
     accounts(db),
-    allRows((first, last) => db.from('salons').select('id,name,slug,owner_id,kapper_salon_settings(platform_booking_paused)')
+    allRows((first, last) => db.from('salons')
+      .select('id,name,slug,owner_id,kapper_salon_settings(platform_booking_paused),salon_managers(user_id)')
+      .eq('salon_managers.role', 'owner')
       .order('name').order('id').range(first, last).returns<Salon[]>()),
-    allRows((first, last) => db.from('kapper_billing').select('owner_id,plan,cycle,status')
-      .order('owner_id').range(first, last).returns<Billing[]>()),
+    allRows((first, last) => db.from('kapper_billing')
+      .select('owner_id,plan,cycle,status,cancel_at_period_end,trial_ends_at,stripe_subscription')
+      .order('owner_id').range(first, last)
+      .returns<(Omit<PlatformBilling, 'linked'> & { stripe_subscription: string | null })[]>()),
+    db.from('barbr_subscription_plans').select('id,name').order('sort_order')
+      .returns<Pick<SubscriptionPlan, 'id' | 'name'>[]>().throwOnError(),
   ])
+  const billing = billingRows.map(({ stripe_subscription, ...row }) => ({ ...row, linked: Boolean(stripe_subscription) }))
   return <div className={styles.workspace}>
-    <PageHeading title="Platformbeheer" description="Beheer salons, accounts en abonnementen van BARBR." />
+    <PageHeading title="Platformbeheer" description="Beheer salons, accounts en abonnementen van BARBR."
+      action={<div className={styles.manageActions}>
+        <Link className="button" href="/admin/platform/logboek">Logboek</Link>
+        <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen">Account uitnodigen</Link>
+      </div>} />
     <dl className={styles.totals}>
+      <div className="panel"><dt>Actieve abonnementen</dt><dd>{billing.filter(row => row.status === 'active').length}</dd></div>
+      <div className="panel"><dt>Proefperiodes</dt><dd>{billing.filter(row => row.status === 'trialing').length}</dd></div>
+      <div className="panel"><dt>Betalingsproblemen</dt><dd>{billing.filter(row => row.status === 'past_due' || row.status === 'unpaid').length}</dd></div>
       <div className="panel"><dt>Salons</dt><dd>{salons.length}</dd></div>
       <div className="panel"><dt>Accounts</dt><dd>{users.length}</dd></div>
-      <div className="panel"><dt>Actieve abonnementen</dt><dd>{billing.filter(row => hasActiveSubscription(row.status)).length}</dd></div>
     </dl>
-    <PlatformTables users={users} salons={salons} billing={billing} />
+    <PlatformTables users={users} salons={salons} billing={billing} plans={plans.data} />
   </div>
 }

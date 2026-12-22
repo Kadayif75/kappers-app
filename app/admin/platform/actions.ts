@@ -1,24 +1,38 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { notFound } from 'next/navigation'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { management } from '@/lib/supabase/management'
+import { isName, isPlainText } from '@/lib/inputValidation'
+import { isPlatformId, platformAdminContext } from './platformData'
+import type { PlatformActionResult } from './activity'
 
 export async function setPlatformBookingPause(salonId: string, paused: boolean) {
-  const { platformAdmin } = await management()
-  if (!platformAdmin) notFound()
-  if (typeof paused !== 'boolean' || typeof salonId !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(salonId)) {
-    return 'Ongeldige salon of boekingsstatus.'
-  }
-  const db = createAdminClient()
-  const { data: salon, error: salonError } = await db.from('salons').select('slug').eq('id', salonId).maybeSingle()
-  if (salonError || !salon) return 'Deze salon kon niet worden gevonden.'
-  const { error } = await db.from('kapper_salon_settings')
-    .upsert([{ salon_id: salonId, platform_booking_paused: paused }], { defaultToNull: false })
-  if (error) return 'De boekingsstatus kon niet worden gewijzigd.'
-  revalidatePath('/admin/platform')
-  revalidatePath('/' + encodeURIComponent(salon.slug))
-  revalidatePath('/embed/' + encodeURIComponent(salon.slug))
+  const { db, actorId } = await platformAdminContext()
+  if (!isPlatformId(salonId) || typeof paused !== 'boolean') return 'Ongeldige salon of boekingsstatus.'
+  const { data: slug, error } = await db.rpc('barbr_platform_update_salon', {
+    p_actor: actorId, p_salon: salonId, p_name: null, p_address: null, p_paused: paused,
+  })
+  if (error || typeof slug !== 'string') return 'De boekingsstatus kon niet worden gewijzigd.'
+  refreshSalon(salonId, slug)
   return null
+}
+
+export async function updatePlatformSalon(salonId: string, _: PlatformActionResult, form: FormData): Promise<PlatformActionResult> {
+  const { db, actorId } = await platformAdminContext()
+  const name = form.get('name')
+  const address = form.get('address')
+  if (!isPlatformId(salonId) || !isName(name) || !isPlainText(address, 250)) return { error: 'Controleer de salonnaam en het adres.' }
+  const { data: slug, error } = await db.rpc('barbr_platform_update_salon', {
+    p_actor: actorId, p_salon: salonId, p_name: name.trim(), p_address: address.trim(), p_paused: null,
+  })
+  if (error || typeof slug !== 'string') return { error: 'De salongegevens konden niet worden opgeslagen.' }
+  refreshSalon(salonId, slug)
+  return { message: 'Salongegevens opgeslagen.' }
+}
+
+function refreshSalon(salonId: string, slug: string) {
+  revalidatePath('/admin/platform')
+  revalidatePath('/admin/platform/salons/' + salonId)
+  revalidatePath('/admin/platform/logboek')
+  revalidatePath('/' + encodeURIComponent(slug))
+  revalidatePath('/embed/' + encodeURIComponent(slug))
 }

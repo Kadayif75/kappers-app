@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { readPlanOptions } from '@/lib/supabase/subscription'
 import { planFits, readPlanNeeds, readPlanPreference } from '@/lib/subscription'
-import { startStripeTestCheckout, stripeTestConfig } from '@/lib/stripeTest'
+import { startStripeCheckout, stripeTestConfig } from '@/lib/stripeBilling'
 
 export async function savePlanPreference(value: unknown, barbers: unknown, locations: unknown) {
   const id = readPlanPreference(value)
@@ -40,7 +40,7 @@ export async function beginTestCheckout(value: unknown, barbers: unknown, locati
     const { plans, usage } = await readPlanOptions(user.id)
     const plan = plans.find(plan => plan.id === planId)
     if (!plan || !planFits(plan, needs) || !planFits(plan, usage)) return { error: 'Dit pakket past niet bij je team en vestigingen.' }
-    return await startStripeTestCheckout(config, user, planId, cycle, setup === true)
+    return await startStripeCheckout(config, user, planId, cycle, setup === true)
   } catch {
     return { error: 'De Stripe-testbetaling kon niet worden geopend. Controleer de sandbox-instellingen en probeer opnieuw.' }
   }

@@ -33,7 +33,7 @@ export type Message = {
   title: string
   description: string
   details?: [string, string][]
-  action?: { label: string; path: string }
+  action?: { label: string; path: string } | { label: string; stripeCheckoutUrl: string }
   footnote?: string
 }
 
@@ -44,8 +44,11 @@ function escape(value: string) {
 function render(message: Message, origin: string) {
   const { to, title, description, details = [], action, footnote } = message
   if (!isEmail(to)) throw new Error('Ongeldig e-mailadres')
-  const link = action && new URL(action.path, origin)
-  if (link && link.origin !== origin) throw new Error('Ongeldige link')
+  const stripeCheckout = action && 'stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : undefined
+  const link = action && new URL('stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : action.path, origin)
+  if (link && (stripeCheckout
+    ? link.origin !== 'https://checkout.stripe.com' || Boolean(link.username || link.password) || !link.pathname.startsWith('/c/pay/')
+    : link.origin !== origin)) throw new Error('Ongeldige link')
   const subject = message.subject.replace(/[\r\n]+/g, ' ').trim()
   const text = [
     title, description, ...details.map(([label, value]) => label + ' — ' + value),

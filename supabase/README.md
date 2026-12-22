@@ -66,6 +66,14 @@ stripe listen --forward-to http://127.0.0.1:3000/api/stripe/test-webhook --event
 
 Bewaar de signing secret uit de CLI als `STRIPE_WEBHOOK_SECRET` in `.env.local` en herstart `npm run dev:local`. Pas het poortnummer in het voorwaartsadres aan als je een andere lokale poort gebruikt. De webhook werkt pas met beide sandbox-instellingen. Het abonnement verschijnt nadat Stripe de testbetaling heeft bevestigd.
 
+### Stripe beheren vanuit Platformbeheer
+
+Open het abonnement van een account om een betaallink te maken of te mailen, een lopend pakket binnen dezelfde betaalperiode te wijzigen of een opzegging te plannen of in te trekken. Een nieuw betaald pakket wordt actief zodra de klant Checkout afrondt en Stripe de betaling via de webhook bevestigt. Een pakketwijziging binnen dezelfde betaalperiode verandert het tarief bij de volgende factuur.
+
+Voor productie gebruikt BARBR aparte Vercel-variabelen. Bewaar een beperkte live-sleutel als `STRIPE_LIVE_RESTRICTED_KEY` en de signing secret van `https://barbr.pw/api/stripe/webhook` als `STRIPE_LIVE_WEBHOOK_SECRET`. Geef de live-sleutel de benodigde rechten voor Checkout Sessions, Customers en Subscriptions en leesrechten voor Prices en Charges. Stel `STRIPE_LIVE_PRICES` in als JSON met de vier pakket-ID’s `basic`, `starter`, `professional` en `business`. Elk pakket bevat een eigen `month`- en `year`-prijs-ID in euro’s uit de Stripe-productiecatalogus.
+
+Laat de productiewebhook gebeurtenissen ontvangen voor `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded` en `radar.early_fraud_warning.created`. De laatste drie verschijnen bij gekoppelde klanten in het platformlogboek. Controleer de [Stripe Tax-instellingen](https://docs.stripe.com/billing/taxes/collect-taxes) voordat je echte betalingen activeert.
+
 ## Gegevens en toegangsrechten
 
 - De actieve vestiging komt uit de salonkoppelingen van het ingelogde account. Een cookie bewaart de locatiekeuze. Postgres controleert de toegang per rij.

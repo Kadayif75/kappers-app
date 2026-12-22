@@ -41,7 +41,7 @@ export default async function EmployeeDashboardPage({
 
   if (empError || !empData) {
     return (
-      <div className="min-h-screen bg-[#111110] p-8 text-center text-red-300">
+      <div className="min-h-screen bg-[var(--bg)] p-8 text-center text-red-300">
         Geen medewerkersprofiel gevonden.
       </div>
     )
@@ -63,11 +63,11 @@ export default async function EmployeeDashboardPage({
   }
 
   return (
-    <div className="min-h-screen bg-[#111110] text-neutral-100 [color-scheme:dark] flex flex-col items-center">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col items-center">
       
       {/* GLOBAL HEADER & NAVIGATION */}
-      <header className="w-full bg-neutral-900 border-b border-neutral-800 px-4 md:px-8 py-5 flex items-center justify-between sticky top-0 z-50">
-        <div className="font-semibold text-sm text-neutral-100 select-none">
+      <header className="w-full bg-[var(--surface)] border-b border-[var(--line)] px-4 md:px-8 py-5 flex items-center justify-between sticky top-0 z-50">
+        <div className="font-semibold text-sm text-[var(--text)] select-none">
           {salon?.name || empData.name}
         </div>
         
@@ -75,7 +75,7 @@ export default async function EmployeeDashboardPage({
           <Link 
             href="?tab=agenda" 
             className={`text-xs font-semibold transition-all ${
-              activeTab === 'agenda' ? 'text-white' : 'text-neutral-400 hover:text-white'
+              activeTab === 'agenda' ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
             Agenda
@@ -83,7 +83,7 @@ export default async function EmployeeDashboardPage({
           <Link 
             href="?tab=profiel" 
             className={`text-xs font-semibold transition-all ${
-              activeTab === 'profiel' ? 'text-white' : 'text-neutral-400 hover:text-white'
+              activeTab === 'profiel' ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
             Profiel
@@ -93,7 +93,7 @@ export default async function EmployeeDashboardPage({
         <form action={handleLogout}>
           <button 
             type="submit" 
-            className="text-xs font-semibold text-neutral-400 hover:text-white transition-all"
+            className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] transition-all"
           >
             Uitloggen
           </button>
@@ -106,10 +106,10 @@ export default async function EmployeeDashboardPage({
         {activeTab === 'agenda' ? (
           <>
             <div>
-              <h1 className="text-2xl font-semibold text-neutral-100">
+              <h1 className="text-2xl font-semibold text-[var(--text)]">
                 Welkom terug, {empData.name}
               </h1>
-              <p className="text-xs font-bold text-neutral-400 mt-1">
+              <p className="text-xs font-bold text-[var(--muted)] mt-1">
                 Live overzicht van boekingen (Klik op een afspraak om de opmerking te lezen)
               </p>
             </div>
@@ -121,29 +121,29 @@ export default async function EmployeeDashboardPage({
         ) : (
           <>
             <div>
-              <h1 className="text-2xl font-semibold text-neutral-100">
+              <h1 className="text-2xl font-semibold text-[var(--text)]">
                 Profiel
               </h1>
-              <p className="text-xs font-bold text-neutral-400 mt-1">
+              <p className="text-xs font-bold text-[var(--muted)] mt-1">
                 Beheer je naam en werktijden
               </p>
             </div>
             
             {/* Profiel Kaart */}
-            <div className="bg-neutral-900 p-8 rounded-lg border border-neutral-800 shadow-[0_4px_40px_rgba(0,0,0,0.02)] max-w-xl w-full flex flex-col gap-6">
+            <div className="bg-[var(--surface)] p-8 rounded-lg border border-[var(--line)] shadow-[0_4px_40px_rgba(0,0,0,0.02)] max-w-xl w-full flex flex-col gap-6">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-neutral-800 border border-neutral-800 rounded-lg flex items-center justify-center text-xl font-semibold text-neutral-100">
+                <div className="w-16 h-16 bg-[var(--raised)] border border-[var(--line)] rounded-lg flex items-center justify-center text-xl font-semibold text-[var(--text)]">
                   {empData.name ? empData.name.charAt(0) : 'K'}
                 </div>
                 <div>
-                  <h3 className="text-xl font-semibold text-neutral-100">{empData.name}</h3>
-                  <span className="inline-block mt-1 bg-neutral-800 border border-neutral-700 px-2.5 py-0.5 rounded-md text-xs font-semibold text-neutral-200">
+                  <h3 className="text-xl font-semibold text-[var(--text)]">{empData.name}</h3>
+                  <span className="inline-block mt-1 bg-[var(--raised)] border border-[var(--line)] px-2.5 py-0.5 rounded-md text-xs font-semibold text-[var(--text)]">
                     Actief
                   </span>
                 </div>
               </div>
               
-              <div className="h-px bg-neutral-800 w-full" />
+              <div className="h-px bg-[var(--raised)] w-full" />
               
               {status === 'invalid' && <p role="alert">Controleer je naam, begin- en eindtijd en sessieduur.</p>}
               {status === 'error' && <p role="alert">Je profiel kon niet worden opgeslagen.</p>}
@@ -186,20 +186,20 @@ export default async function EmployeeDashboardPage({
               }} className="flex flex-col gap-5">
                 
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-400 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
                     Volledige Naam
                   </label>
                   <input 
                     type="text" 
                     name="name" required
                     defaultValue={empData.name} 
-                    className="w-full bg-neutral-800 border border-neutral-800 rounded-lg px-4 py-3 text-sm font-bold text-neutral-100 focus:outline-none focus:border-[#e7c8a4] transition"
+                    className="w-full bg-[var(--raised)] border border-[var(--line)] rounded-lg px-4 py-3 text-sm font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)] transition"
                   />
                 </div>
 
                 {/* WERKDAGEN SELECTIE */}
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-400 mb-2">
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-2">
                     Werkdagen
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -217,7 +217,7 @@ export default async function EmployeeDashboardPage({
                             defaultChecked={isGeselecteerd}
                             className="sr-only peer"
                           />
-                          <div className="px-4 py-2.5 rounded-lg text-xs font-semibold transition-all bg-neutral-800 border border-neutral-800 text-neutral-400 hover:bg-neutral-800 peer-checked:bg-[#e7c8a4] peer-checked:border-[#e7c8a4] peer-checked:text-neutral-950 peer-checked:shadow-sm">
+                          <div className="px-4 py-2.5 rounded-lg text-xs font-semibold transition-all bg-[var(--raised)] border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--raised)] peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] peer-checked:text-[var(--accent-ink)] peer-checked:shadow-sm">
                             {dag.label}
                           </div>
                         </label>
@@ -228,44 +228,44 @@ export default async function EmployeeDashboardPage({
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-400 mb-1.5">
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
                       Start Werktijd
                     </label>
                     <input 
                       type="time" 
                       name="start_time" required
                       defaultValue={empData.start_time?.slice(0, 5)}
-                      className="w-full bg-neutral-800 border border-neutral-800 rounded-lg px-4 py-3 text-sm font-bold text-neutral-100 focus:outline-none focus:border-[#e7c8a4] transition"
+                      className="w-full bg-[var(--raised)] border border-[var(--line)] rounded-lg px-4 py-3 text-sm font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)] transition"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-neutral-400 mb-1.5">
+                    <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
                       Eind Werktijd
                     </label>
                     <input 
                       type="time" 
                       name="end_time" required
                       defaultValue={empData.end_time?.slice(0, 5)}
-                      className="w-full bg-neutral-800 border border-neutral-800 rounded-lg px-4 py-3 text-sm font-bold text-neutral-100 focus:outline-none focus:border-[#e7c8a4] transition"
+                      className="w-full bg-[var(--raised)] border border-[var(--line)] rounded-lg px-4 py-3 text-sm font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)] transition"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-neutral-400 mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
                     Sessieduur in minuten
                   </label>
                   <input 
                     type="number" min={1} max={1440} required
                     name="slot_duration"
                     defaultValue={empData.slot_duration}
-                    className="w-full bg-neutral-800 border border-neutral-800 rounded-lg px-4 py-3 text-sm font-bold text-neutral-100"
+                    className="w-full bg-[var(--raised)] border border-[var(--line)] rounded-lg px-4 py-3 text-sm font-bold text-[var(--text)]"
                   />
                 </div>
 
                 <button 
                   type="submit" 
-                  className="w-full mt-4 bg-[#e7c8a4] hover:bg-[#f1dabf] text-neutral-950 py-4 rounded-lg text-xs font-semibold shadow-sm transition active:scale-[0.99]"
+                  className="w-full mt-4 bg-[var(--accent)] hover:bg-[#f1dabf] text-[var(--accent-ink)] py-4 rounded-lg text-xs font-semibold shadow-sm transition active:scale-[0.99]"
                 >
                   Aanpassen
                 </button>

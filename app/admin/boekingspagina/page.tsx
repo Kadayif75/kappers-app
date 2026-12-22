@@ -2,6 +2,7 @@ import { Icon, PageHeading } from '../StudioUi'
 import { activeSalon } from '@/lib/supabase/management'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
+import BookingShare from './BookingShare'
 
 export default async function BookingPage() {
   const salon = await activeSalon()
@@ -29,5 +30,6 @@ export default async function BookingPage() {
         </div>
       </section>
     </div>
+    <BookingShare slug={salon.slug} origin={process.env.NEXT_PUBLIC_BASE_URL || 'https://barbr.pw'} />
   </>
 }

@@ -1,4 +1,5 @@
 'use client'
+import { setTheme } from '@/lib/theme'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { createClient as createIsolatedClient } from '@supabase/supabase-js'
@@ -181,10 +182,11 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
     if (value !== 'dark' && value !== 'light' && value !== 'system') throw Error('Kies een kleurmodus.')
     const { error } = await createClient().auth.updateUser({ data: { barbr_theme: value } })
     if (error) throw Error('Je kleurmodus kon niet worden opgeslagen.')
+    setTheme(value)
     router.refresh()
     return 'Je weergave is opgeslagen.'
   }}>
-    <p>Stel de kleurmodus van je BARBR-beheeromgeving in.</p>
+    <p>Stel de kleurmodus in voor BARBR.</p>
     <div className={styles.accountThemeOptions}>
       {themes.map(({ value, label, icon: Icon }) => (
         <label key={value}>

@@ -9,13 +9,13 @@
 .card { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; background: var(--surface); }
 .card h2 { font-size: 18px; font-weight: 600; }
 .cardFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.cardFooter > span { min-height: 36px; display: flex; align-items: center; padding-inline: 16px; border-radius: 6px; background: #242220; color: var(--muted); font-size: 13px; }
+.cardFooter > span { min-height: 36px; display: flex; align-items: center; padding-inline: 16px; border-radius: 6px; background: light-dark(#ece6df, #242220); color: var(--muted); font-size: 13px; }
 .cardFooter a, .booking { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; cursor: pointer; }
-.cardFooter a:hover, .booking:hover { color: #fff; }
+.cardFooter a:hover, .booking:hover { color: light-dark(#272019, #fff); }
 .add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px dashed #232323; cursor: pointer; }
 .add svg { color: var(--muted); }
 .add strong { font-weight: 600; }
-.add:hover:not(:disabled) { background: #121212; }
+.add:hover:not(:disabled) { background: light-dark(#ece6df, #121212); }
 .add:disabled { color: var(--muted); cursor: default; }
 .status { margin-top: 14px; }
 @media (max-width: 1050px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

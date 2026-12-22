@@ -46,9 +46,25 @@ npm run dev:local
 
 Het testcommando leest de lokale sleutels uit de draaiende Supabase-stack, schakelt Resend uit en stopt bij een ontbrekende lokale installatie. Testberichten vind je in [Mailpit](http://127.0.0.1:54324). Het commando laat `.env.local` intact. De lokale database en Auth-gebruikers staan los van Barber. Een nieuwe lokale installatie bevat geen bedrijfsgegevens.
 
+Voor een gevulde testomgeving draai je `npm run seed:local` zodra de lokale migraties zijn toegepast. Dit voegt **BARBR Demo** toe met twee medewerkers, drie behandelingen en zes afspraken. Het commando toont de lokale demo-inloggegevens. Start de app met `npm run dev:local` en open [Lokaal inloggen](http://127.0.0.1:3000/login). Opnieuw seeden vult ontbrekende voorbeelden aan en laat bestaande voorbeeldafspraken op hun oorspronkelijke tijd staan.
+
+Het lokale demoaccount heeft via het accountmenu toegang tot **Platformbeheer**. Daar kun je salons, accounts en abonnementen zoeken en online boekingen tijdelijk pauzeren per salon. Onder **Boekingspagina** kopieer je de directe link of HTML-insluitcode voor een salon.
+
 Voer in een tweede terminal `npm run test:mail` uit terwijl `npm run dev:local` draait. Bij een afwijkende poort gebruik je bijvoorbeeld `npm run test:mail -- 3101`. De test controleert de e-mails in Mailpit met een tijdelijke lokale salon en ruimt de salon en het testaccount weer op.
 
 Draai `npm run test:db` met de lokale stack actief. De databaseproeven draaien in een transactie die na afloop wordt teruggedraaid. Gebruik `npm run lint` en `npm run build` voor de webapp.
+
+### Stripe-sandbox
+
+De lokale afrekenpagina gebruikt de maand- en jaarprijzen van de BARBR-sandbox. Bewaar een beperkte sandbox-sleutel als `STRIPE_RESTRICTED_KEY` in `.env.local`. Voor Checkout heeft die sleutel toegang tot Customers, Checkout Sessions en Subscriptions nodig. Het bestaande facturatieportaal gebruikt daarnaast `STRIPE_PORTAL_CONFIGURATION`.
+
+Log in bij je sandbox met de Stripe CLI. Stuur de betaal- en abonnementsgebeurtenissen door naar de lokaal draaiende app.
+
+```powershell
+stripe listen --forward-to http://127.0.0.1:3000/api/stripe/test-webhook --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed
+```
+
+Bewaar de signing secret uit de CLI als `STRIPE_WEBHOOK_SECRET` in `.env.local` en herstart `npm run dev:local`. Pas het poortnummer in het voorwaartsadres aan als je een andere lokale poort gebruikt. De webhook werkt pas met beide sandbox-instellingen. Het abonnement verschijnt nadat Stripe de testbetaling heeft bevestigd.
 
 ## Gegevens en toegangsrechten
 

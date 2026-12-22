@@ -4,57 +4,58 @@
   font-weight: 600;
   font-display: swap;
 }
-.page { min-height: 100dvh; background: #111110; color: #f6f3ee; color-scheme: dark; font: 14px/1.5 "Inter Variable", sans-serif; --accent: #e7c8a4; }
-.bar { height: 56px; padding: 0 clamp(20px,4vw,48px); border-bottom: 1px solid #222; display: flex; justify-content: space-between; align-items: center; }
+.page { min-height: 100dvh; background: light-dark(#f5f2ee, #111110); color: light-dark(#272019, #f6f3ee); font: 14px/1.5 "Inter Variable", sans-serif; }
+.bar { height: 56px; padding: 0 clamp(20px,4vw,48px); border-bottom: 1px solid light-dark(#dfd6cc, #222); display: flex; justify-content: space-between; align-items: center; }
 .brand { font: 600 24px/1 var(--display); }
 .content { max-width: 640px; margin: auto; padding: clamp(32px,6vw,72px) 20px 64px; }
+.page[data-embedded] > .content { padding: clamp(16px, 4vw, 32px); }
 .content h1 { font-size: clamp(26px,4vw,34px); font-weight: 600; letter-spacing: -.035em; }
 .content h2 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
-.content h1 + p, .content small, .muted { color: #a8a39c; }
+.content h1 + p, .content small, .muted { color: light-dark(#66594e, #a8a39c); }
 .section { margin-top: 28px; }
 .options { display: grid; gap: 8px; margin-top: 14px; }
-.choice, .slot, .card, .notice { background: #242220; border: 1px solid #34312d; border-radius: 8px; }
+.choice, .slot, .card, .notice { background: light-dark(#ece6df, #242220); border: 1px solid light-dark(#dfd6cc, #34312d); border-radius: 8px; }
 .choice { display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 16px 18px; }
 .choice strong, .choice small { display: block; }
 .choice small { margin-top: 2px; font-size: 13px; }
 .page button:not(:disabled), .choice[href] { cursor: pointer; }
-.choice:is(:hover,:focus-visible):not(:disabled), .slot:hover:not(:disabled) { background: #2e2b28; }
+.choice:is(:hover,:focus-visible):not(:disabled), .slot:hover:not(:disabled) { background: light-dark(#ebe3da, #2e2b28); }
 .page :is(a,button,input,textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .choice[aria-pressed=true], .slot[aria-pressed=true] { border-color: var(--accent); }
 .page button:disabled { opacity: .48; cursor: default; }
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 18px; border-radius: 6px; font-weight: 600; }
-.primary { background: var(--accent); color: #141600; }
-.secondary { background: #242424; color: white; }
+.primary { background: var(--accent); color: var(--accent-ink); }
+.secondary { background: light-dark(#ece6df, #242424); color: light-dark(#272019, white); }
 .actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
 .notice, .card { padding: 16px; margin-top: 14px; }
 .notice[role=alert] { border-color: #784448; }
 .progress { display: flex; gap: 5px; margin: 24px 0 8px; }
-.progress span { flex: 1; background: #34312d; height: 3px; border-radius: 2px; }
+.progress span { flex: 1; background: light-dark(#e7ddd3, #34312d); height: 3px; border-radius: 2px; }
 .progress span[data-filled=true] { background: var(--accent); }
-.step { display: flex; justify-content: space-between; align-items: center; color: #a8a39c; font-size: 13px; }
-.step button:hover { color: white; }
+.step { display: flex; justify-content: space-between; align-items: center; color: light-dark(#66594e, #a8a39c); font-size: 13px; }
+.step button:hover { color: light-dark(#272019, white); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(70px,1fr)); gap: 8px; margin-top: 14px; }
 .slot { padding: 10px 6px; min-height: 44px; }
 .slot small { display: block; }
 .card > div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; }
 .card dd { text-align: right; }
-.card dt { color: #a8a39c; }
+.card dt { color: light-dark(#66594e, #a8a39c); }
 .form label { display: grid; gap: 6px; margin-top: 14px; }
-.form input, .form textarea { background: #242220; border: 1px solid #303030; border-radius: 6px; padding: 10px 12px; }
-.avatar { width: 42px; height: 42px; border-radius: 50%; background: #303030; object-fit: cover; display: grid; place-items: center; }
+.form input, .form textarea { background: light-dark(#ece6df, #242220); border: 1px solid light-dark(#dfd6cc, #303030); border-radius: 6px; padding: 10px 12px; }
+.avatar { width: 42px; height: 42px; border-radius: 50%; background: light-dark(#e7ded4, #303030); object-fit: cover; display: grid; place-items: center; }
 .person { display: flex; align-items: center; gap: 12px; }
-.review { padding: 14px 0; border-bottom: 1px solid #242424; }
-.review blockquote { color: #bbb; }
+.review { padding: 14px 0; border-bottom: 1px solid light-dark(#dfd6cc, #242424); }
+.review blockquote { color: light-dark(#62564b, #bbb); }
 
 
-.calendar { min-width: 0; max-width: 420px; margin: 14px 0 0; padding: 16px clamp(8px, 3vw, 18px); background: #1a1918; border: 1px solid #252525; border-radius: 12px; }
+.calendar { min-width: 0; max-width: 420px; margin: 14px 0 0; padding: 16px clamp(8px, 3vw, 18px); background: light-dark(#fffdfa, #1a1918); border: 1px solid light-dark(#dfd6cc, #252525); border-radius: 12px; }
 .calendarRange { margin: 0 6px 12px; font-size: 15px; font-weight: 600; }
 .calendarDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 3px; text-align: center; }
-.weekday { padding-bottom: 6px; border-bottom: 1px solid #272727; font-size: 12px; color: #a8a39c; }
+.weekday { padding-bottom: 6px; border-bottom: 1px solid light-dark(#dfd6cc, #272727); font-size: 12px; color: light-dark(#66594e, #a8a39c); }
 .calendarDay { display: grid; place-items: center; min-height: 44px; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .calendarDay span { position: relative; display: grid; place-items: center; width: min(36px, 100%); aspect-ratio: 1; border-radius: 50%; }
-.calendarDay:hover:not(:disabled) span { background: #34312d; }
-.calendarDay[aria-pressed=true] span, .calendarDay[aria-pressed=true]:hover span { background: var(--accent); color: #151515; font-weight: 650; }
+.calendarDay:hover:not(:disabled) span { background: light-dark(#e7ddd3, #34312d); }
+.calendarDay[aria-pressed=true] span, .calendarDay[aria-pressed=true]:hover span { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
 .calendarDay[aria-current=date] span::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 
 .bar { max-width: 1360px; margin: auto; height: 68px; }

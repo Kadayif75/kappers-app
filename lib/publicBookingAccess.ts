@@ -1,9 +1,15 @@
 import 'server-only'
 import { createAdminClient } from './supabase/admin'
 import { createClient } from './supabase/server'
+import { platformAvailable } from './platform'
 
 export async function publicBookingAccess(db: ReturnType<typeof createAdminClient>, salonId: string) {
-  const { data } = await db.rpc('kapper_booking_allowed', { p_salon: salonId }).throwOnError()
+  const [{ data }, platformSettings] = await Promise.all([
+    db.rpc('kapper_booking_allowed', { p_salon: salonId }).throwOnError(),
+    platformAvailable() ? db.from('kapper_salon_settings').select('platform_booking_paused')
+      .eq('salon_id', salonId).maybeSingle().throwOnError() : null,
+  ])
+  if (platformSettings?.data?.platform_booking_paused) return { bookable: false, developerPreview: false }
   const normal = { bookable: data === true, developerPreview: false }
   if (normal.bookable || process.env.NODE_ENV !== 'development' || process.env.BARBR_DEV_BOOKING_SALON_ID !== salonId) return normal
 

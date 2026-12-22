@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { groups, pages, type Page } from "./studioData";
 import { Icon, pageIcons } from "./StudioUi";
 import type { AccountPreferences } from '@/lib/accountPreferences'
+import { setTheme } from '@/lib/theme'
 
 type Group = keyof typeof groups;
 type Menu = Group | "all" | "bell" | "new" | "workspace";
@@ -25,11 +26,12 @@ const routes: Partial<Record<Page, string>> = {
   Betalingen: '/admin/betalingen', Marketing: '/admin/marketing', Boekingspagina: '/admin/boekingspagina',
 }
 export default function AdminShell({
-  children, salonName, bookingUrl, accountName, email, signOut, billing, preferences, billingPortalEnabled,
+  children, salonName, bookingUrl, accountName, email, signOut, billing, preferences, billingPortalEnabled, platformRole,
 }: {
   children: ReactNode
   salonName: string
   bookingUrl?: string
+  platformRole: boolean
   accountName: string
   email?: string
   signOut?: ReactNode
@@ -43,6 +45,9 @@ export default function AdminShell({
     ? `${pathname}?tab=${tab}` : pathname
   const page = pages.find(item => routes[item] === activeHref) ?? 'Overzicht'
   const router = useRouter()
+  useEffect(() => {
+    if (preferences.hasSavedTheme) setTheme(preferences.theme)
+  }, [preferences.hasSavedTheme, preferences.theme])
   useEffect(() => {
     const timer = setTimeout(() => {
       for (const route of Object.values(routes)) {
@@ -91,7 +96,7 @@ export default function AdminShell({
   }
 
   return (
-    <div className={styles.shell} data-theme={preferences.theme}>
+    <div className={styles.shell}>
     <header className="site-header">
       {open && <button className="popover-dismiss" aria-label="Sluit menu" onClick={close} />}
       <div className="topbar">
@@ -221,7 +226,7 @@ export default function AdminShell({
             )}
           </div>
           <AccountMenu name={accountName} email={email} billing={billing} preferences={preferences}
-            billingPortalEnabled={billingPortalEnabled} needsSalon={!bookingUrl} signOut={signOut} onNavigate={close} />
+            billingPortalEnabled={billingPortalEnabled} platformRole={platformRole} needsSalon={!bookingUrl} signOut={signOut} onNavigate={close} />
         </div>
       </div>
       {page !== "Overzicht" && (

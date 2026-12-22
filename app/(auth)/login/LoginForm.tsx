@@ -9,14 +9,17 @@ import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './login.module.css'
 import { readAccountPreferences } from '@/lib/accountPreferences'
+import { setTheme, useLightTheme } from '@/lib/theme'
 
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
-export default function LoginForm({ recovery = false, registered = false, mailWarning, accountNotice }: { mailWarning?: string; recovery?: boolean; registered?: boolean; accountNotice?: string }) {
+export default function LoginForm({ recovery = false, invitation = false, registered = false, mailWarning, accountNotice }: {
+  mailWarning?: string; recovery?: boolean; invitation?: boolean; registered?: boolean; accountNotice?: string
+}) {
   const [mode, setMode] = useState<'login' | 'request' | 'recovery'>(recovery ? 'recovery' : 'login')
   const [email, setEmail] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [light, setLight] = useState(false)
+  const light = useLightTheme()
   const [error, setError] = useState('')
   const warning = mailWarning === 'invites' ? ' Niet alle uitnodigingen zijn verzonden. Verstuur ze opnieuw via Team.'
     : mailWarning === 'welcome' ? ' De welkomstmail kon niet worden verstuurd.' : ''
@@ -90,7 +93,7 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
           { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
         ).auth : supabase.auth
         if (token) {
-          const { error, data } = await auth.verifyOtp({ type: 'recovery', token_hash: token })
+          const { error, data } = await auth.verifyOtp({ type: invitation ? 'invite' : 'recovery', token_hash: token })
           if (error || !data.session) {
             setRecoveryState('invalid')
             return
@@ -104,7 +107,7 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
         }
         setRecoveryState('invalid')
         changeMode('login')
-        setNotice('Je wachtwoord is gewijzigd. Je kunt nu inloggen.')
+        setNotice(invitation ? 'Je BARBR-account is geactiveerd. Je kunt nu inloggen.' : 'Je wachtwoord is gewijzigd. Je kunt nu inloggen.')
         window.history.replaceState(null, '', '/login')
         return
       }
@@ -112,6 +115,8 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
       const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: address, password })
       if (loginError || !data.user) throw new Error('Inloggen is mislukt. Controleer je e-mailadres en wachtwoord.')
       const id = data.user.id
+      const preferences = readAccountPreferences(data.user.user_metadata)
+      if (preferences.hasSavedTheme) setTheme(preferences.theme)
       const [manager, employee] = await Promise.all([
         supabase.from('salon_managers').select('id').eq('user_id', id).limit(1).maybeSingle(),
         supabase.from('employees').select('id').eq('user_id', id).eq('is_active', true).limit(1).maybeSingle(),
@@ -119,7 +124,7 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
       if (employee.error || manager.error) throw new Error('Je salongegevens konden niet worden geladen.')
       if (manager.data || employee.data) {
         router.refresh()
-        router.replace(manager.data ? `/admin/${readAccountPreferences(data.user.user_metadata).startPage}` : '/employee/dashboard')
+        router.replace(manager.data ? `/admin/${preferences.startPage}` : '/employee/dashboard')
         return
       }
 
@@ -133,10 +138,10 @@ export default function LoginForm({ recovery = false, registered = false, mailWa
 
   const title = mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Wachtwoord vergeten' : 'Nieuw wachtwoord'
   return (
-    <main className={styles.page} data-light={light}>
+    <main className={styles.page}>
       <header className={styles.top}>
         <Link aria-label="BARBR home" href="/" className={shell.brand}>BARBR</Link>
-        <button type="button" className={styles.theme} aria-label={light ? 'Donker thema' : 'Licht thema'} onClick={() => setLight(value => !value)}>
+        <button type="button" className={styles.theme} aria-label={light ? 'Donker thema' : 'Licht thema'} onClick={() => setTheme(light ? 'dark' : 'light')}>
           {light ? <Moon size={16} /> : <Sun size={16} />}
         </button>
       </header>

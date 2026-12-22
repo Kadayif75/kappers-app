@@ -3,16 +3,17 @@
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { planFits, readPlanNeeds, type PlanNeeds, type PlanPreference, type SubscriptionPlan } from '@/lib/subscription'
-import { savePlanPreference } from './actions'
+import { beginTestCheckout, savePlanPreference } from './actions'
 import styles from '../setup.module.css'
 import controls from '../barbr.module.css'
 
-export default function PlanPreferenceForm({ current, previous, plans, usage, continueToSalon }: {
+export default function PlanPreferenceForm({ current, previous, plans, usage, continueToSalon, testCheckout }: {
   current: PlanPreference | null
   previous: PlanNeeds | null
   plans: SubscriptionPlan[]
   usage: PlanNeeds
   continueToSalon: boolean
+  testCheckout: boolean
 }) {
   const minimum = { barbers: Math.max(1, usage.barbers), locations: Math.max(1, usage.locations) }
   const [values, setValues] = useState({
@@ -24,6 +25,7 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cycle, setCycle] = useState<'month' | 'year'>('month')
   const router = useRouter()
   const recommended = needs && plans.find(plan => planFits(plan, needs))
   const compatibleSelection = needs && plans.some(plan => plan.id === selected && planFits(plan, needs))
@@ -45,6 +47,12 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
     setStatus('')
     setError('')
     try {
+      if (testCheckout) {
+        const result = await beginTestCheckout(selected, needs.barbers, needs.locations, cycle, continueToSalon)
+        if (result.url) window.location.assign(result.url)
+        else setError(result.error || 'Stripe Checkout kon niet worden geopend.')
+        return
+      }
       const problem = await savePlanPreference(selected, needs.barbers, needs.locations)
       if (problem) {
         setError(problem)
@@ -54,7 +62,7 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
         setStatus('Je voorkeur is opgeslagen.')
       }
     } catch {
-      setError('Je voorkeur kon niet worden opgeslagen. Probeer het opnieuw.')
+      setError(testCheckout ? 'Stripe Checkout kon niet worden geopend.' : 'Je voorkeur kon niet worden opgeslagen. Probeer het opnieuw.')
     } finally {
       setBusy(false)
     }
@@ -97,8 +105,14 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
         </label>
       })}
     </fieldset>
+    {testCheckout && <fieldset className={styles.questions}>
+      <legend>Betaalperiode</legend>
+      <label><input type="radio" name="cycle" checked={cycle === 'month'} onChange={() => setCycle('month')} /> Maandelijks</label>
+      <label><input type="radio" name="cycle" checked={cycle === 'year'} onChange={() => setCycle('year')} /> Jaarlijks</label>
+    </fieldset>}
     <button className={controls.accountBillingAction} disabled={!compatibleSelection || busy} type="submit">
-      {busy ? 'Opslaan…' : continueToSalon ? 'Pakket kiezen en salon instellen' : 'Voorkeur opslaan'}
+      {testCheckout ? (busy ? 'Stripe openen…' : 'Naar Stripe-testbetaling')
+        : busy ? 'Opslaan…' : continueToSalon ? 'Pakket kiezen en salon instellen' : 'Voorkeur opslaan'}
     </button>
     {status && <p className={styles.feedback} role="status">{status}</p>}
     {error && <p className={styles.feedback} role="alert">{error}</p>}

@@ -7,25 +7,12 @@
 }
 
 .shell {
-  color-scheme: dark;
-  --bg: light-dark(#f5f2ee, #111110);
-  --surface: light-dark(#fffdfa, #1a1918);
-  --raised: light-dark(#ece6df, #242220);
-  --line: light-dark(#dfd6cc, #2e2b28);
-  --subtle-line: light-dark(#e9e1d8, #282623);
-  --text: light-dark(#272019, #f6f3ee);
-  --muted: light-dark(#66594e, #a8a39c);
-  --quiet: light-dark(#756558, #8d8881);
-  --accent: light-dark(#764822, #e7c8a4);
-  --accent-ink: light-dark(#fffdfa, #21170f);
   --background: var(--bg);
   --display-font: var(--display);
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
 }
-.shell[data-theme="light"] { color-scheme: light; }
-.shell[data-theme="system"] { color-scheme: light dark; }
 .account { position: relative; }
 .accountSummary { cursor: pointer; display: flex; align-items: center; gap: 8px; border-radius: 8px; }
 .accountSummary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -52,7 +39,7 @@
   place-items: center;
   width: 28px;
   height: 32px;
-  color: #999;
+  color: light-dark(#6d6258, #999);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -66,9 +53,9 @@
   z-index: 1;
   width: 240px;
   padding: 12px 8px;
-  border: 1px solid #1c1c1c;
+  border: 1px solid light-dark(#dfd6cc, #1c1c1c);
   border-radius: 8px;
-  background: #0e0e0e;
+  background: light-dark(#f5f2ee, #0e0e0e);
   box-shadow: 0 4px 10px #0005;
 }
 
@@ -85,7 +72,7 @@
   cursor: pointer;
 }
 .accountItem svg { flex: none; }
-.accountItem:hover, .accountItem:focus-visible { background: #181818; }
+.accountItem:hover, .accountItem:focus-visible { background: light-dark(#f3ede6, #181818); }
 .shell .accountItem:hover, .shell .accountItem:focus-visible { background: var(--raised); }
 .accountMenuIdentity {
   display: grid;
@@ -94,9 +81,9 @@
   overflow-wrap: anywhere;
 }
 .accountMenuIdentity span { color: var(--muted); font-size: 12px; }
-.accountMenu hr { margin-block: 4px; border: 0; border-top: 1px solid #242424; }
+.accountMenu hr { margin-block: 4px; border: 0; border-top: 1px solid light-dark(#dfd6cc, #242424); }
 .signOut { color: #ff5b60; font-weight: 500; }
-.signOut:hover { background: #281819; }
+.signOut:hover { background: light-dark(#f7e6e7, #281819); }
 .accountDialog {
   inset: 0;
   width: min(1040px, calc(100vw - 48px));

@@ -4,6 +4,7 @@ export function readAccountPreferences(metadata: { [key: string]: unknown } | un
     startPage: metadata?.barbr_start_page === 'agenda' ? 'agenda' : 'dashboard',
     notifications: metadata?.barbr_dashboard_notifications !== false,
     theme: theme === 'light' || theme === 'system' ? theme : 'dark',
+    hasSavedTheme: theme === 'dark' || theme === 'light' || theme === 'system',
   } as const
 }
 

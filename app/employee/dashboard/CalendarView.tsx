@@ -145,17 +145,17 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
         },
         eventContent: (eventInfo) => {
           const wrapper = document.createElement('div')
-          wrapper.className = 'w-full h-full p-3 bg-neutral-900 border border-neutral-800 rounded-lg flex flex-col justify-center shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_25px_rgba(0,0,0,0.06)] transition-all cursor-pointer overflow-hidden border-l-4 border-l-[#e7c8a4]'
+          wrapper.className = 'w-full h-full p-3 bg-[var(--surface)] border border-[var(--line)] rounded-lg flex flex-col justify-center shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_25px_rgba(0,0,0,0.06)] transition-all cursor-pointer overflow-hidden border-l-4 border-l-[#e7c8a4]'
           
           const titleEl = document.createElement('div')
-          titleEl.className = 'font-semibold text-xs text-neutral-100 tracking-wide truncate'
+          titleEl.className = 'font-semibold text-xs text-[var(--text)] tracking-wide truncate'
           titleEl.innerText = eventInfo.event.title
 
           const startTime = eventInfo.event.start?.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
           const endTime = eventInfo.event.end?.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
 
           const timeEl = document.createElement('div')
-          timeEl.className = 'text-xs font-bold text-neutral-400 mt-0.5 tracking-wider'
+          timeEl.className = 'text-xs font-bold text-[var(--muted)] mt-0.5 tracking-wider'
           timeEl.innerText = `${startTime} - ${endTime}`
 
           wrapper.appendChild(titleEl)
@@ -189,23 +189,23 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
     <div className="w-full flex flex-col gap-6 relative">
       
       {/* Header Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-neutral-900 px-6 py-4 rounded-lg border border-neutral-800 shadow-[0_4px_30px_rgba(0,0,0,0.02)]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--surface)] px-6 py-4 rounded-lg border border-[var(--line)] shadow-[0_4px_30px_rgba(0,0,0,0.02)]">
         <div className="flex items-center gap-2">
-          <button onClick={handlePrev} className="w-9 h-9 flex items-center justify-center hover:bg-neutral-800 border border-neutral-800 rounded-lg text-neutral-100 font-bold transition">‹</button>
-          <button onClick={handleToday} className="px-4 h-9 flex items-center justify-center bg-[#e7c8a4] hover:bg-[#f1dabf] rounded-md text-neutral-950 text-xs font-semibold transition shadow-sm">Vandaag</button>
-          <button onClick={handleNext} className="w-9 h-9 flex items-center justify-center hover:bg-neutral-800 border border-neutral-800 rounded-lg text-neutral-100 font-bold transition">›</button>
-          <span className="text-sm font-semibold text-neutral-100 ml-3">{currentTitle}</span>
+          <button onClick={handlePrev} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">‹</button>
+          <button onClick={handleToday} className="px-4 h-9 flex items-center justify-center bg-[var(--accent)] hover:bg-[#f1dabf] rounded-md text-[var(--accent-ink)] text-xs font-semibold transition shadow-sm">Vandaag</button>
+          <button onClick={handleNext} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">›</button>
+          <span className="text-sm font-semibold text-[var(--text)] ml-3">{currentTitle}</span>
         </div>
         
-        <div className="flex bg-neutral-800 p-1 rounded-lg border border-neutral-800">
-          <button onClick={() => handleViewChange('timeGridDay')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridDay' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100'}`}>Dag</button>
-          <button onClick={() => handleViewChange('timeGridWeek')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridWeek' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100'}`}>Week</button>
-          <button onClick={() => handleViewChange('dayGridMonth')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'dayGridMonth' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-100'}`}>Maand</button>
+        <div className="flex bg-[var(--raised)] p-1 rounded-lg border border-[var(--line)]">
+          <button onClick={() => handleViewChange('timeGridDay')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridDay' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}>Dag</button>
+          <button onClick={() => handleViewChange('timeGridWeek')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridWeek' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}>Week</button>
+          <button onClick={() => handleViewChange('dayGridMonth')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'dayGridMonth' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}>Maand</button>
         </div>
       </div>
 
       {loadError && <p role="alert">Je afspraken konden niet worden geladen.</p>}
-      <div className="bg-neutral-900 p-6 rounded-lg border border-neutral-800 shadow-[0_4px_40px_rgba(0,0,0,0.02)] w-full overflow-hidden">
+      <div className="bg-[var(--surface)] p-6 rounded-lg border border-[var(--line)] shadow-[0_4px_40px_rgba(0,0,0,0.02)] w-full overflow-hidden">
         <div ref={containerRef} className="w-full modern-calendar" />
       </div>
 
@@ -213,24 +213,24 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
       {modalData && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-[9999] p-4 animate-fade-in" onClick={() => setModalData(null)}>
           <div 
-            className="bg-neutral-900 rounded-lg border border-neutral-800 shadow-[0_10px_50px_rgba(0,0,0,0.08)] max-w-md w-full p-8 flex flex-col gap-6 border-l-8 border-l-[#e7c8a4] transform transition-all scale-100"
+            className="bg-[var(--surface)] rounded-lg border border-[var(--line)] shadow-[0_10px_50px_rgba(0,0,0,0.08)] max-w-md w-full p-8 flex flex-col gap-6 border-l-8 border-l-[#e7c8a4] transform transition-all scale-100"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <span className="text-xs font-semibold text-neutral-400 block mb-1">
+              <span className="text-xs font-semibold text-[var(--muted)] block mb-1">
                 Afspraak Details
               </span>
-              <h3 className="text-2xl font-semibold text-neutral-100 tracking-wide">
+              <h3 className="text-2xl font-semibold text-[var(--text)] tracking-wide">
                 {modalData.name}
               </h3>
             </div>
             
             {/* GESELECTEERDE DIENSTEN */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-neutral-400">
+              <span className="text-xs font-semibold text-[var(--muted)]">
                 ✂️ Geselecteerde Dienst(en)
               </span>
-              <div className="bg-slate-900 text-white p-5 rounded-lg flex flex-col gap-3 shadow-sm">
+              <div className="bg-slate-900 text-[var(--text)] p-5 rounded-lg flex flex-col gap-3 shadow-sm">
                 <span className="text-sm font-semibold tracking-wide leading-snug">
                   {modalData.serviceNames}
                 </span>
@@ -253,11 +253,11 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
 
             {/* OPMERKINGEN */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-neutral-400">
+              <span className="text-xs font-semibold text-[var(--muted)]">
                 💬 Opmerking van klant
               </span>
-              <div className="bg-neutral-800 border border-neutral-800 p-4 rounded-lg">
-                <p className="text-sm font-bold text-neutral-100 leading-relaxed italic">
+              <div className="bg-[var(--raised)] border border-[var(--line)] p-4 rounded-lg">
+                <p className="text-sm font-bold text-[var(--text)] leading-relaxed italic">
                   {modalData.notes}
                 </p>
               </div>
@@ -265,7 +265,7 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
 
             <button 
               onClick={() => setModalData(null)}
-              className="w-full bg-[#e7c8a4] hover:bg-[#f1dabf] text-neutral-950 py-4 rounded-lg text-xs font-semibold shadow-sm transition active:scale-[0.99]"
+              className="w-full bg-[var(--accent)] hover:bg-[#f1dabf] text-[var(--accent-ink)] py-4 rounded-lg text-xs font-semibold shadow-sm transition active:scale-[0.99]"
             >
               Sluiten
             </button>

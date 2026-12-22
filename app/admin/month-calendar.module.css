@@ -13,17 +13,17 @@
   padding-right: 16px;
 }
 
-.selects option { background: #171717; color: #f6f3ee; }
+.selects option { background: light-dark(#f5f2ee, #171717); color: light-dark(#272019, #f6f3ee); }
 .selects svg { position: absolute; right: 0; pointer-events: none; color: var(--muted); }
 .icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 5px; cursor: pointer; }
-.icon:hover:not(:disabled) { background: #1b1b1b; }
+.icon:hover:not(:disabled) { background: light-dark(#eee7df, #1b1b1b); }
 .icon:disabled { color: #808080; cursor: default; }
 .monthGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; justify-items: center; row-gap: 8px; }
 .weekday { display: grid; place-items: center; height: 22px; color: var(--muted); font-size: 13px; }
 .day { display: grid; place-items: center; width: min(100%, 35px); height: 35px; border-radius: 6px; cursor: pointer; font-weight: 600; }
-.day:hover:not(:disabled) { background: #222; }
+.day:hover:not(:disabled) { background: light-dark(#e9e1d8, #222); }
 .day[data-outside="true"] { color: var(--muted); }
-.day[aria-pressed="true"] { color: #21170f; background: var(--accent); }
+.day[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
 .calendar[data-past-only="true"] .day[aria-pressed="true"] { color: #f9f9e9; background: #424719; }
 .day:disabled { color: #343434; cursor: default; }
 

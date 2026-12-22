@@ -17,7 +17,7 @@ export default async function DashboardPage({ searchParams }: {
   const [{ salon, name }, { weergave }] = await Promise.all([management(), searchParams])
   if (!salon) return <SetupOptions />
   if (weergave === 'widgets') {
-    return <div className="bg-[#111110] text-white"><DashboardView salonId={salon.id} /></div>
+    return <div className="bg-[var(--bg)] text-[var(--text)]"><DashboardView salonId={salon.id} /></div>
   }
   const db = await createClient()
   const date = new Date()

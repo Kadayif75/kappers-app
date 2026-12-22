@@ -65,7 +65,7 @@
 }
 .report-range-form p {
   grid-column: 1 / -1;
-  color: #f2bba9;
+  color: light-dark(#8c4936, #f2bba9);
   font-size: 12px;
 }
 

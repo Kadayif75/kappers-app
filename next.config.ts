@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       {
@@ -20,7 +19,19 @@ const nextConfig: NextConfig = {
         value: "script-src 'self' https://va.vercel-scripts.com; script-src-attr 'none'",
       });
     }
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/admin/platform/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      { source: "/((?!embed/[^/]+$).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      {
+        source: "/embed/:slug",
+        headers: [{
+          key: "Content-Security-Policy",
+          value: "base-uri 'self'; object-src 'none'; frame-ancestors https:" +
+            (process.env.NODE_ENV === "development" ? " http:" : "") + "; form-action 'self'",
+        }],
+      },
+    ];
   },
   ...(process.env.BARBR_LOCAL_TEST === "1" && { distDir: ".next/local-test" }),
 };

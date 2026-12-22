@@ -1,13 +1,9 @@
 .page {
   --display-font: Impact, Oswald, "Arial Narrow", sans-serif;
-  --accent: #e7c8a4;
-  --muted: #a8a39c;
-  --line: #252525;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   min-height: 100dvh;
-  background: #0e0e0e;
-  color: #f6f3ee;
-  color-scheme: dark;
+  background: light-dark(#f5f2ee, #0e0e0e);
+  color: light-dark(#272019, #f6f3ee);
   font: 14px/1.5 "Inter Variable", sans-serif;
 }
 
@@ -40,7 +36,7 @@
 }
 
 .panel {
-  background: #111111;
+  background: light-dark(#fffdfa, #111111);
   border: 1px solid var(--line);
   border-radius: 17px;
   min-width: 0;
@@ -81,15 +77,15 @@
   min-width: 0;
   min-height: 46px;
   padding: 9px 13px;
-  border: 1px solid #2c2c2c;
+  border: 1px solid light-dark(#dfd6cc, #2c2c2c);
   border-radius: 7px;
-  background: #242220;
+  background: light-dark(#ece6df, #242220);
   color: inherit;
   font-weight: 400;
 }
 
 .fields input:focus { border-color: #e7c8a4; }
-.fields input::placeholder { color: #a8a39c; }
+.fields input::placeholder { color: light-dark(#66594e, #a8a39c); }
 .page :is(a, button, input):focus-visible { outline: 2px solid #e7c8a4; outline-offset: 3px; }
 
 .password { position: relative; margin-top: -11px; }
@@ -109,24 +105,24 @@
 
 .page button { cursor: pointer; }
 .page button:disabled { opacity: .55; cursor: default; }
-.primary { min-height: 44px; padding: 9px 15px; border-radius: 7px; font-weight: 650; background: var(--accent); color: #141414; transition: background-color 140ms ease, scale 120ms var(--ease-out); }
-.primary:hover:not(:disabled) { background: #f1dabf; }
+.primary { min-height: 44px; padding: 9px 15px; border-radius: 7px; font-weight: 650; background: var(--accent); color: var(--accent-ink); transition: background-color 140ms ease, scale 120ms var(--ease-out); }
+.primary:hover:not(:disabled) { background: light-dark(#653a1b, #f1dabf); }
 .primary:active:not(:disabled) { scale: .98; }
 .icon { display: grid; place-items: center; width: 36px; border-radius: 6px; color: var(--muted); }
-:is(.login, .icon):hover { background: #1b1b1b; }
+:is(.login, .icon):hover { background: light-dark(#eee7df, #1b1b1b); }
 .textButton { justify-self: start; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 
 .recipient {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px 14px;
-  background: #242220;
+  background: light-dark(#ece6df, #242220);
   overflow-wrap: anywhere;
 }
 .recipient { display: flex; align-items: center; gap: 12px; }
 .recipient svg { color: var(--accent); flex: none; }
 .fields .code { font: 21px/1.2 ui-monospace, monospace; letter-spacing: .3em; }
-.error { margin-bottom: 18px; border: 1px solid #613434; border-radius: 7px; padding: 10px 12px; color: #ffb0ac; background: #2b1918; }
+.error { margin-bottom: 18px; border: 1px solid #613434; border-radius: 7px; padding: 10px 12px; color: light-dark(#922826, #ffb0ac); background: light-dark(#f9e6e4, #2b1918); }
 .notice { margin-bottom: 14px; color: var(--muted); }
 
 @media (max-width: 460px) {

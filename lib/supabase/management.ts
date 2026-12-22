@@ -6,6 +6,8 @@ import { createClient } from './server'
 import { readAccountPreferences } from '@/lib/accountPreferences'
 import { isName } from '@/lib/inputValidation'
 import { readPlanNeeds, readPlanPreference } from '@/lib/subscription'
+import { isLocalTest } from '@/lib/localTest'
+import { platformAvailable } from '@/lib/platform'
 
 export type Salon = { id: string; name: string; slug: string }
 
@@ -36,7 +38,10 @@ export const management = cache(async () => {
   const profile = user.user_metadata
   const fullName = profile.full_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ')
   const name = isName(fullName, 150) ? fullName.trim() : user.email?.split('@')[0] || 'Beheerder'
-  return { userId: user.id, salon, salons, name, email: user.email, billing: billing.data,
+  const platformRole = platformAvailable() && Boolean(user.email_confirmed_at) && user.app_metadata.barbr_platform_admin === true
+  const platformAdmin = platformRole && (isLocalTest() ||
+    (verified.claims.aal === 'aal2' && user.factors?.some(factor => factor.factor_type === 'totp' && factor.status === 'verified') === true))
+  return { userId: user.id, salon, salons, name, email: user.email, billing: billing.data, platformRole, platformAdmin,
     preferences: readAccountPreferences(profile), planPreference: readPlanPreference(profile.barbr_plan_preference),
     planNeeds: readPlanNeeds(profile.barbr_plan_barbers, profile.barbr_plan_locations) }
 })

@@ -17,12 +17,13 @@ const sections = [
 ] as const
 type Section = (typeof sections)[number]['id']
 
-export default function AccountMenu({ name, email, billing, preferences, billingPortalEnabled, needsSalon, signOut, onNavigate }: {
+export default function AccountMenu({ name, email, billing, preferences, billingPortalEnabled, platformRole, needsSalon, signOut, onNavigate }: {
   name: string
   email?: string
   billing: { plan: string | null; status: string | null; cycle: string | null } | null
   preferences: AccountPreferences
   billingPortalEnabled: boolean
+  platformRole: boolean
   needsSalon: boolean
   signOut?: ReactNode
   onNavigate: () => void
@@ -90,6 +91,9 @@ export default function AccountMenu({ name, email, billing, preferences, billing
           ))}
           {needsSalon && <Link href="/admin/abonnement?start=1" className={styles.accountItem} onClick={navigate}>
             <Store size={16} aria-hidden="true" /> Salon instellen
+          </Link>}
+          {platformRole && <Link href="/admin/platform" className={styles.accountItem} onClick={navigate}>
+            <ShieldCheck size={16} aria-hidden="true" /> Platformbeheer
           </Link>}
           <hr />
           {signOut}

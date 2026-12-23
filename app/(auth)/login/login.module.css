@@ -24,6 +24,11 @@
 .fieldHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .content input { display: block; width: 100%; height: 44px; border-radius: 6px; background: var(--input); color: var(--foreground); padding-inline: 18px; }
 .content input::placeholder { color: var(--muted); letter-spacing: 2px; }
+.codeField { position: relative; }
+.content .codeField input { position: absolute; inset: 0; z-index: 1; height: 100%; padding: 0; opacity: 0; font-size: 16px; }
+.codeDigits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, 2vw, 9px); }
+.codeDigits span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--line); border-radius: 7px; background: var(--input); font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.codeField:focus-within .codeDigits span[data-caret="true"] { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .page :is(input, button, a):focus-visible { outline: 2px solid #87913f; outline-offset: 1px; }
 .subtle { color: var(--muted); font-size: 13px; cursor: pointer; }
 .subtle:hover { color: var(--foreground); }

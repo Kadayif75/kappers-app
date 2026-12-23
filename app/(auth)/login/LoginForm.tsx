@@ -18,6 +18,8 @@ export default function LoginForm({ recovery = false, invitation = false, regist
   // Keep the password in memory only for the current challenge.
   const challengePassword = useRef('')
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [codeCaret, setCodeCaret] = useState(0)
   const [showPassword, setShowPassword] = useState(false)
   const light = useLightTheme()
   const [error, setError] = useState('')
@@ -43,6 +45,8 @@ export default function LoginForm({ recovery = false, invitation = false, regist
 
   function changeMode(next: 'login' | 'request') {
     challengePassword.current = ''
+    setCode('')
+    setCodeCaret(0)
     setMode(next)
     setShowPassword(false)
     setError('')
@@ -177,8 +181,37 @@ export default function LoginForm({ recovery = false, invitation = false, regist
             {mode === 'code' ? (
               <div className={styles.field}>
                 <label htmlFor="login-code">Inlogcode</label>
-                <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
-                  minLength={6} maxLength={6} pattern="[0-9]{6}" autoFocus required />
+                <div className={styles.codeField}>
+                  <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                    pattern="[0-9]{6}" value={code} autoFocus required
+                    onChange={event => {
+                      const input = event.currentTarget
+                      const digits = input.value.replace(/\D/g, '').slice(0, 6)
+                      setCode(digits)
+                      setCodeCaret(input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, '').length)
+                    }}
+                    onPaste={event => {
+                      const digits = event.clipboardData.getData('text').replace(/\D/g, '')
+                      if (digits.length !== 6) return
+                      event.preventDefault()
+                      setCode(digits)
+                      setCodeCaret(digits.length)
+                    }}
+                    onClick={event => {
+                      if (event.detail !== 1) return
+                      const input = event.currentTarget
+                      const { left, width } = input.getBoundingClientRect()
+                      const index = Math.max(0, Math.min(code.length, 5, Math.floor((event.clientX - left) * 6 / width)))
+                      input.setSelectionRange(index, Math.min(index + 1, code.length))
+                      setCodeCaret(index)
+                    }}
+                    onSelect={event => setCodeCaret(event.currentTarget.selectionStart ?? code.length)} />
+                  <div className={styles.codeDigits} aria-hidden="true">
+                    {Array.from({ length: 6 }, (_, index) =>
+                      <span key={index} data-caret={index === Math.min(codeCaret, 5)}>{code[index]}</span>
+                    )}
+                  </div>
+                </div>
               </div>
             ) : null}
             {mode === 'recovery' ? (

@@ -3,7 +3,7 @@ import AccountMenu from './AccountMenu'
 import styles from './barbr.module.css'
 import Link from 'next/link'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { groups, pages, type Page } from "./studioData";
 import { Icon, pageIcons } from "./StudioUi";
 import type { AccountPreferences } from '@/lib/accountPreferences'
@@ -57,23 +57,65 @@ export default function AdminShell({
     return () => clearTimeout(timer)
   }, [router, pathname])
   const [open, setOpen] = useState<Menu | null>(null);
+  const hover = useRef<Menu | null>(null)
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const [group, siblings] = entries.find(([, items]) => items.includes(page)) ?? entries[0];
   const close = () => setOpen(null);
-  const toggle = (menu: Menu) => setOpen((current) => (current === menu ? null : menu));
+  const toggle = (menu: Menu) => {
+    const alreadyHovered = hover.current === menu
+    hover.current = null
+    setOpen(current => current === menu && !alreadyHovered ? null : menu)
+  }
 
   useEffect(() => {
     const dismiss = () => setOpen(null);
+    const outside = (event: globalThis.PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest('[data-shell-menu]')) dismiss()
+    }
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+      if (event.key !== "Escape") return
+      document.activeElement?.closest('[data-shell-menu]')?.querySelector<HTMLElement>('button[aria-expanded=true]')?.focus()
+      dismiss()
     };
     window.addEventListener("hashchange", dismiss);
     window.addEventListener("keydown", escape);
+    document.addEventListener('pointerdown', outside)
     return () => {
+      clearTimeout(closeTimer.current)
       window.removeEventListener("hashchange", dismiss);
       window.removeEventListener("keydown", escape);
+      document.removeEventListener('pointerdown', outside)
     };
   }, []);
+
+  function onMenuEnter(event: PointerEvent<HTMLDivElement>) {
+    const menu = event.currentTarget.dataset.shellMenu as Menu
+    if (menu === 'all' || event.pointerType !== 'mouse') return
+    clearTimeout(closeTimer.current)
+    hover.current = menu
+    setOpen(menu)
+  }
+
+  function onMenuLeave(event: PointerEvent<HTMLDivElement>) {
+    const anchor = event.currentTarget
+    const menu = anchor.dataset.shellMenu as Menu
+    if (menu === 'all' || event.pointerType !== 'mouse') return
+    if (hover.current === menu) hover.current = null
+    closeTimer.current = setTimeout(() => {
+      if (anchor.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) return
+      setOpen(current => current === menu ? null : current)
+    }, 130)
+  }
+
+  function onMenuBlur(event: FocusEvent<HTMLDivElement>) {
+    const menu = event.currentTarget.dataset.shellMenu as Menu
+    if (!event.currentTarget.contains(event.relatedTarget) && hover.current !== menu) {
+      setOpen(current => current === menu ? null : current)
+    }
+  }
+
+  const menuEvents = { onPointerEnter: onMenuEnter, onPointerLeave: onMenuLeave, onBlur: onMenuBlur }
 
   function dropdown(menu: Menu, children: ReactNode, className = "") {
     return open === menu && <div className={`popover shell-menu ${className}`}>{children}</div>;
@@ -98,14 +140,13 @@ export default function AdminShell({
   return (
     <div className={styles.shell}>
     <header className="site-header">
-      {open && <button className="popover-dismiss" aria-label="Sluit menu" onClick={close} />}
       <div className="topbar">
         <div className="brand-cluster">
           <Link href="/admin/dashboard" className="wordmark" aria-label="BARBR overzicht" onClick={close}>
             BARBR
             <span />
           </Link>
-          <div className="header-workspace popover-anchor">
+          <div className="header-workspace popover-anchor" data-shell-menu="workspace" {...menuEvents}>
             <button
               className="workspace-button"
               aria-label={`Werkruimte ${salonName}`}
@@ -131,7 +172,7 @@ export default function AdminShell({
         </div>
         <nav className="header-nav" aria-label="Hoofdnavigatie">
           {entries.map(([section, items]) => (
-            <div key={section} className="popover-anchor">
+            <div key={section} className="popover-anchor" data-shell-menu={section} {...menuEvents}>
               <button
                 className="nav-group-trigger"
                 data-current={section === group}
@@ -152,7 +193,7 @@ export default function AdminShell({
           ))}
         </nav>
         <div className="topbar-actions">
-          <div className="mobile-navigation popover-anchor">
+          <div className="mobile-navigation popover-anchor" data-shell-menu="all" {...menuEvents}>
             <button
               className="icon-button"
               aria-label="Hoofdnavigatie"
@@ -174,15 +215,12 @@ export default function AdminShell({
               "mobile-nav-menu",
             )}
           </div>
-          <div className="popover-anchor header-notification">
+          <div className="popover-anchor header-notification" data-shell-menu="bell" {...menuEvents}>
             <button
               className="icon-button notification-button"
               aria-label="Meldingen"
               aria-expanded={open === "bell"}
-              onClick={() => {
-                toggle("bell");
-
-              }}
+              onClick={() => toggle("bell")}
             >
               <Icon name="bell" size={19} />
 
@@ -206,7 +244,7 @@ export default function AdminShell({
               </>,
             )}
           </div>
-          <div className="popover-anchor">
+          <div className="popover-anchor" data-shell-menu="new" {...menuEvents}>
             <button
               className="button button-primary new-button"
               aria-expanded={open === "new"}

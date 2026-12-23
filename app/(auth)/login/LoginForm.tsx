@@ -1,14 +1,12 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { createClient as createRecoveryClient } from '@supabase/supabase-js'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './login.module.css'
-import { readAccountPreferences } from '@/lib/accountPreferences'
 import { setTheme, useLightTheme } from '@/lib/theme'
 
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
@@ -16,7 +14,9 @@ const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.N
 export default function LoginForm({ recovery = false, invitation = false, registered = false, mailWarning, accountNotice }: {
   mailWarning?: string; recovery?: boolean; invitation?: boolean; registered?: boolean; accountNotice?: string
 }) {
-  const [mode, setMode] = useState<'login' | 'request' | 'recovery'>(recovery ? 'recovery' : 'login')
+  const [mode, setMode] = useState<'login' | 'request' | 'recovery' | 'code'>(recovery ? 'recovery' : 'login')
+  // Keep the password in memory only for the current challenge.
+  const challengePassword = useRef('')
   const [email, setEmail] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const light = useLightTheme()
@@ -26,7 +26,6 @@ export default function LoginForm({ recovery = false, invitation = false, regist
   const [notice, setNotice] = useState(registered ? 'Je account is aangemaakt. Je kunt nu inloggen.' + warning : accountNotice ?? '')
   const [loading, setLoading] = useState(false)
   const [recoveryState, setRecoveryState] = useState<'waiting' | 'ready' | 'token' | 'invalid'>(configured ? 'waiting' : 'invalid')
-  const router = useRouter()
 
   useEffect(() => {
     if (!recovery || !configured) return
@@ -43,6 +42,7 @@ export default function LoginForm({ recovery = false, invitation = false, regist
   }, [recovery])
 
   function changeMode(next: 'login' | 'request') {
+    challengePassword.current = ''
     setMode(next)
     setShowPassword(false)
     setError('')
@@ -112,23 +112,24 @@ export default function LoginForm({ recovery = false, invitation = false, regist
         return
       }
 
-      const { data, error: loginError } = await supabase.auth.signInWithPassword({ email: address, password })
-      if (loginError || !data.user) throw new Error('Inloggen is mislukt. Controleer je e-mailadres en wachtwoord.')
-      const id = data.user.id
-      const preferences = readAccountPreferences(data.user.user_metadata)
-      if (preferences.hasSavedTheme) setTheme(preferences.theme)
-      const [manager, employee] = await Promise.all([
-        supabase.from('salon_managers').select('id').eq('user_id', id).limit(1).maybeSingle(),
-        supabase.from('employees').select('id').eq('user_id', id).eq('is_active', true).limit(1).maybeSingle(),
-      ])
-      if (employee.error || manager.error) throw new Error('Je salongegevens konden niet worden geladen.')
-      if (manager.data || employee.data) {
-        router.refresh()
-        router.replace(manager.data ? `/admin/${preferences.startPage}` : '/employee/dashboard')
+      const response = await fetch('/api/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: address, password: mode === 'code' ? challengePassword.current : password,
+          code: mode === 'code' ? form.get('code') : undefined, registered,
+        }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Inloggen is mislukt. Probeer het opnieuw.')
+      if (result.requiresCode) {
+        challengePassword.current = password
+        setMode('code')
+        setNotice('We hebben een inlogcode naar je e-mailadres gestuurd. De code is 10 minuten geldig.')
         return
       }
-
-      router.replace(registered ? '/admin/welkom' : '/admin/dashboard')
+      challengePassword.current = ''
+      if (result.theme) setTheme(result.theme)
+      window.location.replace(result.destination)
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Er ging iets mis. Probeer het opnieuw.')
     } finally {
@@ -136,7 +137,8 @@ export default function LoginForm({ recovery = false, invitation = false, regist
     }
   }
 
-  const title = mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Wachtwoord vergeten' : 'Nieuw wachtwoord'
+  const title = mode === 'code' ? 'Bevestig je apparaat'
+    : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Wachtwoord vergeten' : 'Nieuw wachtwoord'
   return (
     <main className={styles.page}>
       <header className={styles.top}>
@@ -151,13 +153,13 @@ export default function LoginForm({ recovery = false, invitation = false, regist
         {notice ? <p className={styles.notice} role="status">{notice}</p> : null}
         {mode !== 'recovery' || recoveryState === 'ready' || recoveryState === 'token' ? (
           <form key={mode} onSubmit={submit}>
-            {mode !== 'recovery' ? (
+            {mode === 'login' || mode === 'request' ? (
               <div className={styles.field}>
                 <label htmlFor="login-email">E-mailadres</label>
                 <input id="login-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
               </div>
             ) : null}
-            {mode !== 'request' ? (
+            {mode === 'login' || mode === 'recovery' ? (
               <div className={styles.field}>
                 <div className={styles.fieldHeading}>
                   <label htmlFor="login-password">{mode === 'login' ? 'Wachtwoord' : 'Nieuw wachtwoord'}</label>
@@ -172,6 +174,13 @@ export default function LoginForm({ recovery = false, invitation = false, regist
                 </div>
               </div>
             ) : null}
+            {mode === 'code' ? (
+              <div className={styles.field}>
+                <label htmlFor="login-code">Inlogcode</label>
+                <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                  minLength={6} maxLength={6} pattern="[0-9]{6}" autoFocus required />
+              </div>
+            ) : null}
             {mode === 'recovery' ? (
               <div className={styles.field}>
                 <label htmlFor="login-confirm">Herhaal wachtwoord</label>
@@ -179,7 +188,8 @@ export default function LoginForm({ recovery = false, invitation = false, regist
               </div>
             ) : null}
             <button type="submit" className={styles.submit} disabled={loading}>
-              {loading ? 'Even geduld…' : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Verstuur herstellink' : 'Opslaan'}
+              {loading ? 'Even geduld…' : mode === 'code' ? 'Apparaat bevestigen'
+                : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Verstuur herstellink' : 'Opslaan'}
             </button>
           </form>
         ) : <p className={styles.notice} role="status">{recoveryState === 'waiting' ? 'Herstellink controleren…' : 'De herstellink is ongeldig of verlopen.'}</p>}
@@ -189,7 +199,9 @@ export default function LoginForm({ recovery = false, invitation = false, regist
           <p className={styles.signup}>
             {mode === 'recovery' && recoveryState === 'invalid' ? (
               <button type="button" onClick={() => changeMode('request')}>Nieuwe herstellink aanvragen</button>
-            ) : <button type="button" onClick={() => changeMode('login')}>Terug naar inloggen</button>}
+            ) : <button type="button" disabled={loading} onClick={() => changeMode('login')}>
+              {mode === 'code' ? 'Opnieuw inloggen of nieuwe code aanvragen' : 'Terug naar inloggen'}
+            </button>}
           </p>
         )}
       </div>

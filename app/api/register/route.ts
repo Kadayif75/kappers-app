@@ -6,6 +6,23 @@ import { mailConfig, sendMail } from '@/lib/mail'
 import { otpStore } from '@/lib/otpStore'
 import { isName } from '@/lib/inputValidation'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
+import { createPasswordClient, deviceLoginEnforced, finishDeviceLogin, loginBrowser } from '@/lib/supabase/deviceLogin'
+
+async function signInAfterRegistration(email: string, password: string) {
+  const enforced = await deviceLoginEnforced()
+  const auth = enforced ? createPasswordClient().auth : (await createClient()).auth
+  const { data } = await auth.signInWithPassword({ email, password })
+  if (!data.session) return false
+  if (enforced) {
+    try {
+      await finishDeviceLogin(auth, data.session, await loginBrowser())
+    } catch (problem) {
+      await auth.signOut({ scope: 'local' }).catch(() => null)
+      throw problem
+    }
+  }
+  return true
+}
 
 export async function POST(request: Request) {
   try {
@@ -22,6 +39,9 @@ export async function POST(request: Request) {
     const metadata = { first_name: firstName.trim(), last_name: lastName.trim() }
     const db = await createClient()
     if (!mailConfig()) {
+      if (await deviceLoginEnforced()) {
+        return NextResponse.json({ error: 'Registratie is tijdelijk niet beschikbaar.' }, { status: 503 })
+      }
       if (!await canReceiveEmail(address)) {
         return NextResponse.json({ error: 'Gebruik een geldig e-mailadres zonder tijdelijke inbox.' }, { status: 400 })
       }
@@ -44,15 +64,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Account aanmaken mislukt. Controleer je gegevens of log in als je al een account hebt.' }, { status: 400 })
     }
 
-    const [session, welcomed] = await Promise.all([
-      db.auth.signInWithPassword({ email: address, password }).catch(() => null),
+    const [signedIn, welcomed] = await Promise.all([
+      signInAfterRegistration(address, password).catch(() => false),
       sendMail({
         to: address, subject: 'Welkom bij BARBR', title: 'Welkom, ' + metadata.first_name + '!',
         description: 'Je BARBR-account is klaar. Log in om je salon in te stellen of een abonnement te kiezen.',
         action: { label: 'Naar BARBR', path: '/login' },
       }, 'welcome/' + data.user.id).catch(() => false),
     ])
-    return NextResponse.json({ success: true, signedIn: Boolean(session?.data.session), welcomed })
+    return NextResponse.json({ success: true, signedIn, welcomed })
   } catch {
     return NextResponse.json({ error: 'De registratie kon niet worden voltooid.' }, { status: 500 })
   }

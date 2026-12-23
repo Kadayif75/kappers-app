@@ -31,6 +31,8 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   const details = useRef<HTMLDetailsElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const hoverOpened = useRef(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [section, setSection] = useState<Section>('account')
   const [open, setOpen] = useState(false)
   const titleId = useId()
@@ -44,7 +46,10 @@ export default function AccountMenu({ name, email, billing, preferences, billing
     }
 
     document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
+    return () => {
+      clearTimeout(closeTimer.current)
+      document.removeEventListener('pointerdown', dismiss)
+    }
   }, [])
 
   function openSection(next: typeof section) {
@@ -63,6 +68,23 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   return (
     <>
       <details className={styles.account} ref={details}
+        onPointerEnter={event => {
+          if (event.pointerType !== 'mouse') return
+          clearTimeout(closeTimer.current)
+          if (event.currentTarget.open) return
+          onNavigate()
+          hoverOpened.current = true
+          event.currentTarget.open = true
+        }}
+        onPointerLeave={event => {
+          if (event.pointerType !== 'mouse') return
+          const menu = event.currentTarget
+          closeTimer.current = setTimeout(() => {
+            if (menu.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) return
+            menu.open = false
+            hoverOpened.current = false
+          }, 130)
+        }}
         onKeyDown={event => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return
           event.preventDefault()
@@ -74,7 +96,10 @@ export default function AccountMenu({ name, email, billing, preferences, billing
             event.currentTarget.open = false
           }
         }}>
-        <summary className={styles.accountSummary} aria-label={`Accountmenu van ${name}`} ref={trigger}>
+        <summary className={styles.accountSummary} aria-label={`Accountmenu van ${name}`} ref={trigger} onClick={event => {
+          if (event.detail > 0 && hoverOpened.current && details.current?.open) event.preventDefault()
+          hoverOpened.current = false
+        }}>
           <span className={styles.avatar} aria-hidden="true">{initials}</span>
           <strong className={styles.accountText}>{name}</strong>
           <ChevronsUpDown size={14} className={styles.accountChevron} aria-hidden="true" />

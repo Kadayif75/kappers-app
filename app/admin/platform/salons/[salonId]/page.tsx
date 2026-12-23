@@ -33,8 +33,8 @@ export default async function PlatformSalonPage({ params }: { params: Promise<{ 
       <section className="panel">
         <h2>Salongegevens</h2>
         <ManagementForm action={updatePlatformSalon.bind(null, salon.id)} label="Gegevens opslaan">
-          <label>Salonnaam <input name="name" defaultValue={salon.name} maxLength={150} required /></label>
-          <label>Adres <input name="address" defaultValue={settings?.address ?? ''} maxLength={250} /></label>
+          <label>Salonnaam <input name="name" defaultValue={salon.name} maxLength={100} required /></label>
+          <label>Adres <input name="address" defaultValue={settings?.address ?? ''} maxLength={180} /></label>
         </ManagementForm>
       </section>
       <section className="panel">

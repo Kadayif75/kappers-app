@@ -27,6 +27,13 @@ function subscribe(onChange: () => void) {
   }
 }
 
+export function useTheme() {
+  return useSyncExternalStore(subscribe, () => {
+    const theme = document.documentElement.dataset.theme
+    return theme === 'light' || theme === 'dark' || theme === 'system' ? theme : null
+  }, () => null)
+}
+
 export function useLightTheme() {
   return useSyncExternalStore(subscribe, () => {
     const theme = document.documentElement.dataset.theme

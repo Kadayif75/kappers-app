@@ -165,8 +165,8 @@
   border-color: var(--accent);
 }
 .button-primary:hover {
-  background: #f1d6b8;
-  border-color: #f1d6b8;
+  background: light-dark(#653a1b, #f1d6b8);
+  border-color: light-dark(#653a1b, #f1d6b8);
 }
 .new-button {
   padding-inline: 11px;
@@ -177,12 +177,12 @@
   margin-left: 3px;
 }
 .button-outline {
-  background: #1b1a18;
+  background: light-dark(#fffdfa, #1b1a18);
   border: 1px solid var(--line);
   color: var(--text);
 }
 .button-outline:hover {
-  border-color: #4b443e;
+  border-color: light-dark(#c6b7a9, #4b443e);
   background: var(--raised);
 }
 .full-width {
@@ -199,20 +199,21 @@
   z-index: 45;
   top: calc(100% + 8px);
   right: 0;
-  border: 1px solid #3d3631;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #201e1c;
-  box-shadow: 0 14px 36px #0008;
-}
-.popover-dismiss {
-  position: fixed;
-  z-index: 40;
-  inset: 0;
-  cursor: default !important;
+  background: light-dark(#fffdfa, #201e1c);
+  color: var(--text);
+  box-shadow: 0 14px 36px light-dark(#35271e26, #0008);
 }
 .shell-menu {
   min-width: 198px;
   padding: 5px;
+}
+.shell-menu::before {
+  content: '';
+  position: absolute;
+  inset: -9px 0 auto;
+  height: 9px;
 }
 .menu-label {
   font-size: 10px;
@@ -235,7 +236,7 @@
   font-size: 12.5px;
 }
 .menu-item:hover {
-  background: #332c26;
+  background: light-dark(#f4e7d8, #332c26);
   color: var(--accent);
 }
 .notification-content {

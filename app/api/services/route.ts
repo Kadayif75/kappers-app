@@ -1,6 +1,6 @@
 import { readCatalog, serviceFields as columns } from '@/lib/supabase/reads'
 import { isId, managerFor } from '../employees/manager'
-import { isMoney, isName, isPlainText } from '@/lib/inputValidation'
+import { isMoney, isServiceName, isPlainText } from '@/lib/inputValidation'
 
 export async function GET(request: Request) {
   const access = await managerFor(new URL(request.url).searchParams.get('salon_id'))
@@ -21,7 +21,7 @@ async function save(request: Request, creating: boolean) {
   const { db, salonId } = access
   const { id, name, price, duration, description, active, reminder_days, employee_ids } = body
 
-  if ((!creating && !isId(id)) || !isName(name, 100) ||
+  if ((!creating && !isId(id)) || !isServiceName(name) ||
     !isMoney(price) || !Number.isInteger(duration) || duration < 1 || duration > 1440 ||
     !isPlainText(description, 2000, true) || typeof active !== 'boolean' ||
     !Number.isInteger(reminder_days) || reminder_days < 0 || reminder_days > 365 ||

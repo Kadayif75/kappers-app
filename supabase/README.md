@@ -34,6 +34,18 @@ Links met localhost werken alleen op de computer die Next.js draait. Zet bij pub
 
 Zonder Resend verloopt de registratie via Supabase Auth met de e-mailbevestigingsinstelling van het project. Eventuele uitnodigingen worden bewaard. Een klant krijgt na het boeken de annuleringslink op de bevestigingspagina.
 
+### Inloggen op een nieuw apparaat
+
+De migratie voor apparaatbevestiging begint uitgeschakeld. Pas de migratie toe, publiceer de bijbehorende appversie en controleer de mailverzending voordat je de controle activeert in de database van die omgeving.
+
+```sql
+update public.barbr_device_login_policy set enforced_at = now() where id and enforced_at is null;
+```
+
+Bestaande sessies blijven actief bij inschakelen. Een onbekende browser vraagt een eenmalige code, met vijf pogingen en tien minuten geldigheid. Na bevestiging herkent BARBR de browser dertig dagen. Na een wijziging van wachtwoord of inlogadres moeten browsers bij hun volgende aanmelding opnieuw worden bevestigd. BARBR bewaart voor deze controle een afgeleide van de browsercookie. De melding bevat een geschatte locatie als Vercel die bij de aanvraag levert. Gebruik Mailpit om lokaal beide berichten te testen.
+
+Bij een verzendstoring kun je de controle in de betreffende omgeving terugzetten met `update public.barbr_device_login_policy set enforced_at = null where id;`. Bij opnieuw activeren vallen de dan bestaande sessies onder de overgangsregeling.
+
 ## Lokaal testen
 
 Start Docker Desktop. Stop de bestaande Next.js-ontwikkelserver voordat je van omgeving wisselt. Voer in de projectmap uit

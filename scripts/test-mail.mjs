@@ -39,6 +39,13 @@ async function request(path, body, method = 'POST', expected = 200, authenticate
     body: JSON.stringify(body),
   })
   assert.equal(response.status, expected, method + ' ' + path + ' gaf HTTP ' + response.status)
+  if (path === 'register') {
+    cookies = response.headers.getSetCookie().map(header => {
+      const pair = header.split(';', 1)[0]
+      const separator = pair.indexOf('=')
+      return { name: pair.slice(0, separator), value: decodeURIComponent(pair.slice(separator + 1)) }
+    })
+  }
   return response.json()
 }
 
@@ -58,11 +65,11 @@ await request('send-otp', { email })
 const otpCode = (await latest(email)).Text.match(/\b\d{6}\b/)?.[0]
 assert.ok(otpCode, 'Start eerst npm run dev:local')
 await request('send-otp', { email }, 'POST', 429)
-const salonName = 'Mailtest ' + testId
+const salonName = 'Mailtest & ' + testId
 const registration = await request('register', {
   email, password, otpCode, firstName: 'Test', lastName: 'Eigenaar',
 })
-const { user } = await run(db.auth.signInWithPassword({ email, password }))
+const { user } = await run(db.auth.getUser())
 assert.equal(user.email, email)
 let salon_id
 try {
@@ -83,11 +90,11 @@ try {
   await run(admin.from('kapper_billing').insert({
     owner_id: user.id, stripe_customer: 'cus_mailtest_' + testId, plan: 'starter', status: 'active',
   }))
-  await request('employees', { salon_id, type: 'invitation', name: 'Test & Team', email: staff })
+  await request('employees', { salon_id, type: 'invitation', name: 'Test Team', email: staff })
   const invitation = await run(admin.from('salon_invitations').select('id').eq('salon_id', salon_id).single())
   await request('send-invite', { salon_id, id: invitation.id })
   const invite = await latest(staff)
-  assert.ok(invite.HTML.includes('Test &amp; Team'))
+  assert.ok(invite.HTML.includes('Mailtest &amp; ' + testId))
   const token = invite.Text.split('/invite#token=')[1]?.split(/\s/)[0]
   assert.ok(token)
   const preview = await request('accept-invite', { token, preview: true })
@@ -125,15 +132,24 @@ try {
   assert.equal((await messages(email)).length, 4)
   console.log('Boeking, wijziging, annulering en meldingsvoorkeuren geslaagd.')
 
+  // Supabase revokes other sessions when the account password is reset.
+  assert.ok(await run(db.rpc('delete_owned_salon', { p_salon: salon_id, p_name: salonName })))
+  salon_id = undefined
+
   await request('password-recovery', { email })
   for (let i = 0; i < 30 && (await messages(email)).length < 5; i++) await wait(200)
   const hash = (await latest(email)).Text.split('#herstel=')[1]?.split(/\s/)[0]
   assert.ok(hash)
   const { auth } = createClient(local.API_URL, local.ANON_KEY, { auth: { persistSession: false } })
   const verification = { type: 'recovery', token_hash: decodeURIComponent(hash) }
+  const { enforced_at } = await run(admin.from('barbr_device_login_policy').select('enforced_at').single())
+  if (enforced_at) {
+    assert.equal((await run(admin.from('barbr_login_devices').select('user_id').eq('user_id', user.id))).length, 1)
+  }
   await run(auth.verifyOtp(verification))
   await run(auth.updateUser({ password: randomUUID() + 'aA1!' }))
   assert.ok((await auth.verifyOtp(verification)).error)
+  assert.deepEqual(await run(admin.from('barbr_login_devices').select('user_id').eq('user_id', user.id)), [])
   await auth.signOut({ scope: 'local' })
   console.log('Eenmalig wachtwoordherstel geslaagd.')
 } finally {

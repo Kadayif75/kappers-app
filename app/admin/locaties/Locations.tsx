@@ -5,6 +5,7 @@ import { ExternalLink, Plus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import type { Salon } from '@/lib/supabase/management'
 import { ALL_COUNTRIES } from '@/components/PhoneInput'
+import { isSalonName, salonNameError } from '@/lib/inputValidation'
 import shell from '../barbr.module.css'
 import styles from './locations.module.css'
 import form from '../instellingen/settings.module.css'
@@ -42,6 +43,10 @@ export default function Locations({ locations, active }: {
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    if (!isSalonName(name)) {
+      setError(salonNameError)
+      return
+    }
     setBusy(true)
     try {
       const problem = await addLocation(new FormData(event.currentTarget))

@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { isName, isPlainText } from '@/lib/inputValidation'
+import { isSalonName, isStreetAddress, salonNameError } from '@/lib/inputValidation'
 import { isPlatformId, platformAdminContext } from './platformData'
 import type { PlatformActionResult } from './activity'
 
@@ -20,9 +20,11 @@ export async function updatePlatformSalon(salonId: string, _: PlatformActionResu
   const { db, actorId } = await platformAdminContext()
   const name = form.get('name')
   const address = form.get('address')
-  if (!isPlatformId(salonId) || !isName(name) || !isPlainText(address, 250)) return { error: 'Controleer de salonnaam en het adres.' }
+  if (!isPlatformId(salonId)) return { error: 'Ongeldige salon.' }
+  if (!isSalonName(name)) return { error: salonNameError }
+  if (typeof address !== 'string' || !isStreetAddress(address.trim())) return { error: 'Vul een geldig adres in.' }
   const { data: slug, error } = await db.rpc('barbr_platform_update_salon', {
-    p_actor: actorId, p_salon: salonId, p_name: name.trim(), p_address: address.trim(), p_paused: null,
+    p_actor: actorId, p_salon: salonId, p_name: name.trim().normalize('NFC'), p_address: address.trim(), p_paused: null,
   })
   if (error || typeof slug !== 'string') return { error: 'De salongegevens konden niet worden opgeslagen.' }
   refreshSalon(salonId, slug)

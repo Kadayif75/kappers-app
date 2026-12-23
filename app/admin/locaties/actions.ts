@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { validSalonSlug } from '@/lib/supabase/registration'
 import { management } from '@/lib/supabase/management'
-import { isPlainText } from '@/lib/inputValidation'
+import { isCompanyRegistration, isSalonName, isStreetAddress, salonNameError } from '@/lib/inputValidation'
 import { validatePhoneNumber } from '@/lib/phoneValidation'
 import { isSupportedCountry } from 'libphonenumber-js/max'
 import { hasActiveSubscription, readPlanNeeds, readPlanPreference } from '@/lib/subscription'
@@ -18,14 +18,12 @@ export async function selectLocation(id: string) {
 }
 
 export async function addLocation(form: FormData) {
-  const name = String(form.get('name') ?? '').trim()
+  const name = form.get('name')
   const address = String(form.get('address') ?? '').trim()
   const slug = String(form.get('slug') ?? '').trim().toLowerCase()
-  if (!name || !isPlainText(name, 100) || /[<>]/.test(name) ||
-    !isPlainText(address, 180) || !validSalonSlug(slug) ||
-    typeof form.get('name') !== 'string' || typeof form.get('address') !== 'string' || typeof form.get('slug') !== 'string') {
-    return 'Controleer de naam, het adres en de boekingslink.'
-  }
+  if (!isSalonName(name)) return salonNameError
+  if (typeof form.get('address') !== 'string' || !isStreetAddress(address)) return 'Vul een geldig adres in.'
+  if (typeof form.get('slug') !== 'string' || !validSalonSlug(slug)) return 'Controleer de boekingslink.'
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()
   if (!user) return 'Log opnieuw in.'
@@ -44,14 +42,13 @@ export async function addLocation(form: FormData) {
   const country = String(form.get('country') ?? 'NL').trim().toUpperCase()
   const phone = String(form.get('phone') ?? '').trim()
   const companyNumber = String(form.get('companyNumber') ?? '').trim()
-  if (!isSupportedCountry(country) || !isPlainText(companyNumber, 32) ||
-      (country === 'NL' && companyNumber && !/^\d{8}$/.test(companyNumber))) {
+  if (!isSupportedCountry(country) || !isCompanyRegistration(companyNumber, country)) {
     return 'Controleer het land en het registratienummer.'
   }
   const contact = phone ? validatePhoneNumber(country, phone) : null
   if (contact && !contact.valid) return contact.reason
 
-  const params = { p_owner: user.id, p_name: name, p_slug: slug,
+  const params = { p_owner: user.id, p_name: name.trim().normalize('NFC'), p_slug: slug,
     p_phone: contact?.formatted ?? '', p_country: country, p_address: address }
   const admin = createAdminClient()
   const { data, error } = firstSalon

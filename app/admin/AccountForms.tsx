@@ -1,5 +1,5 @@
 'use client'
-import { setTheme } from '@/lib/theme'
+import { setTheme, useTheme } from '@/lib/theme'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { createClient as createIsolatedClient } from '@supabase/supabase-js'
@@ -177,25 +177,40 @@ const themes = [
 
 export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }) {
   const router = useRouter()
-  return <AccountForm title="Kleurmodus" submitLabel="Weergave opslaan" onSave={async form => {
-    const value = form.get('theme')
-    if (value !== 'dark' && value !== 'light' && value !== 'system') throw Error('Kies een kleurmodus.')
-    const { error } = await createClient().auth.updateUser({ data: { barbr_theme: value } })
-    if (error) throw Error('Je kleurmodus kon niet worden opgeslagen.')
+  const active = useTheme() ?? theme
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState('')
+
+  async function choose(value: AccountPreferences['theme']) {
+    if (saving || active === value) return
+    setSaving(true)
+    setProblem('')
     setTheme(value)
-    router.refresh()
-    return 'Je weergave is opgeslagen.'
-  }}>
-    <p>Stel de kleurmodus in voor BARBR.</p>
+    try {
+      const { error } = await createClient().auth.updateUser({ data: { barbr_theme: value } })
+      if (error) throw error
+      router.refresh()
+    } catch {
+      setTheme(active)
+      setProblem('Je kleurmodus kon niet worden opgeslagen. Probeer het opnieuw.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <fieldset className={styles.appearance} disabled={saving}>
+    <legend>Kleurmodus</legend>
     <div className={styles.accountThemeOptions}>
       {themes.map(({ value, label, icon: Icon }) => (
         <label key={value}>
-          <input type="radio" name="theme" value={value} defaultChecked={theme === value} />
+          <input type="radio" name="theme" value={value} checked={active === value} onChange={() => void choose(value)} />
           <Icon size={16} aria-hidden="true" /> {label}
         </label>
       ))}
     </div>
-  </AccountForm>
+    {saving && <p className={styles.accountFormMessage} role="status">Voorkeur opslaan…</p>}
+    {problem && <p className={styles.accountFormMessage} role="alert">{problem}</p>}
+  </fieldset>
 }
 
 export function PreferencesForm({ preferences }: { preferences: AccountPreferences }) {

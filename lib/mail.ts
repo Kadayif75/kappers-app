@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { Resend } from 'resend'
 import { isEmail } from './emailValidation'
+import { renderMailLayout } from './mailLayout.mjs'
 export { isEmail, canReceiveEmail } from './emailValidation'
 
 function localStack() {
@@ -32,17 +33,15 @@ export type Message = {
   subject: string
   title: string
   description: string
+  greeting?: string
   details?: [string, string][]
-  action?: { label: string; path: string } | { label: string; stripeCheckoutUrl: string }
+  code?: { label: string; value: string }
+  action?: { label: string; secondary?: boolean } & ({ path: string } | { stripeCheckoutUrl: string })
   footnote?: string
 }
 
-function escape(value: string) {
-  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-}
-
 function render(message: Message, origin: string) {
-  const { to, title, description, details = [], action, footnote } = message
+  const { to, title, description, greeting, details = [], code, action, footnote } = message
   if (!isEmail(to)) throw new Error('Ongeldig e-mailadres')
   const stripeCheckout = action && 'stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : undefined
   const link = action && new URL('stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : action.path, origin)
@@ -51,23 +50,13 @@ function render(message: Message, origin: string) {
     : link.origin !== origin)) throw new Error('Ongeldige link')
   const subject = message.subject.replace(/[\r\n]+/g, ' ').trim()
   const text = [
-    title, description, ...details.map(([label, value]) => label + ' — ' + value),
+    title, greeting, description, code && `${code.label} — ${code.value}`,
+    ...details.map(([label, value]) => label + ' — ' + value),
     action && link && action.label + ' ' + link.href, footnote,
   ].filter(Boolean).join('\n\n')
-  const html = `<!doctype html><html lang="nl"><body style="margin:0;background:#f5f5f5;color:#111;font:16px/1.5 Arial,sans-serif">
-    <div style="max-width:520px;margin:24px auto;padding:32px;background:#fff;border-radius:12px">
-      <h1 style="font-size:23px;margin:0 0 16px">${escape(title)}</h1>
-      <p>${escape(description)}</p>
-      ${details.length ? `<table role="presentation" width="100%" style="border-collapse:collapse;font:15px/1.5 Arial,sans-serif">
-        ${details.map(([label, value]) => `<tr>
-          <td style="padding:10px 12px 10px 0;border-top:1px solid #eee;color:#555;vertical-align:top">${escape(label)}</td>
-          <td style="padding:10px 0;border-top:1px solid #eee;word-break:break-word"><strong>${escape(value)}</strong></td>
-        </tr>`).join('')}
-      </table>` : ''}
-      ${action && link ? `<p style="margin:24px 0"><a style="display:inline-block;background:#d0df35;color:#111;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold" href="${escape(link.href)}">${escape(action.label)}</a></p>
-      <p style="font-size:12px;word-break:break-all">Werkt de knop niet? Open deze link in je browser.<br>${escape(link.href)}</p>` : ''}
-      ${footnote ? `<p style="font-size:13px;color:#555">${escape(footnote)}</p>` : ''}
-    </div></body></html>`
+  const html = renderMailLayout({ title, description, greeting, details, code, footnote,
+    action: action && link ? { label: action.label, href: link.href, secondary: action.secondary } : undefined,
+  })
   return { to, subject, text, html }
 }
 
@@ -83,7 +72,7 @@ export async function sendMail(message: Message | Message[], idempotencyKey: str
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(5000), redirect: 'error',
         body: JSON.stringify({
-          From: { Email: 'no-reply@kappers.test', Name: 'Kappers' }, To: [{ Email: mail.to }],
+          From: { Email: 'no-reply@kappers.test', Name: 'BARBR' }, To: [{ Email: mail.to }],
           Subject: mail.subject, HTML: mail.html, Text: mail.text,
         }),
       })))
@@ -110,7 +99,7 @@ export async function sendMail(message: Message | Message[], idempotencyKey: str
 export function invitationMessage(invite: { name: string; email: string; token: string }, salonName: string): Message {
   return {
     to: invite.email, subject: `Uitnodiging voor ${salonName}`,
-    title: `Hallo ${invite.name},`,
+    title: `Uitnodiging voor ${salonName}`, greeting: `Hallo ${invite.name},`,
     description: `${salonName} heeft je uitgenodigd om als medewerker de agenda te gebruiken. Accepteer de uitnodiging om je profiel te activeren.`,
     action: { label: 'Uitnodiging accepteren', path: '/invite#token=' + encodeURIComponent(invite.token) },
     footnote: 'Deze persoonlijke link is alleen voor jou. Je kunt deze mail negeren als je de salon niet kent.',

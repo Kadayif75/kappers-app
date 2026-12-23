@@ -34,6 +34,8 @@ Links met localhost werken alleen op de computer die Next.js draait. Zet bij pub
 
 Zonder Resend verloopt de registratie via Supabase Auth met de e-mailbevestigingsinstelling van het project. Eventuele uitnodigingen worden bewaard. Een klant krijgt na het boeken de annuleringslink op de bevestigingspagina.
 
+De BARBR-app en Supabase Auth gebruiken dezelfde HTML-opmaak uit `lib/mailLayout.mjs`. Draai `node scripts/generate-auth-mail.mjs` na een wijziging aan die opmaak. De bestanden in `supabase/templates` worden lokaal ingeladen vanuit `supabase/config.jsonc`. Werk de zes [Auth-templates in Supabase](https://supabase.com/docs/guides/auth/auth-email-templates) bij wanneer je het ontwerp publiceert. De mail die Stripe zelf verstuurt, wordt beheerd in Stripe.
+
 ### Inloggen op een nieuw apparaat
 
 De migratie voor apparaatbevestiging begint uitgeschakeld. Pas de migratie toe, publiceer de bijbehorende appversie en controleer de mailverzending voordat je de controle activeert in de database van die omgeving.

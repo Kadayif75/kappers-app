@@ -55,12 +55,13 @@ export async function notifyBooking(booking: Booking, change: Change) {
 
     const label = { new: 'Nieuwe afspraak', cancel: 'Afspraak geannuleerd', moved: 'Afspraak verzet' }[change.event]
     const state = { new: 'bevestigd', cancel: 'geannuleerd', moved: 'verzet' }[change.event]
+    const customerTitle = change.event === 'new' ? 'Afspraak bevestigd' : label
     const customer = booking.customer_email && isEmail(booking.customer_email)
       ? sendMail({
         to: booking.customer_email, subject: `Je afspraak bij ${name} is ${state}`,
-        title: `Hallo ${booking.customer_name},`, description: `Je afspraak bij ${name} is ${state}.`,
+        title: customerTitle, greeting: `Hallo ${booking.customer_name},`, description: `Je afspraak bij ${name} is ${state}.`,
         details: change.event === 'new' && booking.notes ? [...details, ['Jouw opmerking', booking.notes]] : details,
-        action: change.event === 'new' ? { label: 'Afspraak annuleren', path: change.cancelPath } : undefined,
+        action: change.event === 'new' ? { label: 'Afspraak annuleren', path: change.cancelPath, secondary: true } : undefined,
         footnote: change.event === 'moved' ? 'De annuleringslink uit je oorspronkelijke bevestiging blijft geldig.' : undefined,
       }, change.event === 'new' ? 'booking/' + booking.id : undefined)
       : false

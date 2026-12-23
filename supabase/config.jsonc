@@ -288,13 +288,32 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      "template": {
+        "confirmation": {
+          "subject": "Bevestig je e-mailadres voor BARBR",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "invite": {
+          "subject": "Je bent uitgenodigd voor BARBR",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "magic_link": {
+          "subject": "Je inloglink voor BARBR",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "recovery": {
+          "subject": "Stel je BARBR-wachtwoord opnieuw in",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "email_change": {
+          "subject": "Bevestig je e-mailwijziging bij BARBR",
+          "content_path": "./supabase/templates/email_change.html"
+        },
+        "reauthentication": {
+          "subject": "Je BARBR-beveiligingscode",
+          "content_path": "./supabase/templates/reauthentication.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

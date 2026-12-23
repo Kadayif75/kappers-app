@@ -35,8 +35,8 @@ export async function POST(request: Request) {
     const sent = await sendMail({
       to: email, subject: booking ? 'Verificatiecode voor je afspraak' : 'Verificatiecode voor je salon', title: 'Bevestig je e-mailadres',
       description: booking ? 'Vul deze code in op de boekingspagina om je afspraak te bevestigen.'
-        : 'Vul deze code in om de registratie van je salon af te ronden.',
-      details: [['Verificatiecode', code]],
+        : 'Vul deze code in om je BARBR-account aan te maken.',
+      code: { label: 'Verificatiecode', value: code },
       footnote: 'Je code is 10 minuten geldig. Heb je deze code niet aangevraagd? Dan kun je deze e-mail negeren.',
     })
     if (sent) return Response.json({ success: true })

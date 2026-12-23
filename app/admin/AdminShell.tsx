@@ -153,14 +153,14 @@ export default function AdminShell({
               aria-expanded={open === "workspace"}
               onClick={() => toggle("workspace")}
             >
-              <Icon name="shop" size={15} /> {salonName} <Icon name="down" size={12} />
+              <Icon name="shop" size={15} /> <span className="workspace-name">{salonName}</span> <Icon name="down" size={12} />
             </button>
             {dropdown(
               "workspace",
               <>
                 <p className="menu-label">Werkruimte</p>
                 <button className="menu-item" onClick={close}>
-                  <Icon name="check" size={16} /> {salonName}
+                  <Icon name="check" size={16} /> <span className="workspace-name">{salonName}</span>
                 </button>
                 <Link className="menu-item" href="/admin/locaties" onClick={close}>
                   <Icon name="shop" size={16} /> Bekijk locaties

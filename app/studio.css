@@ -1254,6 +1254,8 @@ th {
 .workspace-button > svg:first-child {
   color: var(--accent);
 }
+.workspace-button > svg { flex: none; }
+.workspace-name { min-width: 0; max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-nav {
   gap: 4px;
 }
@@ -1715,9 +1717,14 @@ th {
   }
   .topbar {
     height: 59px;
+    gap: 8px;
   }
+  .brand-cluster { min-width: 0; gap: 8px; }
+  .header-workspace { min-width: 0; padding-left: 7px; }
+  .workspace-button { max-width: 100%; }
   .topbar-actions {
     gap: 7px;
+    flex-shrink: 0;
   }
   .mobile-nav-menu {
     right: 12px;

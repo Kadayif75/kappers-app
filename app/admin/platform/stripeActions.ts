@@ -60,8 +60,9 @@ export async function managePlatformBilling(accountId: string, _: PlatformAction
     if (!result.url) return result
     if (operation === 'checkout') return { url: result.url, message: 'Betaallink gemaakt. De klant rondt de betaling af via Stripe.' }
     const accepted = await sendMail({
-      to: email, subject: 'Bevestig je BARBR-abonnement', title: plan.name,
+      to: email, subject: 'Bevestig je BARBR-abonnement', title: 'Bevestig je abonnement',
       description: 'Open de betaallink om je pakket en de betaalperiode te controleren en je abonnement te bevestigen.',
+      details: [['Pakket', plan.name], ['Betaalperiode', cycle === 'month' ? 'Maandelijks' : 'Jaarlijks']],
       action: { label: 'Bekijk en betaal in Stripe', stripeCheckoutUrl: result.url },
       footnote: 'Je abonnement wordt actief nadat Stripe je betaling heeft bevestigd.',
     }, 'platform-checkout/' + id)

@@ -67,8 +67,8 @@ export async function POST(request: Request) {
     const [signedIn, welcomed] = await Promise.all([
       signInAfterRegistration(address, password).catch(() => false),
       sendMail({
-        to: address, subject: 'Welkom bij BARBR', title: 'Welkom, ' + metadata.first_name + '!',
-        description: 'Je BARBR-account is klaar. Log in om je salon in te stellen of een abonnement te kiezen.',
+        to: address, subject: 'Welkom bij BARBR', title: 'Welkom bij BARBR', greeting: `Hallo ${metadata.first_name},`,
+        description: 'Je account is klaar. Log in om je salon in te stellen of een abonnement te kiezen.',
         action: { label: 'Naar BARBR', path: '/login' },
       }, 'welcome/' + data.user.id).catch(() => false),
     ])

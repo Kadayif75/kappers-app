@@ -74,7 +74,7 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
         <label>Volledige naam <input name="name" autoComplete="name" defaultValue={name} required maxLength={100} /></label>
       </AccountForm>
     </AccountDisclosure>
-    <AccountDisclosure label="Inlog-e-mailadres" value={email}>
+    <AccountDisclosure label="E-mail" value={email}>
       <AccountForm title="E-mailadres wijzigen" submitLabel="Wijziging aanvragen" onSave={async form => {
         const address = String(form.get('email') ?? '').trim()
         if (!address || address.toLowerCase() === email?.toLowerCase()) throw Error('Vul een nieuw e-mailadres in.')
@@ -202,9 +202,10 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
     <legend>Kleurmodus</legend>
     <div className={styles.accountThemeOptions}>
       {themes.map(({ value, label, icon: Icon }) => (
-        <label key={value}>
+        <label key={value} data-choice={value}>
           <input type="radio" name="theme" value={value} checked={active === value} onChange={() => void choose(value)} />
-          <Icon size={16} aria-hidden="true" /> {label}
+          <span className={styles.themePreview} aria-hidden="true"><i /><i /><i /></span>
+          <span className={styles.themeLabel}><Icon size={15} aria-hidden="true" /> {label}</span>
         </label>
       ))}
     </div>

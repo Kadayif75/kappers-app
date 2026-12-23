@@ -21,15 +21,16 @@ function sendLoginAlert(request: Request, to: string) {
   }
   const location = [city, /^[A-Z]{2}$/.test(country) ? country : ''].filter(Boolean).join(', ')
   const details: [string, string][] = [
-    ['Apparaat', deviceName(request.headers.get('user-agent'))],
-    ['Tijdstip', `${dateTime.format(new Date())} (Nederlandse tijd)`],
-    ['IP-adres', isIP(address) ? address : 'Onbekend'],
+    ['Account', to],
     ['Geschatte locatie', location || 'Onbekend'],
+    ['Tijdstip', `${dateTime.format(new Date())} (Nederlandse tijd)`],
+    ['Apparaat', deviceName(request.headers.get('user-agent'))],
+    ['IP-adres', isIP(address) ? address : 'Onbekend'],
   ]
   after(async () => {
     await sendMail({
-      to, subject: 'Nieuwe aanmelding bij BARBR', title: 'Je bent ingelogd op een nieuw apparaat',
-      description: 'Een nieuw apparaat is bevestigd en heeft ingelogd op je BARBR-account.', details,
+      to, subject: 'Nieuwe aanmelding bij BARBR', title: 'Ingelogd op een nieuw apparaat',
+      description: 'Deze aanmelding is bevestigd met een code uit je mailbox.', details,
       footnote: 'Herken je deze aanmelding niet? Wijzig je wachtwoord en log op alle apparaten uit via je accountinstellingen.',
     })
   })
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
             if (!await sendMail({
               to: user.email, subject: 'Je BARBR-inlogcode', title: 'Bevestig je nieuwe apparaat',
               description: 'Vul deze code in op het apparaat waarop je probeert in te loggen. De code is 10 minuten geldig.',
-              details: [['Inlogcode', otp]], footnote: 'Deel deze code met niemand. Negeer deze e-mail als je zelf niet probeert in te loggen.',
+              code: { label: 'Inlogcode', value: otp }, footnote: 'Deel deze code met niemand. Negeer deze e-mail als je zelf niet probeert in te loggen.',
             })) return loginResponse('Je inlogcode kon niet worden verzonden. Probeer het over een minuut opnieuw.', 503)
             browser.remember()
             return Response.json({ requiresCode: true }, { headers: { 'Cache-Control': 'no-store' } })

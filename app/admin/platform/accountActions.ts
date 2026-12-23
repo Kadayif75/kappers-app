@@ -21,7 +21,7 @@ export async function invitePlatformAccount(_: PlatformActionResult, form: FormD
       return { error: 'De uitnodiging kon niet worden gemaakt. Controleer of dit account al bestaat.' }
     }
     const sent = await sendMail({
-      to: email, subject: 'Activeer je BARBR-account', title: 'Je BARBR-account',
+      to: email, subject: 'Activeer je BARBR-account', title: 'Activeer je BARBR-account',
       description: 'Bevestig je e-mailadres en kies een wachtwoord om je account te activeren.',
       action: { label: 'Account activeren', path: '/login?uitnodiging=1#herstel=' + encodeURIComponent(data.properties.hashed_token) },
       footnote: 'Deel deze persoonlijke activatielink met niemand.',

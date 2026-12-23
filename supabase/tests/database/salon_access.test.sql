@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(19);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('b6b323c4-5c0c-471f-b973-4c9603f79001','owner-a@example.invalid'),
@@ -39,6 +39,16 @@ select ok(not has_column_privilege('authenticated','public.salon_invitations','t
 set local role authenticated;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"b6b323c4-5c0c-471f-b973-4c9603f79001"}',true);
 select is((select count(*) from salons),1::bigint,'One salon visible to its owner');
+with renamed as (
+  update salons set name='Salon A Centrum' where id=current_setting('qa.a')::uuid returning name
+)
+select is((select name from renamed),'Salon A Centrum','An owner can rename their salon');
+with renamed as (
+  update salons set name='Andere salon' where id=current_setting('qa.b')::uuid returning id
+)
+select is((select count(*) from renamed),0::bigint,'An owner cannot rename another salon');
+select ok(not has_column_privilege('authenticated','public.salons','slug','UPDATE'),
+  'Changing the name does not grant permission to change the booking URL');
 select is((select count(*) from salon_preferences),1::bigint,'Settings view follows row policies');
 select is((select jsonb_array_length(opening_hours) from salon_preferences),7,'Full week available');
 select throws_ok($$insert into services(salon_id,name,duration,price) values
@@ -55,5 +65,9 @@ select throws_ok($$insert into kapper_cash_entries(salon_id,occurred_on,kind,pay
   'P0001','Deze kasdag is afgesloten','Closed day blocks new entries');
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"b6b323c4-5c0c-471f-b973-4c9603f79003"}',true);
 select is((select count(*) from kapper_cash_entries),0::bigint,'An employee cannot read the cashbook');
+with renamed as (
+  update salons set name='Medewerkersnaam' where id=current_setting('qa.a')::uuid returning id
+)
+select is((select count(*) from renamed),0::bigint,'An employee cannot rename a salon they can see');
 select * from finish();
 rollback;

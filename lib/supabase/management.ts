@@ -25,14 +25,15 @@ export const management = cache(async () => {
   // session lock while PostgREST is reading that same session.
   const [auth, memberships, billing] = await Promise.all([
     db.auth.getUser(token),
-    db.from('salon_managers').select('salons(id,name,slug)').eq('user_id', userId).order('created_at')
-      .returns<{ salons: Salon | null }[]>(),
+    db.from('salon_managers').select('role,salons(id,name,slug)').eq('user_id', userId).order('created_at')
+      .returns<{ role: string; salons: Salon | null }[]>(),
     db.from('kapper_billing').select('plan,status,cycle').eq('owner_id', userId).maybeSingle(),
   ])
   const { user } = auth.data
   if (auth.error || user?.id !== userId) redirect('/login')
   if (memberships.error || billing.error) throw new Error('De accountgegevens konden niet worden geladen.')
   const salons = memberships.data.flatMap(row => row.salons ? [row.salons] : [])
+  const ownedSalonIds = memberships.data.flatMap(row => row.role === 'owner' && row.salons ? [row.salons.id] : [])
   const selected = cookieStore.get('active-salon')?.value
   const salon = salons.find(item => item.id === selected) ?? salons[0]
   const profile = user.user_metadata
@@ -41,7 +42,7 @@ export const management = cache(async () => {
   const platformRole = platformAvailable() && Boolean(user.email_confirmed_at) && user.app_metadata.barbr_platform_admin === true
   const platformAdmin = platformRole && (isLocalTest() ||
     (verified.claims.aal === 'aal2' && user.factors?.some(factor => factor.factor_type === 'totp' && factor.status === 'verified') === true))
-  return { userId: user.id, salon, salons, name, email: user.email, billing: billing.data, platformRole, platformAdmin,
+  return { userId: user.id, salon, salons, ownedSalonIds, name, email: user.email, billing: billing.data, platformRole, platformAdmin,
     preferences: readAccountPreferences(profile), planPreference: readPlanPreference(profile.barbr_plan_preference),
     planNeeds: readPlanNeeds(profile.barbr_plan_barbers, profile.barbr_plan_locations) }
 })

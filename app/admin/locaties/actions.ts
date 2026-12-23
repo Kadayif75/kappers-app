@@ -1,6 +1,7 @@
 'use server'
 
 import { cookies } from 'next/headers'
+import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { validSalonSlug } from '@/lib/supabase/registration'
@@ -9,12 +10,33 @@ import { isCompanyRegistration, isSalonName, isStreetAddress, salonNameError } f
 import { validatePhoneNumber } from '@/lib/phoneValidation'
 import { isSupportedCountry } from 'libphonenumber-js/max'
 import { hasActiveSubscription, readPlanNeeds, readPlanPreference } from '@/lib/subscription'
+import { isId } from '@/app/api/employees/manager'
 
 export async function selectLocation(id: string) {
   const { salons } = await management()
   if (!salons.some(salon => salon.id === id)) throw new Error('Geen toegang tot deze locatie.')
   const store = await cookies()
   store.set('active-salon', id, { httpOnly: true, sameSite: 'lax', path: '/admin' })
+}
+
+export async function renameLocation(id: string, form: FormData) {
+  if (!isId(id)) return 'Ongeldige locatie.'
+  const name = form.get('name')
+  if (!isSalonName(name)) return salonNameError
+
+  const db = await createClient()
+  const { data: { user }, error: authError } = await db.auth.getUser()
+  if (authError || !user) return 'Log opnieuw in.'
+  const { data, error } = await db.from('salons')
+    .update({ name: name.trim().normalize('NFC') }).eq('id', id).select('slug').maybeSingle()
+  if (error?.code === '23514') return salonNameError
+  if (error) return 'De salonnaam kon niet worden opgeslagen. Probeer het opnieuw.'
+  if (!data) return 'Je kunt alleen de naam van je eigen salon wijzigen.'
+
+  revalidatePath('/admin', 'layout')
+  revalidatePath('/' + encodeURIComponent(data.slug))
+  revalidatePath('/embed/' + encodeURIComponent(data.slug))
+  return null
 }
 
 export async function addLocation(form: FormData) {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { profilePhotoLimit, profilePhotoTypes } from '@/lib/profilePhoto'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
@@ -27,7 +28,8 @@ function fromApp(request: Request) {
 export async function GET() {
   const account = await avatar()
   if (!account) return problem('Log opnieuw in.', 401)
-  const { data, error } = await account.files.download(account.key)
+  // The object path stays fixed when a user replaces or removes their photo.
+  const { data, error } = await account.files.download(account.key, { cacheNonce: randomUUID() }, { cache: 'no-store' })
   if (error || !data) return new Response(null, { status: 404, headers })
   return new Response(data, { headers: { ...headers, 'Content-Type': 'image/webp' } })
 }

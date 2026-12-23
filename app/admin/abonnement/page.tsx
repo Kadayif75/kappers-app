@@ -17,7 +17,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
   const showPlans = !active || vergelijk === '1'
   const options = showPlans ? await readPlanOptions(userId) : null
   const continueToSalon = start === '1' && !salon
-  return <main className={`${shell.overview} ${styles.content}`}>
+  return <main className={`${shell.overview} ${showPlans ? styles.planContent : styles.content}`}>
     <header className={styles.heading}>
       <h1>{showPlans ? 'Welk pakket past bij je salon?' : 'Je abonnement'}</h1>
       {showPlans && <p>Vergelijk de vier pakketten op basis van je team en vestigingen. {testCheckout

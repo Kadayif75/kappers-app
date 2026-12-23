@@ -5,6 +5,7 @@ import Link from 'next/link'
 import CalendarView from './CalendarView'
 import LiveToast from '@/components/LiveToast'
 import { isName } from '@/lib/inputValidation'
+import ProfilePhoto from '@/app/admin/ProfilePhoto'
 
 const BESCHIKBARE_DAGEN = [
   { id: 1, label: 'Ma' },
@@ -125,23 +126,19 @@ export default async function EmployeeDashboardPage({
                 Profiel
               </h1>
               <p className="text-xs font-bold text-[var(--muted)] mt-1">
-                Beheer je naam en werktijden
+                Beheer je naam, foto en werktijden
               </p>
             </div>
             
             {/* Profiel Kaart */}
             <div className="bg-[var(--surface)] p-8 rounded-lg border border-[var(--line)] shadow-[0_4px_40px_rgba(0,0,0,0.02)] max-w-xl w-full flex flex-col gap-6">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-[var(--raised)] border border-[var(--line)] rounded-lg flex items-center justify-center text-xl font-semibold text-[var(--text)]">
-                  {empData.name ? empData.name.charAt(0) : 'K'}
-                </div>
-                <div>
-                  <h3 className="text-xl font-semibold text-[var(--text)]">{empData.name}</h3>
-                  <span className="inline-block mt-1 bg-[var(--raised)] border border-[var(--line)] px-2.5 py-0.5 rounded-md text-xs font-semibold text-[var(--text)]">
-                    Actief
-                  </span>
-                </div>
+              <div>
+                <h3 className="text-xl font-semibold text-[var(--text)]">{empData.name}</h3>
+                <span className="inline-block mt-1 bg-[var(--raised)] border border-[var(--line)] px-2.5 py-0.5 rounded-md text-xs font-semibold text-[var(--text)]">
+                  Actief
+                </span>
               </div>
+              <ProfilePhoto name={empData.name ?? 'Medewerker'} />
               
               <div className="h-px bg-[var(--raised)] w-full" />
               

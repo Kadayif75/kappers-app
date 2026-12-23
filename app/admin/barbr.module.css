@@ -32,6 +32,15 @@
 }
 
 .account .avatar { width: 32px; height: 32px; }
+.profileAvatar { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--accent); font-size: 11px; font-weight: 700; }
+.accountSummary .profileAvatar { width: 32px; height: 32px; }
+.profileAvatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+.profileAvatar img[data-loaded="true"] { visibility: visible; }
+.profilePhoto { color: var(--text); }
+.profilePhotoLabel, .profilePhotoActions { display: flex; align-items: center; gap: 10px; }
+.profilePhotoLabel small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.profilePhotoActions { flex-wrap: wrap; }
+.profilePhotoActions .accountLink { padding-inline: 0; }
 .shell summary { list-style: none; }
 .shell summary::-webkit-details-marker { display: none; }
 .iconButton {

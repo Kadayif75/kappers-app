@@ -206,7 +206,7 @@ export default function AdminShell({
               "all",
               <nav className="mobile-nav-grid" aria-label="Hoofdnavigatie mobiel">
                 {entries.map(([section, items]) => (
-                  <div key={section}>
+                  <div className="mobile-nav-section" key={section}>
                     <p className="menu-label">{labels[section]}</p>
                     {items.map(pageLink)}
                   </div>

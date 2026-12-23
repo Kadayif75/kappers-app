@@ -4,8 +4,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, ChevronsUpDown, CreditCard, LayoutDashboard, Palette, Settings2, ShieldCheck, Store, UserRound, X } from 'lucide-react'
 import type { AccountPreferences } from '@/lib/accountPreferences'
+import { profilePhotoUrl } from '@/lib/profilePhoto'
 import { AppearanceForm, PreferencesForm, ProfileForms, SecurityForms } from './AccountForms'
 import AccountBilling from './AccountBilling'
+import ProfilePhoto, { AccountAvatar } from './ProfilePhoto'
 import styles from './barbr.module.css'
 
 const sections = [
@@ -36,7 +38,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   const [section, setSection] = useState<Section>('account')
   const [open, setOpen] = useState(false)
   const titleId = useId()
-  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
+  const [avatar, setAvatar] = useState<string | null>(profilePhotoUrl)
   const sectionLabel = sections.find(item => item.id === section)?.label
 
   useEffect(() => {
@@ -100,7 +102,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
           if (event.detail > 0 && hoverOpened.current && details.current?.open) event.preventDefault()
           hoverOpened.current = false
         }}>
-          <span className={styles.avatar} aria-hidden="true">{initials}</span>
+          <AccountAvatar key={avatar} src={avatar} name={name} />
           <strong className={styles.accountText}>{name}</strong>
           <ChevronsUpDown size={14} className={styles.accountChevron} aria-hidden="true" />
         </summary>
@@ -146,10 +148,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
             <h3 id={`${titleId}-section`} className={styles.accountSectionTitle}>{sectionLabel}</h3>
             {open && section === 'account' && (
               <>
-                <div className={styles.accountSettingRow}>
-                  <span>Profielavatar</span>
-                  <span className={styles.avatar} aria-hidden="true">{initials}</span>
-                </div>
+                <ProfilePhoto name={name} onChange={setAvatar} />
                 <ProfileForms name={name} email={email} />
                 <Link className={styles.accountLink} href={needsSalon ? '/admin/abonnement?start=1' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
                   {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon instellen</>

@@ -16,6 +16,16 @@ export type SubscriptionPlan = {
   max_locations: number
 }
 
+export const corePlanFeatures = [
+  'Online boekingspagina voor je salon',
+  'Agenda voor online en handmatige afspraken',
+  'Team en behandelingen beheren',
+  'Klantenoverzicht en afspraakgeschiedenis',
+  'Kasboek en inzichten in omzet en boekingen',
+]
+
+export const multiLocationFeature = 'Meerdere vestigingen beheren'
+
 export function readPlanNeeds(barbers: unknown, locations: unknown): PlanNeeds | null {
   if (typeof barbers !== 'number' || typeof locations !== 'number' ||
       !Number.isSafeInteger(barbers) || !Number.isSafeInteger(locations) ||

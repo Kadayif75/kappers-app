@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { planFits, readPlanNeeds, type PlanNeeds, type PlanPreference, type SubscriptionPlan } from '@/lib/subscription'
+import { corePlanFeatures, multiLocationFeature, planFits, readPlanNeeds, type PlanNeeds, type PlanPreference, type SubscriptionPlan } from '@/lib/subscription'
+import { Check } from 'lucide-react'
 import { beginTestCheckout, savePlanPreference } from './actions'
 import styles from '../setup.module.css'
 import controls from '../barbr.module.css'
@@ -87,20 +88,26 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
       <button type="button" className={styles.skip} disabled={busy} onClick={() => setNeeds(null)}>Antwoorden wijzigen</button>
     </div>
     {!recommended && <p className={styles.feedback} role="status">Geen pakket biedt ruimte aan dit team en aantal vestigingen.</p>}
-    <fieldset className={styles.options} aria-label="Pakketopties" disabled={busy}>
+    <fieldset className={styles.planOptions} aria-label="Pakketopties" disabled={busy}>
       {plans.map(plan => {
         const fits = planFits(plan, needs)
         const highlighted = plan.id === recommended?.id
-        return <label className={styles.option} data-recommended={highlighted} data-unavailable={!fits} key={plan.id}>
-          <input type="radio" name="plan" value={plan.id} checked={selected === plan.id} disabled={!fits}
+        return <label className={styles.planOption} data-recommended={highlighted} data-unavailable={!fits} key={plan.id}>
+          <strong>{plan.name}</strong>
+          <span className={styles.planCapacity}>
+            Tot {plan.max_barbers} {plan.max_barbers === 1 ? 'barber' : 'barbers'}<br />
+            {plan.max_locations === 1 ? '1 vestiging' : `Tot ${plan.max_locations} vestigingen`}
+          </span>
+          <span className={styles.planSelect}>
+            <input type="radio" name="plan" aria-label={`${plan.name} kiezen`} value={plan.id} checked={selected === plan.id} disabled={!fits}
             onChange={() => { setSelected(plan.id); setStatus(''); setError('') }} />
-          <span>
-            <strong>{plan.name}</strong>
-            <span>Maximaal {plan.max_barbers} {plan.max_barbers === 1 ? 'barber' : 'barbers'}</span>
-            <span>{plan.max_locations === 1 ? '1 vestiging' : 'Maximaal ' + plan.max_locations + ' vestigingen'}</span>
-            {highlighted && <span className={styles.recommendation}>Aanbevolen voor jouw salon</span>}
-            {!fits && <span>{plan.max_barbers < needs.barbers && plan.max_locations < needs.locations ? 'Te weinig plekken en vestigingen'
-              : plan.max_barbers < needs.barbers ? 'Te weinig plekken voor je team' : 'Te weinig vestigingen'}</span>}
+            <span>{selected === plan.id ? 'Geselecteerd' : fits ? 'Kies pakket' : 'Past niet bij je salon'}</span>
+          </span>
+          <span className={styles.planStatus}>{highlighted ? 'Aanbevolen voor jouw salon' : ''}</span>
+          <span className={styles.planFeatures}>
+            {(plan.max_locations > 1 ? [...corePlanFeatures, multiLocationFeature] : corePlanFeatures).map(feature =>
+              <span key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
+            )}
           </span>
         </label>
       })}

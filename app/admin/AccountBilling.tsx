@@ -3,17 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
-import { hasActiveSubscription } from '@/lib/subscription'
+import { corePlanFeatures, hasActiveSubscription, multiLocationFeature } from '@/lib/subscription'
 import styles from './barbr.module.css'
-
-const coreFeatures = [
-  'Online boekingspagina voor je salon',
-  'Agenda voor online en handmatige afspraken',
-  'Team en behandelingen beheren',
-  'Klantenoverzicht en afspraakgeschiedenis',
-  'Kasboek en inzichten in omzet en boekingen',
-]
-const businessFeature = 'Meerdere vestigingen beheren'
 
 const statusLabels = {
   active: 'Actief',
@@ -39,7 +30,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
     ? statusLabels[status as keyof typeof statusLabels]
     : 'Geen actieve status'
   const cycle = billing?.cycle === 'year' ? 'Jaarlijks' : billing?.cycle === 'month' ? 'Maandelijks' : null
-  const features = business ? [...coreFeatures, businessFeature] : coreFeatures
+  const features = business ? [...corePlanFeatures, multiLocationFeature] : corePlanFeatures
   const canChangePlan = portalEnabled && active
   const planChangeUnavailable = active && !portalEnabled ? 'Het Stripe-portaal is nog niet gekoppeld.' : null
 
@@ -79,6 +70,9 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
           Abonnement kiezen <ArrowUpRight size={15} aria-hidden="true" />
         </Link>}
         {planChangeUnavailable && <p>{planChangeUnavailable}</p>}
+        {active && onPlans && <Link className={styles.accountLink} href="/admin/abonnement?vergelijk=1" onClick={onPlans}>
+          Pakketten vergelijken
+        </Link>}
       </div>
     </div>
     {billing?.plan && <section className={styles.accountPlanFeatures}>

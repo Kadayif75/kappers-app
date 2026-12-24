@@ -15,7 +15,17 @@ export async function GET(request: Request) {
       return Response.json({ success: true, salons: data })
     }
 
-    const { data: salon } = await salons.eq('slug', slug).maybeSingle().throwOnError()
+    let { data: salon } = await salons.eq('slug', slug).maybeSingle().throwOnError()
+    if (!salon) {
+      const { data: previousUrl, error } = await db.from('salon_urls')
+        .select('salon_id').eq('slug', slug).maybeSingle()
+      if (error && error.code !== 'PGRST205') throw error
+      if (previousUrl) {
+        const result = await db.from('salons').select('id,name,slug')
+          .eq('id', previousUrl.salon_id).maybeSingle().throwOnError()
+        salon = result.data
+      }
+    }
     if (!salon) return Response.json({ error: 'Salon niet gevonden.' }, { status: 404 })
 
     const [services, employees, settings, reviews, allowed] = await Promise.all([

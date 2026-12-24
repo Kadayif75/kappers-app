@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(23);
+select plan(28);
 
 insert into auth.users (id, email) values
   ('b6b323c4-5c0c-471f-b973-4c9603f79001','owner-a@example.invalid'),
@@ -40,15 +40,17 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"b6b323c4-5c0c-471f-b973-4c9603f79001"}',true);
 select is((select count(*) from salons),1::bigint,'One salon visible to its owner');
 with renamed as (
-  update salons set name='Salon A Centrum' where id=current_setting('qa.a')::uuid returning name
+  update salons set name='Salón A Centrum' where id=current_setting('qa.a')::uuid returning name, slug
 )
-select is((select name from renamed),'Salon A Centrum','An owner can rename their salon');
+select is((select array[name, slug] from renamed),array['Salón A Centrum','salon-a-centrum'],
+  'An owner can rename their salon and update its URL');
 with renamed as (
   update salons set name='Andere salon' where id=current_setting('qa.b')::uuid returning id
 )
 select is((select count(*) from renamed),0::bigint,'An owner cannot rename another salon');
 select ok(not has_column_privilege('authenticated','public.salons','slug','UPDATE'),
-  'Changing the name does not grant permission to change the booking URL');
+  'Owners cannot set the booking URL directly');
+select ok(not has_table_privilege('anon','public.salon_urls','SELECT'), 'URL history stays server-side');
 select is((select count(*) from salon_preferences),1::bigint,'Settings view follows row policies');
 select is((select jsonb_array_length(opening_hours) from salon_preferences),7,'Full week available');
 select throws_ok($$insert into services(salon_id,name,duration,price) values
@@ -69,5 +71,16 @@ with renamed as (
   update salons set name='Medewerkersnaam' where id=current_setting('qa.a')::uuid returning id
 )
 select is((select count(*) from renamed),0::bigint,'An employee cannot rename a salon they can see');
+set local role service_role;
+select is((select salon_id from salon_urls where slug='qa-salon-a'),current_setting('qa.a')::uuid,
+  'The old URL still belongs to the original salon');
+update salons set name='Salón A Centrum' where id=current_setting('qa.b')::uuid;
+select is((select slug from salons where id=current_setting('qa.b')::uuid),'salon-a-centrum-2',
+  'A duplicate name receives a distinct URL');
+select throws_ok($$insert into salons(name,slug) values ('Nieuwe salon','qa-salon-a')$$,
+  '23505','Deze boekingslink is al in gebruik.','A new salon cannot claim an old URL');
+update salons set name='QA Salon A' where id=current_setting('qa.a')::uuid;
+select is((select slug from salons where id=current_setting('qa.a')::uuid),'qa-salon-a',
+  'A salon can reclaim its own URL');
 select * from finish();
 rollback;

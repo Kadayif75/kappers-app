@@ -26,29 +26,39 @@ De herinnering staat standaard aan, 25 uur voor de afspraak. Via **Instellingen 
 
 1. Pas de migraties `20261226230700_appointment_email_reminders.sql` en `20261226232214_appointment_reminder_timing.sql` toe en deploy de app met de bestaande Resend-instellingen en `NEXT_PUBLIC_BASE_URL=https://barbr.pw`.
 2. Bewaar één willekeurige serversleutel van minstens 32 tekens als gevoelige productievariabele `APPOINTMENT_REMINDER_CRON_SECRET` in Vercel. Bewaar dezelfde waarde in Supabase Vault onder `barbr_appointment_reminder_cron_secret`. Deze sleutel is uitsluitend voor de herinneringstaak. Deploy opnieuw als de variabele na stap 1 is toegevoegd.
-3. Schakel Supabase Cron (`pg_cron`) en `pg_net` in. Plan daarna onderstaande taak in het productieproject. [Supabase-documentatie over geplande HTTP-aanroepen](https://supabase.com/docs/guides/functions/schedule-functions)
+3. Schakel Supabase Cron (`pg_cron`) en de `http`-extensie in. Plan daarna onderstaande taak als databasebeheerder in het productieproject. De sleutel wordt alleen tijdens de HTTPS-aanroep uit Vault gelezen. [Supabase-documentatie over de HTTP-extensie](https://supabase.com/docs/guides/database/extensions/http)
 
 ```sql
 select cron.schedule(
   'barbr-appointment-reminders',
   '*/5 * * * *',
   $job$
-    select net.http_post(
-      url := 'https://barbr.pw/api/cron/appointment-reminders',
-      headers := jsonb_build_object(
-        'Authorization', 'Bearer ' || decrypted_secret,
-        'Content-Type', 'application/json'
-      ),
-      timeout_milliseconds := 60000
-    )
-    from vault.decrypted_secrets
-    where name = 'barbr_appointment_reminder_cron_secret'
-      and length(decrypted_secret) >= 32;
+  do $run$
+  declare
+    response_status integer;
+  begin
+    perform set_config('http.curlopt_timeout_msec', '65000', true);
+    select response.status into response_status
+    from vault.decrypted_secrets secret
+    cross join lateral extensions.http(row(
+      'POST',
+      'https://barbr.pw/api/cron/appointment-reminders',
+      array[extensions.http_header('Authorization', 'Bearer ' || secret.decrypted_secret)],
+      'application/json',
+      '{}'
+    )::extensions.http_request) response
+    where secret.name = 'barbr_appointment_reminder_cron_secret'
+      and length(secret.decrypted_secret) >= 32;
+    if response_status is distinct from 200 then
+      raise exception 'BARBR afspraakherinneringen HTTP %', coalesce(response_status::text, 'geen respons');
+    end if;
+  end;
+  $run$;
   $job$
 );
 ```
 
-Controleer de HTTP-respons in de Vercel-logs. Een succesvolle aanroep retourneert aantallen voor verzonden, overgeslagen en uitgestelde afspraken. Pauzeer verzending indien nodig met `select cron.unschedule('barbr-appointment-reminders');`.
+Controleer de uitvoeringen in Supabase Cron. Een geslaagde uitvoering ontvangt HTTP 200 van de verzendroute. Pauzeer verzending indien nodig met `select cron.unschedule('barbr-appointment-reminders');`.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

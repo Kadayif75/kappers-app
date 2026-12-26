@@ -11,6 +11,13 @@ export interface ToastMessage {
 
 let toastListeners: Array<(toast: ToastMessage) => void> = []
 
+export function subscribeToLiveToasts(listener: (toast: ToastMessage) => void) {
+  toastListeners.push(listener)
+  return () => {
+    toastListeners = toastListeners.filter(current => current !== listener)
+  }
+}
+
 export function showLiveToast(title: string, description?: string, icon: string = '⚡') {
   const toast: ToastMessage = {
     id: Math.random().toString(36).substring(2, 9),
@@ -42,10 +49,7 @@ export default function LiveToast({ salonId }: { salonId?: string }) {
       }, 4000)
     }
 
-    toastListeners.push(handleNewToast)
-    return () => {
-      toastListeners = toastListeners.filter(l => l !== handleNewToast)
-    }
+    return subscribeToLiveToasts(handleNewToast)
   }, [salonId])
 
   if (toasts.length === 0) return null

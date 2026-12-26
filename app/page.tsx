@@ -1,5 +1,6 @@
 'use client'
 import BookingLayout from '@/components/BookingLayout'
+import LoadingStatus from '@/components/LoadingStatus'
 import ui from '@/components/booking.module.css'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -30,7 +31,7 @@ export default function Home() {
       <h1>Afspraak maken</h1>
       <p>Kies de salon waar je een afspraak wilt maken.</p>
       <div className={ui.options}>
-        {loading ? <p role="status">Salons laden…</p> : failed ? <p role="alert" className={ui.notice}>De salons konden niet worden geladen. Probeer het later opnieuw.</p>
+        {loading ? <LoadingStatus>Salons laden…</LoadingStatus> : failed ? <p role="alert" className={ui.notice}>De salons konden niet worden geladen. Probeer het later opnieuw.</p>
           : salons.length === 0 ? <p role="status" className={ui.notice}>Geen salons gevonden.</p>
           : salons.map(salon => <Link className={ui.choice} key={salon.id} href={`/${encodeURIComponent(salon.slug)}`}>
             <span><strong>{salon.name}</strong><small>Bekijk behandelingen en beschikbaarheid</small></span><span aria-hidden="true">→</span>

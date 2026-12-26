@@ -28,6 +28,7 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
   const [busy, setBusy] = useState(false)
   const [cycle, setCycle] = useState<'month' | 'year'>('month')
   const router = useRouter()
+  // The catalog is ordered from the smallest capacity to the largest.
   const recommended = needs && plans.find(plan => planFits(plan, needs))
   const compatibleSelection = needs && plans.some(plan => plan.id === selected && planFits(plan, needs))
 
@@ -50,7 +51,7 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
     try {
       if (testCheckout) {
         const result = await beginTestCheckout(selected, needs.barbers, needs.locations, cycle, continueToSalon)
-        if (result.url) window.location.assign(result.url)
+        if ('url' in result && result.url) window.location.assign(result.url)
         else setError(result.error || 'Stripe Checkout kon niet worden geopend.')
         return
       }
@@ -87,7 +88,9 @@ export default function PlanPreferenceForm({ current, previous, plans, usage, co
       <p>{needs.barbers} {needs.barbers === 1 ? 'barber' : 'barbers'} · {needs.locations} {needs.locations === 1 ? 'vestiging' : 'vestigingen'}</p>
       <button type="button" className={styles.skip} disabled={busy} onClick={() => setNeeds(null)}>Antwoorden wijzigen</button>
     </div>
-    {!recommended && <p className={styles.feedback} role="status">Geen pakket biedt ruimte aan dit team en aantal vestigingen.</p>}
+    {recommended ? <p className={styles.feedback}>
+      <strong>{recommended.name} is aanbevolen.</strong> Dit is het kleinste pakket met genoeg ruimte voor je team en vestigingen. Je kunt ook een ruimer pakket kiezen.
+    </p> : <p className={styles.feedback} role="status">Geen pakket biedt ruimte aan dit team en aantal vestigingen.</p>}
     <fieldset className={styles.planOptions} aria-label="Pakketopties" disabled={busy}>
       {plans.map(plan => {
         const fits = planFits(plan, needs)

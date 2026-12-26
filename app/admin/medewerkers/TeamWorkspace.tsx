@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import LoadingStatus from '@/components/LoadingStatus'
 import { Mail, Pencil, Plus, Search, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import directory from '../diensten/treatments.module.css'
@@ -233,7 +234,7 @@ export default function TeamWorkspace({
                       {bookings && !appointments.length ? <li>Geen afspraken voor deze medewerker.</li> : null}
                     </ul>
                   )}
-                  {bookingError ? <p className={directory.note} role="status">Afspraken konden niet worden geladen.</p> : !bookings ? <p className={directory.note} role="status">Afspraken laden…</p> : null}
+                  {bookingError ? <p className={directory.note} role="status">Afspraken konden niet worden geladen.</p> : !bookings ? <LoadingStatus className={directory.note}>Afspraken laden…</LoadingStatus> : null}
                 </section>
               </>
             )}
@@ -252,7 +253,7 @@ export default function TeamWorkspace({
         ) : (
           <>
             <h1 className={directory.title}>Team</h1>
-            {loading ? <p className={directory.note} role="status">Medewerkers laden…</p> : null}
+            {loading ? <LoadingStatus className={directory.note}>Medewerkers laden…</LoadingStatus> : null}
           </>
         )}
         {notice ? <p role="status" className={directory.note}>{notice}</p> : null}

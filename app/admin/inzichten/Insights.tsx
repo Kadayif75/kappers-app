@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import LoadingStatus from '@/components/LoadingStatus'
 import { atDate, euro } from '../studioData'
 import { Avatar, Icon, PageHeading, type IconName } from '../StudioUi'
 import { presetPeriod, summarizeReport, type InsightBooking, type Period as Range, type Ranking } from './report'
@@ -423,7 +424,7 @@ export default function Insights({
         description="Van dagomzet tot piekuren: volg hoe je salon draait."
       />
       {loadError ? <p role="alert">Boekingen konden niet worden geladen. <button className="button button-outline" onClick={onRetry}>Opnieuw proberen</button></p>
-        : !bookings && <p role="status">Boekingen laden…</p>}
+        : !bookings && <LoadingStatus>Boekingen laden…</LoadingStatus>}
       <section className="report-period" aria-label="Rapportageperiode">
         <div className="report-period-bar">
           <div className="report-segments" role="group" aria-label="Kies een periode">

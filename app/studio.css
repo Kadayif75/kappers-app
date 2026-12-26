@@ -95,7 +95,7 @@
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 4px;
 }
 .stacked-text strong {
   font-size: 13px;
@@ -106,8 +106,25 @@
 .stacked-text small {
   font-size: 11.5px;
   color: var(--muted);
-  line-height: 1.3;
+  line-height: 1.45;
 }
+.loading-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+}
+.page-loading { padding-block: 18px; }
+.loading-spinner {
+  flex: 0 0 auto;
+  inline-size: 15px;
+  block-size: 15px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: loading-spin 0.8s linear infinite;
+}
+@keyframes loading-spin { to { transform: rotate(360deg); } }
 .skip-link {
   position: fixed;
   z-index: 100;
@@ -167,14 +184,6 @@
 .button-primary:hover {
   background: light-dark(#653a1b, #f1d6b8);
   border-color: light-dark(#653a1b, #f1d6b8);
-}
-.new-button {
-  padding-inline: 11px;
-  gap: 6px;
-}
-.new-button svg:last-child {
-  opacity: 0.65;
-  margin-left: 3px;
 }
 .button-outline {
   background: light-dark(#fffdfa, #1b1a18);
@@ -239,17 +248,14 @@
   background: light-dark(#f4e7d8, #332c26);
   color: var(--accent);
 }
-.notification-content {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  padding: 9px;
-  width: 230px;
+.shell-menu.notifications-menu {
+  width: clamp(165px, calc(100vw - 130px), 250px);
+  min-width: 0;
 }
-.notification-content .panel-icon {
-  width: 29px;
-  height: 29px;
-}
+.notification-list { max-height: min(45vh, 240px); overflow-y: auto; }
+.notification-content { padding: 9px; overflow-wrap: anywhere; }
+.notification-content + .notification-content { border-top: 1px solid var(--subtle-line); }
+.notification-empty { color: var(--muted); font-size: 12.5px; }
 
 .main-content {
   max-width: var(--workspace-width);
@@ -272,8 +278,9 @@
 }
 .page-heading p {
   color: var(--muted);
-  margin-top: 7px;
+  margin-top: 8px;
   font-size: 13px;
+  line-height: 1.5;
 }
 .date-button {
   min-height: 38px;
@@ -391,7 +398,8 @@
 .panel-heading p {
   font-size: 11.5px;
   color: var(--muted);
-  margin-top: 4px;
+  margin-top: 6px;
+  line-height: 1.5;
 }
 .text-link {
   display: inline-flex;

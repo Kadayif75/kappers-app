@@ -1,5 +1,6 @@
 'use client'
 import BookingLayout from '@/components/BookingLayout'
+import LoadingStatus from '@/components/LoadingStatus'
 import ui from '@/components/booking.module.css'
 
 import Image from 'next/image'
@@ -93,7 +94,7 @@ function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: 
     {error ? <div className={ui.notice} role="alert">
       <p>{error}</p>
       <button className={ui.secondary} onClick={() => { setError(''); setAttempt(n => n + 1) }}>Opnieuw proberen</button>
-    </div> : slots === null ? <p role="status" className={ui.muted}>Tijdstippen laden…</p>
+    </div> : slots === null ? <LoadingStatus>Tijdstippen laden…</LoadingStatus>
       : slots.length === 0 ? <p role="status" className={ui.notice}>Er is geen plek voor deze behandeling op deze dag. Kies een andere datum.</p>
       : <div className={ui.grid}>{slots.map(slot =>
         <button key={slot.booking_time} className={ui.slot} onClick={() => onSelect(slot)}>{slot.time}</button>
@@ -136,7 +137,8 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
 
   if (!page) return (
     <BookingLayout embedded={embedded}>
-      {error ? <p role="alert">{error} {!embedded && <Link href="/">Terug naar salons</Link>}</p> : 'Laden…'}
+      {error ? <p role="alert">{error} {!embedded && <Link href="/">Terug naar salons</Link>}</p>
+        : <LoadingStatus>Salon laden…</LoadingStatus>}
     </BookingLayout>
   )
 

@@ -7,7 +7,7 @@ import LogoutButton from './LogoutButton'
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { userId, salon, name, email, billing, preferences, platformRole } = await management()
   return (
-    <AdminShell salonName={salon?.name || 'Locaties'} bookingUrl={salon ? `/${encodeURIComponent(salon.slug)}` : undefined}
+    <AdminShell key={`${userId}:${salon?.id ?? ''}`} salonName={salon?.name || 'Locaties'} needsSalon={!salon}
       accountName={name} email={email} billing={billing} preferences={preferences} platformRole={platformRole}
       billingPortalEnabled={Boolean(billing && process.env.STRIPE_RESTRICTED_KEY?.startsWith('rk_test_') && process.env.STRIPE_PORTAL_CONFIGURATION)}
       signOut={<LogoutButton />}>

@@ -8,9 +8,10 @@ import { groups, pages, type Page } from "./studioData";
 import { Icon, pageIcons } from "./StudioUi";
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { setTheme } from '@/lib/theme'
+import { subscribeToLiveToasts, type ToastMessage } from '@/components/LiveToast'
 
 type Group = keyof typeof groups;
-type Menu = Group | "all" | "bell" | "new" | "workspace";
+type Menu = Group | "all" | "bell" | "workspace";
 const entries = Object.entries(groups) as [Group, readonly Page[]][];
 const labels: Record<Group, string> = {
   Dashboard: "Werkdag",
@@ -26,11 +27,11 @@ const routes: Partial<Record<Page, string>> = {
   Betalingen: '/admin/betalingen', Marketing: '/admin/marketing', Boekingspagina: '/admin/boekingspagina',
 }
 export default function AdminShell({
-  children, salonName, bookingUrl, accountName, email, signOut, billing, preferences, billingPortalEnabled, platformRole,
+  children, salonName, needsSalon, accountName, email, signOut, billing, preferences, billingPortalEnabled, platformRole,
 }: {
   children: ReactNode
   salonName: string
-  bookingUrl?: string
+  needsSalon: boolean
   platformRole: boolean
   accountName: string
   email?: string
@@ -57,6 +58,12 @@ export default function AdminShell({
     return () => clearTimeout(timer)
   }, [router, pathname])
   const [open, setOpen] = useState<Menu | null>(null);
+  const [notifications, setNotifications] = useState<ToastMessage[]>([])
+  const notificationsEnabled = !needsSalon && preferences.notifications
+  useEffect(() => {
+    if (!notificationsEnabled) return
+    return subscribeToLiveToasts(message => setNotifications(previous => [message, ...previous].slice(0, 5)))
+  }, [notificationsEnabled])
   const hover = useRef<Menu | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -229,42 +236,27 @@ export default function AdminShell({
               "bell",
               <>
                 <p className="menu-label">Meldingen</p>
-                <div className="notification-content">
-                  <span className="panel-icon">
-                    <Icon name="calendar" size={16} />
-                  </span>
-                  <span className="stacked-text">
-                    <strong>Afspraken</strong>
-                    <small>Nieuwe afspraken verschijnen als melding.</small>
-                  </span>
-                </div>
+                {notificationsEnabled && notifications.length ? (
+                  <ul className="notification-list">
+                    {notifications.map(message => <li className="notification-content" key={message.id}>
+                      <span className="stacked-text">
+                        <strong>{message.title}</strong>
+                        {message.description && <small>{message.description}</small>}
+                      </span>
+                    </li>)}
+                  </ul>
+                ) : <p className="notification-content notification-empty">
+                  {notificationsEnabled ? 'Nog geen meldingen in dit tabblad.' : 'Meldingen staan uit.'}
+                </p>}
                 <Link href="/admin/agenda" className="menu-item" onClick={close}>
                   Bekijk agenda <Icon name="arrow" size={15} />
                 </Link>
               </>,
-            )}
-          </div>
-          <div className="popover-anchor" data-shell-menu="new" {...menuEvents}>
-            <button
-              className="button button-primary new-button"
-              aria-expanded={open === "new"}
-              onClick={() => toggle("new")}
-            >
-              <Icon name="plus" size={17} /> Nieuw
-            </button>
-            {dropdown(
-              "new",
-              <>
-                <p className="menu-label">Snel toevoegen</p>
-                <Link className="menu-item" href="/admin/agenda" onClick={close}>Agenda openen</Link>
-                {bookingUrl && <Link className="menu-item" href={bookingUrl} onClick={close}>Afspraak boeken</Link>}
-                <Link className="menu-item" href="/admin/diensten" onClick={close}>Behandelingen beheren</Link>
-                <Link className="menu-item" href="/admin/medewerkers" onClick={close}>Team beheren</Link>
-              </>,
+              'notifications-menu',
             )}
           </div>
           <AccountMenu name={accountName} email={email} billing={billing} preferences={preferences}
-            billingPortalEnabled={billingPortalEnabled} platformRole={platformRole} needsSalon={!bookingUrl} signOut={signOut} onNavigate={close} />
+            billingPortalEnabled={billingPortalEnabled} platformRole={platformRole} needsSalon={needsSalon} signOut={signOut} onNavigate={close} />
         </div>
       </div>
       {page !== "Overzicht" && (

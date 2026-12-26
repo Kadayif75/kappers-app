@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Info, Plus, Search, X } from 'lucide-react'
+import LoadingStatus from '@/components/LoadingStatus'
 import type { Service, ServicePayload } from '@/lib/types'
 import styles from './treatments.module.css'
 
@@ -106,7 +107,7 @@ export default function TreatmentWorkspace({
           <>
             <h1 className={styles.title}>Behandelingen</h1>
             {status ? <p className={styles.note} role="status">{status}</p> : null}
-            {loading ? <p className={styles.note} role="status">Behandelingen laden…</p> : !loadError ? (
+            {loading ? <LoadingStatus className={styles.note}>Behandelingen laden…</LoadingStatus> : !loadError ? (
               <button type="button" className={styles.primary} onClick={() => choose('new')}>Nieuwe behandeling</button>
             ) : null}
           </>

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import LoadingStatus from '@/components/LoadingStatus'
 import { useSearchParams } from 'next/navigation'
 import { CalendarCheck, ChevronDown, Info, Play, Plus, Trash2, Volume2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -446,7 +447,7 @@ function Screens({ salonId }: { salonId: string }) {
   }, [salonId])
 
   if (error) return <p className={styles.error} role="alert">Schermen ophalen mislukt. Vernieuw de pagina.</p>
-  if (!screens) return <p className={styles.muted} role="status">Schermen laden…</p>
+  if (!screens) return <LoadingStatus className={styles.muted}>Schermen laden…</LoadingStatus>
   return screens.length ? (
     <ul className={styles.closureList}>
       {screens.map(screen => <li key={screen.id}>{screen.name}</li>)}

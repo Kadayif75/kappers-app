@@ -54,6 +54,7 @@ export default function LiveOverview({ salonId, initialDate, initialData, salonN
   }, [salonId, mutate])
 
   return <Overview date={selected} setDate={setSelected} accountName={accountName} salonName={salonName}
+    initialTime={Date.parse(initialDate)}
     data={data ?? summarize([], [], date)}
     status={error ? 'De overzichtsgegevens konden niet worden bijgewerkt.' : data ? undefined : 'Overzicht laden…'}
   />

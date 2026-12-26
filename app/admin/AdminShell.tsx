@@ -9,6 +9,8 @@ import { Icon, pageIcons } from "./StudioUi";
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { setTheme } from '@/lib/theme'
 import { subscribeToLiveToasts, type ToastMessage } from '@/components/LiveToast'
+import { adminRoutes, demoHref, demoPageForPath, demoSalonName } from './adminRoutes'
+import { hasActiveSubscription } from '@/lib/subscription'
 
 type Group = keyof typeof groups;
 type Menu = Group | "all" | "bell" | "workspace";
@@ -19,13 +21,6 @@ const labels: Record<Group, string> = {
   Online: "Online",
   Overig: "Beheer",
 };
-const routes: Partial<Record<Page, string>> = {
-  Overzicht: '/admin/dashboard', Agenda: '/admin/agenda', Kasboek: '/admin/kasboek',
-  Team: '/admin/medewerkers', Behandelingen: '/admin/diensten', Schermen: '/admin/instellingen?tab=schermen',
-  Reviews: '/admin/reviews', Inzichten: '/admin/inzichten', Openingstijden: '/admin/instellingen?tab=openingstijden',
-  Instellingen: '/admin/instellingen', Locaties: '/admin/locaties', Klanten: '/admin/klanten',
-  Betalingen: '/admin/betalingen', Marketing: '/admin/marketing', Boekingspagina: '/admin/boekingspagina',
-}
 export default function AdminShell({
   children, salonName, needsSalon, accountName, email, signOut, billing, preferences, billingPortalEnabled, platformRole,
 }: {
@@ -44,22 +39,31 @@ export default function AdminShell({
   const tab = useSearchParams().get('tab')
   const activeHref = pathname === '/admin/instellingen' && (tab === 'schermen' || tab === 'openingstijden')
     ? `${pathname}?tab=${tab}` : pathname
-  const page = pages.find(item => routes[item] === activeHref) ?? 'Overzicht'
+  const demoPage = demoPageForPath(pathname)
+  const subscribed = hasActiveSubscription(billing?.status)
+  const demoNavigation = Boolean(demoPage) || (needsSalon && !subscribed)
+  const page = demoPage ?? pages.find(item => adminRoutes[item] === activeHref) ?? 'Overzicht'
+  const workspaceName = demoPage ? demoSalonName : salonName
+  function pageHref(item: Page) {
+    if (demoNavigation) return demoHref(item)
+    if (!subscribed && !needsSalon && item === 'Overzicht') return '/admin/dashboard?eigen=1'
+    return adminRoutes[item]
+  }
   const router = useRouter()
   useEffect(() => {
     if (preferences.hasSavedTheme) setTheme(preferences.theme)
   }, [preferences.hasSavedTheme, preferences.theme])
   useEffect(() => {
     const timer = setTimeout(() => {
-      for (const route of Object.values(routes)) {
+      for (const route of demoNavigation ? [demoHref('Overzicht')] : Object.values(adminRoutes)) {
         if (route !== pathname && !route.includes('?')) router.prefetch(route)
       }
     }, 900)
     return () => clearTimeout(timer)
-  }, [router, pathname])
+  }, [router, pathname, demoNavigation])
   const [open, setOpen] = useState<Menu | null>(null);
   const [notifications, setNotifications] = useState<ToastMessage[]>([])
-  const notificationsEnabled = !needsSalon && preferences.notifications
+  const notificationsEnabled = !demoPage && !needsSalon && preferences.notifications
   useEffect(() => {
     if (!notificationsEnabled) return
     return subscribeToLiveToasts(message => setNotifications(previous => [message, ...previous].slice(0, 5)))
@@ -133,7 +137,7 @@ export default function AdminShell({
       <Link
         key={item}
         className="menu-item"
-        href={routes[item] ?? '/admin/dashboard'}
+        href={pageHref(item)}
         aria-current={item === page ? "page" : undefined}
         onClick={close}
       >
@@ -149,25 +153,25 @@ export default function AdminShell({
     <header className="site-header">
       <div className="topbar">
         <div className="brand-cluster">
-          <Link href="/admin/dashboard" className="wordmark" aria-label="BARBR overzicht" onClick={close}>
+          <Link href={pageHref('Overzicht')} className="wordmark" aria-label="BARBR overzicht" onClick={close}>
             BARBR
             <span />
           </Link>
           <div className="header-workspace popover-anchor" data-shell-menu="workspace" {...menuEvents}>
             <button
               className="workspace-button"
-              aria-label={`Werkruimte ${salonName}`}
+              aria-label={`Werkruimte ${workspaceName}`}
               aria-expanded={open === "workspace"}
               onClick={() => toggle("workspace")}
             >
-              <Icon name="shop" size={15} /> <span className="workspace-name">{salonName}</span> <Icon name="down" size={12} />
+              <Icon name="shop" size={15} /> <span className="workspace-name">{workspaceName}</span> <Icon name="down" size={12} />
             </button>
             {dropdown(
               "workspace",
               <>
                 <p className="menu-label">Werkruimte</p>
                 <button className="menu-item" onClick={close}>
-                  <Icon name="check" size={16} /> <span className="workspace-name">{salonName}</span>
+                  <Icon name="check" size={16} /> <span className="workspace-name">{workspaceName}</span>
                 </button>
                 <Link className="menu-item" href="/admin/locaties" onClick={close}>
                   <Icon name="shop" size={16} /> Bekijk locaties
@@ -248,7 +252,7 @@ export default function AdminShell({
                 ) : <p className="notification-content notification-empty">
                   {notificationsEnabled ? 'Nog geen meldingen in dit tabblad.' : 'Meldingen staan uit.'}
                 </p>}
-                <Link href="/admin/agenda" className="menu-item" onClick={close}>
+                <Link href={pageHref('Agenda')} className="menu-item" onClick={close}>
                   Bekijk agenda <Icon name="arrow" size={15} />
                 </Link>
               </>,
@@ -259,6 +263,23 @@ export default function AdminShell({
             billingPortalEnabled={billingPortalEnabled} platformRole={platformRole} needsSalon={needsSalon} signOut={signOut} onNavigate={close} />
         </div>
       </div>
+      {!subscribed && (
+        <aside className="subscription-banner" aria-label={demoPage ? 'Demomodus' : 'Abonnementsstatus'}>
+          <div className="subscription-banner-inner">
+            <div className="subscription-banner-message">
+              <strong>{demoPage ? 'Demomodus' : 'Geen actief abonnement'}</strong>
+              <p>{demoPage ? 'Je bekijkt fictieve data. Koppel je salon en activeer een abonnement om zelf aan de slag te gaan.'
+                : 'Je kunt BARBR intussen verkennen met fictieve data.'}</p>
+            </div>
+            <div className="subscription-banner-actions">
+              {!needsSalon && demoPage && <Link className="button button-outline" href="/admin/dashboard?eigen=1">Naar eigen salon</Link>}
+              {!demoPage && <Link className="button button-outline" href={demoHref('Overzicht')}>Bekijk demo</Link>}
+              {needsSalon && <Link className="button button-outline" href="/admin/abonnement?start=1">Salon koppelen</Link>}
+              <Link className="button button-primary" href="/admin/abonnement">Abonnement kiezen</Link>
+            </div>
+          </div>
+        </aside>
+      )}
       {page !== "Overzicht" && (
         <nav className="section-nav" aria-label={`Pagina’s in ${labels[group]}`}>
           <div className="section-nav-inner">
@@ -266,7 +287,7 @@ export default function AdminShell({
             {siblings.map((item) => (
               <Link
                 key={item}
-                href={routes[item] ?? '/admin/dashboard'}
+                href={pageHref(item)}
                 aria-current={item === page ? "page" : undefined}
                 onClick={close}
               >

@@ -1,10 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { hasActiveSubscription } from '@/lib/subscription'
 import { readBookings, readTeam } from '@/lib/supabase/reads'
 import { day, summarize } from './overviewData'
 import { management } from '@/lib/supabase/management'
 import DashboardView from './DashboardView'
 import LiveOverview from './LiveOverview'
 import SetupOptions from '../SetupOptions'
+import { demoHome } from '../adminRoutes'
 
 export async function generateMetadata() {
   const { salon } = await management()
@@ -12,9 +15,10 @@ export async function generateMetadata() {
 }
 
 export default async function DashboardPage({ searchParams }: {
-  searchParams: Promise<{ weergave?: string }>
+  searchParams: Promise<{ weergave?: string; eigen?: string }>
 }) {
-  const [{ salon, name }, { weergave }] = await Promise.all([management(), searchParams])
+  const [{ salon, name, billing }, { weergave, eigen }] = await Promise.all([management(), searchParams])
+  if (!hasActiveSubscription(billing?.status) && (!salon || eigen !== '1')) redirect(demoHome)
   if (!salon) return <SetupOptions />
   if (weergave === 'widgets') {
     return <div className="bg-[var(--bg)] text-[var(--text)]"><DashboardView salonId={salon.id} /></div>

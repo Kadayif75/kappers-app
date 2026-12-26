@@ -76,12 +76,16 @@ try {
   assert.ok(registration.welcomed && registration.signedIn)
   assert.deepEqual(await run(db.from('salon_managers').select('id').eq('user_id', user.id)), [])
   const headers = { Cookie: cookies.map(c => c.name + '=' + c.value).join('; ') }
-  const welcome = await fetch(origin + '/admin/welkom', { redirect: 'error', headers })
-  assert.equal(welcome.status, 200)
-  assert.match(await welcome.text(), /Overslaan voor nu/)
-  const dashboard = await fetch(origin + '/admin/dashboard', { redirect: 'error', headers })
-  assert.equal(dashboard.status, 200)
-  assert.match(await dashboard.text(), /Salon instellen/)
+  for (const entry of ['/admin/welkom', '/admin/dashboard']) {
+    const demo = await fetch(origin + entry, { headers })
+    assert.equal(demo.status, 200)
+    assert.equal(new URL(demo.url).pathname, '/admin/demo')
+    assert.match(await demo.text(), /Demomodus/)
+  }
+  const demoAgenda = await fetch(origin + '/admin/demo/agenda', { redirect: 'error', headers })
+  assert.equal(demoAgenda.status, 200)
+  assert.match(await demoAgenda.text(), /Noor Demo/)
+  assert.deepEqual(await run(db.from('salon_managers').select('id').eq('user_id', user.id)), [])
   salon_id = await run(admin.rpc('register_salon', {
     p_owner: user.id, p_name: salonName, p_slug: 'mail-' + testId, p_phone: '', p_country: 'NL',
     p_kvk: null, p_address: '', p_invites: [],
@@ -90,6 +94,10 @@ try {
   await run(admin.from('kapper_billing').insert({
     owner_id: user.id, stripe_customer: 'cus_mailtest_' + testId, plan: 'starter', status: 'active',
   }))
+  const dashboard = await fetch(origin + '/admin/demo', { headers })
+  assert.equal(dashboard.status, 200)
+  assert.equal(new URL(dashboard.url).pathname, '/admin/dashboard')
+  assert.doesNotMatch(await dashboard.text(), /Demomodus/)
   await request('employees', { salon_id, type: 'invitation', name: 'Test Team', email: staff })
   const invitation = await run(admin.from('salon_invitations').select('id').eq('salon_id', salon_id).single())
   await request('send-invite', { salon_id, id: invitation.id })

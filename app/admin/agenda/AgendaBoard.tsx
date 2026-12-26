@@ -98,8 +98,8 @@ export default function AgendaBoard({
   status?: string
   openingHours: OpeningDay[]
   closures: Closure[]
-  onCreate: (slot: AppointmentSlot) => void
-  onSave: (id: string, status: string, tip: number) => Promise<boolean>
+  onCreate?: (slot: AppointmentSlot) => void
+  onSave?: (id: string, status: string, tip: number) => Promise<boolean>
 }) {
   const [calendarReset, resetCalendar] = useState(0)
   const [hidden, setHidden] = useState<string[]>([])
@@ -159,7 +159,7 @@ export default function AgendaBoard({
   ).sort((a, b) => a.time - b.time)[0]
 
   function addAppointment(employee: AgendaEmployee, time: number) {
-    onCreate({ employeeId: employee.id, employeeName: employee.name, time: clock(time), date: selected })
+    onCreate?.({ employeeId: employee.id, employeeName: employee.name, time: clock(time), date: selected })
   }
 
   const hours = Array.from({ length: endHour - startHour + 1 }, (_, index) => startHour + index)
@@ -197,8 +197,8 @@ export default function AgendaBoard({
                 }}><CalendarDays size={16} /></button>
               <button type="button" className={styles.icon} title="Agenda exporteren" aria-label="Agenda exporteren"
                 disabled={!visibleEvents.length} onClick={() => downloadDay(selected, visibleEvents, staff)}><Upload size={16} /></button>
-              <button type="button" className={styles.icon} title="Nieuwe afspraak" aria-label="Nieuwe afspraak"
-                disabled={!firstSlot} onClick={() => addAppointment(firstSlot.employee, firstSlot.time)}><Plus size={16} /></button>
+              {onCreate && <button type="button" className={styles.icon} title="Nieuwe afspraak" aria-label="Nieuwe afspraak"
+                disabled={!firstSlot} onClick={() => addAppointment(firstSlot.employee, firstSlot.time)}><Plus size={16} /></button>}
             </div>
           </header>
           <div className={styles.columnHeads}>
@@ -235,7 +235,7 @@ export default function AgendaBoard({
                 })}
                 {blocked.map((range, index) => <span key={index} className={styles.closed} aria-hidden="true"
                   style={{ top: (range.start - startHour * 60) * 1.4 + 10, height: (range.end - range.start) * 1.4 }} />)}
-                {slotsByStaff.get(employee.id)?.map(at => (
+                {onCreate && slotsByStaff.get(employee.id)?.map(at => (
                   <button type="button" key={at} className={styles.slot}
                     aria-label={`Nieuwe afspraak om ${clock(at)} bij ${employee.name}`}
                     onClick={() => addAppointment(employee, at)}
@@ -280,7 +280,7 @@ export default function AgendaBoard({
               {focused.booking.customer_email ? <div><dt>E-mail</dt><dd>{focused.booking.customer_email}</dd></div> : null}
               {focused.booking.total_price != null ? <div><dt>Prijs</dt><dd>{formatter.format(Number(focused.booking.total_price))}</dd></div> : null}
             </dl>
-            <form className={styles.edit} onSubmit={async event => {
+            {onSave && <form className={styles.edit} onSubmit={async event => {
               event.preventDefault()
               if (saving) return
               const form = new FormData(event.currentTarget)
@@ -305,7 +305,7 @@ export default function AgendaBoard({
               </label>
               {saveFailed && <p role="alert">Opslaan mislukt. Controleer of het tijdslot nog beschikbaar is.</p>}
               <button disabled={saving}>{saving ? 'Opslaan…' : 'Opslaan'}</button>
-            </form>
+            </form>}
           </>
         ) : null}
       </dialog>

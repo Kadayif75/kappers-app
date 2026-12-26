@@ -1,9 +1,10 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Avatar, Calendar, Empty, Icon } from '../StudioUi'
 import { formatDate, euro } from '../studioData'
 import { salonDay } from '../agenda/agendaDate'
+import { demoHref } from '../adminRoutes'
 
 type Appointment = {
   id: string
@@ -80,23 +81,32 @@ export function DatePicker({ date, setDate }: {date: string; setDate: (value: st
 }
 
 
-export default function Overview({ data, status, date, setDate, salonName, accountName }: {
+export default function Overview({ data, status, date, setDate, salonName, accountName, initialTime, demo = false }: {
   data: OverviewData
   status?: string
   date: string
   setDate: (date: string) => void
   salonName: string
   accountName: string
+  initialTime: number
+  demo?: boolean
 }) {
-  const [showAll, setShowAll] = useState(false)
+  const [showAll, setShowAll] = useState(demo)
   const [detail, setDetail] = useState<Appointment | null>(null)
-  const sameDay = date === salonDay(new Date())
+  const [now, setNow] = useState(initialTime)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+  const sameDay = date === salonDay(new Date(now))
   const ordered = data.appointments
-  const upcoming = ordered.filter(item => item.confirmed && item.start >= Date.now())
+  const upcoming = ordered.filter(item => item.confirmed && item.start >= now)
   const next = upcoming[0]
   const schedule = showAll ? ordered : upcoming
   const currentTeam = data.today
   const ranking = data.performance
+  const agendaHref = demo ? demoHref('Agenda') : '/admin/agenda'
+  const teamHref = demo ? demoHref('Team') : '/admin/medewerkers'
   const topTotal = ranking[0]?.count || 1
   const numbers = [
     {
@@ -140,7 +150,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
         </div>
         <div className="day-actions">
           <DatePicker date={date} setDate={setDate} />
-          <Link className="text-link" href={`/admin/agenda?date=${date}`}>Naar agenda <Icon name="arrow" /></Link>
+          <Link className="text-link" href={`${agendaHref}?date=${date}`}>Naar agenda <Icon name="arrow" /></Link>
         </div>
       </section>
 
@@ -215,12 +225,12 @@ export default function Overview({ data, status, date, setDate, salonName, accou
                 <p className="section-index">In de salon</p>
                 <h2>Barbers aan het werk</h2>
               </div>
-              <Link className="text-link" href="/admin/medewerkers">Team <Icon name="arrow" /></Link>
+              <Link className="text-link" href={teamHref}>Team <Icon name="arrow" /></Link>
             </div>
             <div className="crew-grid">
               {currentTeam.map((barber) => (
                 <Link
-                  href="/admin/medewerkers"
+                  href={teamHref}
                   className="crew-person"
                   key={barber.id}
                 >

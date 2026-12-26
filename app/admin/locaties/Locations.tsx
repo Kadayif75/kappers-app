@@ -38,7 +38,7 @@ export default function Locations({ locations, active }: {
     setBusy(true)
     try {
       await selectLocation(id)
-      window.location.assign('/admin/dashboard')
+      window.location.assign('/admin/dashboard?eigen=1')
     } catch {
       setSelectError('Wisselen van locatie is mislukt.')
       setBusy(false)
@@ -56,7 +56,7 @@ export default function Locations({ locations, active }: {
     try {
       const problem = await addLocation(new FormData(event.currentTarget))
       if (problem) setError(problem)
-      else window.location.assign(firstSalon ? '/admin/dashboard' : '/admin/locaties')
+      else window.location.assign(firstSalon ? '/admin/dashboard?eigen=1' : '/admin/locaties')
     } catch {
       setError('De locatie kon niet worden aangemaakt.')
     } finally {

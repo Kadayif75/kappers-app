@@ -1,0 +1,7 @@
+.entries p { margin-top: 4px; color: var(--muted); line-height: 1.5; }
+.sample { max-width: 860px; }
+.sample h2 { font-size: 16px; font-weight: 650; }
+.entries { margin-top: 8px; }
+.entries li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; padding-block: 12px; }
+.entries li + li { border-top: 1px solid var(--line); }
+.entries li span { color: var(--accent); }

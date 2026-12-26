@@ -1224,6 +1224,25 @@ th {
   border-bottom: 1px solid var(--line);
   background: light-dark(#fffdfa, #151412);
 }
+.subscription-banner {
+  border-block-start: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.subscription-banner-inner {
+  width: min(100%, var(--workspace-width));
+  margin-inline: auto;
+  padding: 10px clamp(14px, 3vw, 34px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.subscription-banner-message { min-width: 0; }
+.subscription-banner-message strong { font-size: 13px; color: var(--accent); }
+.subscription-banner-message p { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.subscription-banner-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.subscription-banner-actions .button { min-height: 32px; white-space: normal; }
 .topbar {
   width: min(100%, var(--workspace-width));
   height: 67px;

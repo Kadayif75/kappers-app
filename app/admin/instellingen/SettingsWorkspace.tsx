@@ -22,6 +22,13 @@ type Preferences = {
   closures: Closure[]
   email: EmailPreference
   sound: SoundPreference
+} & ReminderPreferences
+
+type ReminderPreferences = {
+  appointment_reminders: boolean
+  appointment_reminder_minutes_before: number
+  appointment_reminder_time: string | null
+  appointment_reminder_days_before: number
 }
 
 type Settings = Preferences & { google_connected: boolean; updated_at?: string }
@@ -201,7 +208,19 @@ function SettingsForm({ section, salonId, initialSettings }: {
           <form onSubmit={event => {
             event.preventDefault()
             const values = new FormData(event.currentTarget)
-            void save({ email: { new: values.has('new'), cancel: values.has('cancel'), moved: values.has('moved') } })
+            const enabled = values.has('appointment_reminders')
+            const changes: Partial<Preferences> = {
+              email: { new: values.has('new'), cancel: values.has('cancel'), moved: values.has('moved') },
+              appointment_reminders: enabled,
+            }
+            if (enabled && values.get('reminder_mode') === 'fixed') {
+              changes.appointment_reminder_time = String(values.get('reminder_time'))
+              changes.appointment_reminder_days_before = Number(values.get('reminder_days'))
+            } else if (enabled) {
+              changes.appointment_reminder_time = null
+              changes.appointment_reminder_minutes_before = Number(values.get('reminder_hours')) * 60
+            }
+            void save(changes)
           }}>
             <fieldset disabled={saving} className={styles.notificationOptions}>
               {notifications.map(item => (
@@ -210,6 +229,7 @@ function SettingsForm({ section, salonId, initialSettings }: {
                 </Toggle>
               ))}
             </fieldset>
+            <ReminderOptions settings={settings} disabled={saving} />
             <SaveButton disabled={saving} compact status={message} />
           </form>
         </>
@@ -217,6 +237,65 @@ function SettingsForm({ section, salonId, initialSettings }: {
       break
   }
   return <div key={section} onChange={() => setStatus(undefined)}>{content}</div>
+}
+
+function ReminderOptions({ settings, disabled }: { settings: ReminderPreferences; disabled: boolean }) {
+  const [enabled, setEnabled] = useState(settings.appointment_reminders)
+  const [fixed, setFixed] = useState(settings.appointment_reminder_time !== null)
+
+  return (
+    <fieldset disabled={disabled} className={styles.reminderOptions}>
+      <Toggle name="appointment_reminders" checked={enabled} onChange={setEnabled}>
+        Afspraakherinnering voor klanten
+        <small>Stuur een e-mail voor bevestigde afspraken bij deze vestiging.</small>
+      </Toggle>
+      <div hidden={!enabled}>
+        <div className={styles.reminderFields}>
+          <label className={styles.field}>
+            Verzendmoment
+            <span className={styles.selectWrap}>
+              <select name="reminder_mode" className={styles.select} value={fixed ? 'fixed' : 'relative'}
+                disabled={!enabled} onChange={event => setFixed(event.target.value === 'fixed')}>
+                <option value="relative">Aantal uren vóór de afspraak</option>
+                <option value="fixed">Op een vast tijdstip</option>
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </span>
+          </label>
+          <div hidden={fixed}>
+            <label className={styles.field}>
+              Uren vóór de afspraak
+              <input name="reminder_hours" type="number" min={0.5} max={168} step={0.5} required
+                disabled={!enabled || fixed} className={`${styles.input} ${styles.narrow}`}
+                defaultValue={settings.appointment_reminder_minutes_before / 60} />
+            </label>
+          </div>
+          <div hidden={!fixed}>
+            <div className={styles.dateRow}>
+              <label className={styles.field}>
+                Verzenddag
+                <span className={styles.selectWrap}>
+                  <select name="reminder_days" className={styles.select} disabled={!enabled || !fixed}
+                    defaultValue={settings.appointment_reminder_days_before}>
+                    <option value={0}>Dezelfde dag</option>
+                    <option value={1}>1 dag eerder</option>
+                    {[2, 3, 4, 5, 6, 7].map(day => <option key={day} value={day}>{day} dagen eerder</option>)}
+                  </select>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </span>
+              </label>
+              <label className={styles.field}>
+                Tijdstip
+                <input name="reminder_time" type="time" required disabled={!enabled || !fixed}
+                  className={styles.input} defaultValue={settings.appointment_reminder_time?.slice(0, 5) ?? '09:00'} />
+              </label>
+            </div>
+          </div>
+          {fixed && <p className={styles.hint}>Nederlandse tijd. Kies je de dag van de afspraak, dan moet het tijdstip vóór aanvang liggen.</p>}
+        </div>
+      </div>
+    </fieldset>
+  )
 }
 
 function Toggle({ name, defaultChecked, checked, onChange, children }: {

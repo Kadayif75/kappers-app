@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { agendaWeekRange, isAgendaWeek } from '@/app/admin/agenda/agendaDate'
 import { canReceiveEmail, isContactEmail } from '@/lib/emailValidation'
 import { isMoney, isName, isPlainText } from '@/lib/inputValidation'
@@ -6,6 +6,7 @@ import { otpStore } from '@/lib/otpStore'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
 import { notifyBooking } from '@/app/actions/emailActions'
 import { readSchedule, validChoice } from '@/lib/bookingSchedule'
+import { cancellationHash, validReminderCancellationToken } from '@/lib/bookingCancellation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { bookingFields, readBookings } from '@/lib/supabase/reads'
@@ -13,10 +14,6 @@ import { managerFor } from '../employees/manager'
 
 function failure(error: string, status = 400) {
   return Response.json({ error }, { status })
-}
-
-function tokenHash(token: string) {
-  return createHash('sha256').update(token).digest('hex')
 }
 
 function validBookingId(value: unknown) {
@@ -96,7 +93,7 @@ export async function POST(request: Request) {
       customer_email: email || null,
       notes,
       status: 'confirmed',
-      cancellation_hash: tokenHash(token),
+      cancellation_hash: cancellationHash(token),
     }).select(bookingFields).single()
 
     // Postgres rejects competing requests even if they saw the same free slot.
@@ -114,29 +111,35 @@ export async function POST(request: Request) {
   }
 }
 
-// A customer can cancel a single confirmed appointment using the private link from checkout.
+// A customer can cancel a single confirmed appointment using a private booking link.
 export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null)
-  if (!validBookingId(body?.id) || typeof body?.token !== 'string' || !/^[0-9a-f]{64}$/.test(body.token)) {
+  if (!validBookingId(body?.id) || typeof body?.token !== 'string' || !/^(?:reminder-)?[0-9a-f]{64}$/.test(body.token)) {
     return failure('De annuleringslink is ongeldig.')
   }
   const limited = await limitPublicRequest(request, 'booking-cancel', 30, 600)
   if (limited) return limited
   try {
     const db = createAdminClient()
-    const hash = tokenHash(body.token)
-    const { data: booking, error } = await db.from('bookings').select('salon_id,booking_time')
-      .eq('id', body.id).eq('cancellation_hash', hash).eq('status', 'confirmed').maybeSingle()
-    if (error || !booking) return failure('De afspraak is al geannuleerd of de link is ongeldig.', 404)
+    const reminder = body.token.startsWith('reminder-')
+    let lookup = db.from('bookings').select('salon_id,booking_time,cancellation_hash,customer_email')
+      .eq('id', body.id).eq('status', 'confirmed')
+    if (!reminder) lookup = lookup.eq('cancellation_hash', cancellationHash(body.token))
+    const { data: booking, error } = await lookup.maybeSingle()
+    if (error || !booking || (reminder && !validReminderCancellationToken(body.token, String(body.id), booking))) {
+      return failure('De afspraak is al geannuleerd of de link is ongeldig.', 404)
+    }
     const { data } = await db.from('salon_preferences').select('rules')
       .eq('salon_id', booking.salon_id).single().throwOnError()
     const notice = data.rules.cancel
     if (Date.parse(booking.booking_time) <= Date.now() + notice * 60_000) {
       return failure('De annuleringstermijn is verstreken. Neem contact op met de salon.', 409)
     }
-    const result = await db.from('bookings').update({ status: 'cancelled', cancellation_hash: null })
-      .eq('id', body.id).eq('booking_time', booking.booking_time).eq('cancellation_hash', hash)
-      .eq('status', 'confirmed').select(bookingFields).single()
+    let cancellation = db.from('bookings').update({ status: 'cancelled', cancellation_hash: null })
+      .eq('id', body.id).eq('booking_time', booking.booking_time).eq('cancellation_hash', booking.cancellation_hash)
+      .eq('status', 'confirmed')
+    if (reminder) cancellation = cancellation.eq('customer_email', booking.customer_email)
+    const result = await cancellation.select(bookingFields).single()
     if (result.error) return failure('De afspraak is al gewijzigd. Neem contact op met de salon.', 409)
     const emailed = await notifyBooking(result.data, { event: 'cancel' })
     return Response.json({ success: true, emailed })

@@ -86,6 +86,9 @@
 .dateControl:focus-within > span { display: none; }
 .notificationOptions { display: grid; gap: 24px; }
 .notificationOptions .switch { gap: 16px; }
+.reminderOptions { display: grid; gap: 20px; margin-top: 24px; padding-top: 24px; border-top: 1px solid light-dark(#dfd6cc, #282623); }
+.reminderOptions .switch { gap: 16px; }
+.reminderFields { display: grid; gap: 16px; }
 .soundForm { display: grid; gap: 18px; }
 .soundForm .footer { margin-top: 4px; }
 .soundRow { display: flex; align-items: center; gap: 8px; }

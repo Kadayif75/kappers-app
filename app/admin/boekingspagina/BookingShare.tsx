@@ -1,9 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { saveEmbedOrigins } from './actions'
 
-export default function BookingShare({ slug, origin }: { slug: string; origin: string }) {
+export default function BookingShare({ salonId, slug, origin, embedOrigins, embedPolicyError }: {
+  salonId: string; slug: string; origin: string;
+  embedOrigins?: string[] | null; embedPolicyError: boolean
+}) {
   const [status, setStatus] = useState('')
+  const [savingSites, setSavingSites] = useState(false)
+  const [sitesError, setSitesError] = useState('')
+  const [sitesStatus, setSitesStatus] = useState('')
   const path = encodeURIComponent(slug)
   const url = new URL('/' + path, origin).href
   const embedUrl = new URL('/embed/' + path, origin).href
@@ -15,6 +22,23 @@ export default function BookingShare({ slug, origin }: { slug: string; origin: s
       setStatus(label + ' gekopieerd.')
     } catch {
       setStatus('Kopiëren is niet gelukt. Selecteer de tekst om die handmatig te kopiëren.')
+    }
+  }
+
+  async function saveSites(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (savingSites) return
+    setSavingSites(true)
+    setSitesError('')
+    setSitesStatus('')
+    try {
+      const error = await saveEmbedOrigins(salonId, new FormData(event.currentTarget))
+      if (error) setSitesError(error)
+      else setSitesStatus('Toegestane websites opgeslagen.')
+    } catch {
+      setSitesError('Opslaan is niet gelukt. Probeer het opnieuw.')
+    } finally {
+      setSavingSites(false)
     }
   }
 
@@ -34,6 +58,17 @@ export default function BookingShare({ slug, origin }: { slug: string; origin: s
         <a className="button" href={embedUrl} target="_blank" rel="noopener noreferrer">Open widget</a>
       </div>
       {status && <p role="status">{status}</p>}
+      {embedOrigins !== undefined && <form className="booking-embed-policy" onSubmit={saveSites}>
+        <label htmlFor="booking-origins">Toegestane websites</label>
+        {embedOrigins === null && <p>Deze widget is momenteel beschikbaar op alle HTTPS-websites. Sla een lijst op om de toegang te beperken.</p>}
+        <p id="booking-origins-hint">Vul één website per regel in. Voeg ieder subdomein apart toe. Een lege lijst schakelt insluiten uit.</p>
+        <textarea id="booking-origins" name="origins" rows={3} maxLength={3000} placeholder="https://www.jesalon.nl"
+          aria-describedby="booking-origins-hint" defaultValue={embedOrigins?.join('\n') ?? ''} disabled={savingSites} />
+        <button type="submit" className="button button-primary" disabled={savingSites}>{savingSites ? 'Opslaan…' : 'Websites opslaan'}</button>
+        {sitesError && <p role="alert">{sitesError}</p>}
+        {sitesStatus && <p role="status">{sitesStatus}</p>}
+      </form>}
+      {embedPolicyError && <p role="alert">De toegestane websites konden niet worden geladen.</p>}
     </div>
   </section>
 }

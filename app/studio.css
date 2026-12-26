@@ -1046,6 +1046,8 @@ th {
 .booking-share input { flex: 1 1 240px; }
 .booking-share textarea { width: 100%; font-family: monospace; }
 .booking-share p { color: var(--muted); }
+.booking-embed-policy { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.booking-embed-policy button { justify-self: start; }
 .booking-hero {
   padding: 26px 17px;
   background:

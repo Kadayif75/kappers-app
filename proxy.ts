@@ -1,8 +1,29 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { embedFrameAncestors } from '@/lib/embedPolicy'
+
+async function embedResponse(segment: string) {
+  let origins: string[] | null | undefined
+  try {
+    const slug = decodeURIComponent(segment)
+    const { data } = await createAdminClient().rpc('barbr_embed_origins', { p_slug: slug })
+      .maybeSingle<{ origins: string[] | null }>().throwOnError()
+    origins = data?.origins
+  } catch {
+    // Keep framing closed while the policy is unavailable.
+  }
+  const response = NextResponse.next()
+  const ancestors = embedFrameAncestors(origins, process.env.NODE_ENV === 'development')
+  response.headers.set('Content-Security-Policy', `base-uri 'self'; object-src 'none'; frame-ancestors ${ancestors}; form-action 'self'`)
+  response.headers.set('Cache-Control', 'private, no-store')
+  return response
+}
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
+  const embed = path.match(/^\/embed\/([^/]+)$/)
+  if (embed) return embedResponse(embed[1])
   const dashboard = path.startsWith('/admin') || path.startsWith('/employee')
   if (path === '/api/login' || path === '/api/register' || path === '/api/password-recovery') return NextResponse.next()
   let response = NextResponse.next({
@@ -56,5 +77,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/employee/:path*', '/api/:path*'],
+  matcher: ['/admin/:path*', '/employee/:path*', '/api/:path*', '/embed/:slug'],
 }

@@ -1,13 +1,16 @@
 import { Icon, PageHeading } from '../StudioUi'
-import { activeSalon } from '@/lib/supabase/management'
+import { activeSalon, management } from '@/lib/supabase/management'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import BookingShare from './BookingShare'
 
 export default async function BookingPage() {
-  const salon = await activeSalon()
-  const db = await createClient()
-  const { data } = await db.from('salon_preferences').select('intro,address').eq('salon_id', salon.id).single()
+  const [salon, { ownedSalonIds }, db] = await Promise.all([activeSalon(), management(), createClient()])
+  const isOwner = ownedSalonIds.includes(salon.id)
+  const [{ data }, policy] = await Promise.all([
+    db.from('salon_preferences').select('intro,address').eq('salon_id', salon.id).single(),
+    isOwner ? db.from('salon_embed_policies').select('origins').eq('salon_id', salon.id).maybeSingle() : null,
+  ])
   const url = '/' + encodeURIComponent(salon.slug)
   return <>
     <PageHeading title="Boekingspagina" description="Bekijk hoe je salon zich presenteert aan nieuwe klanten." />
@@ -30,6 +33,8 @@ export default async function BookingPage() {
         </div>
       </section>
     </div>
-    <BookingShare slug={salon.slug} origin={process.env.NEXT_PUBLIC_BASE_URL || 'https://barbr.pw'} />
+    <BookingShare key={salon.id} salonId={salon.id} slug={salon.slug} origin={process.env.NEXT_PUBLIC_BASE_URL || 'https://barbr.pw'}
+      embedOrigins={policy && !policy.error ? (policy.data ? policy.data.origins : []) : undefined}
+      embedPolicyError={Boolean(policy?.error)} />
   </>
 }

@@ -23,14 +23,6 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/platform/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/((?!embed/[^/]+$).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
-      {
-        source: "/embed/:slug",
-        headers: [{
-          key: "Content-Security-Policy",
-          value: "base-uri 'self'; object-src 'none'; frame-ancestors https:" +
-            (process.env.NODE_ENV === "development" ? " http:" : "") + "; form-action 'self'",
-        }],
-      },
     ];
   },
   ...(process.env.BARBR_LOCAL_TEST === "1" && { distDir: ".next/local-test" }),

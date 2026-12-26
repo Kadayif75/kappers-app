@@ -1,5 +1,6 @@
 'use client'
 import AccountMenu from './AccountMenu'
+import type { BillingOverview } from './AccountBilling'
 import styles from './barbr.module.css'
 import Link from 'next/link'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
@@ -31,7 +32,7 @@ export default function AdminShell({
   accountName: string
   email?: string
   signOut?: ReactNode
-  billing: { plan: string | null; status: string | null; cycle: string | null } | null
+  billing: BillingOverview
   preferences: AccountPreferences
   billingPortalEnabled: boolean
 }) {
@@ -274,8 +275,8 @@ export default function AdminShell({
             <div className="subscription-banner-actions">
               {!needsSalon && demoPage && <Link className="button button-outline" href="/admin/dashboard?eigen=1">Naar eigen salon</Link>}
               {!demoPage && <Link className="button button-outline" href={demoHref('Overzicht')}>Bekijk demo</Link>}
-              {needsSalon && <Link className="button button-outline" href="/admin/abonnement?start=1">Salon koppelen</Link>}
-              <Link className="button button-primary" href="/admin/abonnement">Abonnement kiezen</Link>
+              {needsSalon && <Link className="button button-outline" href="/admin/locaties">Salon koppelen</Link>}
+              <Link className="button button-primary" href="/admin/abonnement">Abonnement bekijken</Link>
             </div>
           </div>
         </aside>

@@ -3,9 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { isContactEmail } from '@/lib/emailValidation'
 import { mailConfig, sendMail } from '@/lib/mail'
-import { readPlanOptions } from '@/lib/supabase/subscription'
-import { planFits, readPlanPreference } from '@/lib/subscription'
-import { changeStripeSubscription, platformStripeConfig, startStripeCheckout } from '@/lib/stripeBilling'
+import { readFlexUsage } from '@/lib/supabase/subscription'
+import { flexCapacity, flexQuote, readFlexNeeds } from '@/lib/subscription'
+import { changeFlexCapacity, platformStripeConfig, scheduleStripeCancellation, startStripeCheckout } from '@/lib/stripeBilling'
 import { accountAccess, isPlatformId, platformAdminContext } from './platformData'
 import { recordPlatformAction, type PlatformActionResult } from './activity'
 
@@ -30,39 +30,42 @@ export async function managePlatformBilling(accountId: string, _: PlatformAction
   if (operation === 'cancel' || operation === 'resume') {
     return recordPlatformAction(db, { ...target, action: operation === 'cancel' ? 'stripe_cancel_scheduled' : 'stripe_cancel_removed' },
       async id => {
-        const result = await changeStripeSubscription(config, user.id, id, { cancel: operation === 'cancel' })
+        const result = await scheduleStripeCancellation(config, user.id, id, operation === 'cancel')
         refresh()
         return result
       })
   }
 
-  const planId = readPlanPreference(form.get('plan'))
-  if (!planId) return { error: 'Kies een geldig pakket.' }
-  const { plans, usage } = await readPlanOptions(user.id)
-  const plan = plans.find(item => item.id === planId)
-  if (!plan || !planFits(plan, usage)) return { error: 'Dit pakket biedt te weinig ruimte voor het team of de vestigingen.' }
+  if (!config.flex) return { error: 'Het BARBR-abonnement is nog niet ingericht in Stripe.' }
+  const needs = readFlexNeeds(Number(form.get('barbers')), Number(form.get('locations')))
+  if (!needs) return { error: 'Controleer het aantal medewerkers en vestigingen.' }
+  const usage = await readFlexUsage(user.id)
+  const quote = flexQuote(needs)
+  const capacity = flexCapacity(quote)
+  if (capacity.barbers < usage.barbers || capacity.locations < usage.locations) return { error: 'Deze aantallen zijn lager dan het huidige gebruik.' }
   if (operation === 'change') {
-    return recordPlatformAction(db, { ...target, action: 'stripe_plan_changed' }, async id => {
-      const result = await changeStripeSubscription(config, user.id, id, { plan: planId })
+    const previous = readFlexNeeds(Number(form.get('oldBarbers')), Number(form.get('oldLocations')))
+    if (!previous || form.get('confirmed') !== 'on') return { error: 'Bevestig dat de klant akkoord is met de aangepaste aantallen.' }
+    return recordPlatformAction(db, { ...target, action: 'stripe_plan_changed' }, async () => {
+      const result = await changeFlexCapacity(config, user.id, needs, flexQuote(previous))
       refresh()
       return result
     })
   }
 
-  const cycle = form.get('cycle')
-  if (cycle !== 'month' && cycle !== 'year') return { error: 'Kies een betaalperiode.' }
   if (accountAccess(user) !== 'Actief' || !isContactEmail(email)) return { error: 'De klant heeft een actief account met een bevestigd e-mailadres nodig.' }
   if (operation === 'send' && !mailConfig()) return { error: 'De e-mailverzending is nog niet ingericht.' }
 
   return recordPlatformAction(db, { ...target, action: 'stripe_checkout_created' }, async id => {
-    const result = await startStripeCheckout(config, { id: user.id, email }, planId, cycle, false)
+    const result = await startStripeCheckout(config, { id: user.id, email }, needs, false)
     refresh()
     if (!result.url) return result
     if (operation === 'checkout') return { url: result.url, message: 'Betaallink gemaakt. De klant rondt de betaling af via Stripe.' }
     const accepted = await sendMail({
       to: email, subject: 'Bevestig je BARBR-abonnement', title: 'Bevestig je abonnement',
-      description: 'Open de betaallink om je pakket en de betaalperiode te controleren en je abonnement te bevestigen.',
-      details: [['Pakket', plan.name], ['Betaalperiode', cycle === 'month' ? 'Maandelijks' : 'Jaarlijks']],
+      description: 'Open de betaallink om je aantallen en het maandbedrag te controleren en je abonnement te bevestigen.',
+      details: [['Medewerkers', String(capacity.barbers)], ['Vestigingen', String(capacity.locations)],
+        ['Maandbedrag excl. btw', new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(quote.total / 100)]],
       action: { label: 'Bekijk en betaal in Stripe', stripeCheckoutUrl: result.url },
       footnote: 'Je abonnement wordt actief nadat Stripe je betaling heeft bevestigd.',
     }, 'platform-checkout/' + id)

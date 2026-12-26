@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
-import { corePlanFeatures, hasActiveSubscription, multiLocationFeature } from '@/lib/subscription'
+import { flexCapacity, flexPlan, flexQuote, hasActiveSubscription, includedPlanFeatures, readPlanPreference } from '@/lib/subscription'
 import styles from './barbr.module.css'
 
 const statusLabels = {
@@ -17,28 +17,28 @@ const statusLabels = {
   paused: 'Gepauzeerd',
 } as const
 
-type Billing = { plan: string | null; status: string | null; cycle: string | null } | null
-type PortalAction = 'pakket' | 'facturen'
+export type BillingOverview = { plan: string | null; status: string | null; cycle: string | null; extra_barbers: number; extra_locations: number } | null
 
-export default function AccountBilling({ billing, portalEnabled, onPlans }: { billing: Billing; portalEnabled: boolean; onPlans?: () => void }) {
-  const [pending, setPending] = useState<PortalAction | null>(null)
+export default function AccountBilling({ billing, portalEnabled, onPlans }: { billing: BillingOverview; portalEnabled: boolean; onPlans?: () => void }) {
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const business = billing?.plan?.toLowerCase() === 'business'
+  const plan = readPlanPreference(billing?.plan?.toLowerCase())
+  const flexible = billing?.plan === flexPlan
+  const capacity = flexible ? flexCapacity({ barbers: billing.extra_barbers, locations: billing.extra_locations }) : null
+  const planName = flexible ? 'BARBR' : plan ? plan[0].toUpperCase() + plan.slice(1) : billing?.plan
   const status = billing?.status
   const active = hasActiveSubscription(status)
   const label = status && Object.hasOwn(statusLabels, status)
     ? statusLabels[status as keyof typeof statusLabels]
     : 'Geen actieve status'
   const cycle = billing?.cycle === 'year' ? 'Jaarlijks' : billing?.cycle === 'month' ? 'Maandelijks' : null
-  const features = business ? [...corePlanFeatures, multiLocationFeature] : corePlanFeatures
-  const canChangePlan = portalEnabled && active
-  const planChangeUnavailable = active && !portalEnabled ? 'Het Stripe-portaal is nog niet gekoppeld.' : null
+  const features = flexible ? includedPlanFeatures(flexPlan) : plan ? includedPlanFeatures(plan) : []
 
-  async function openPortal(action: PortalAction) {
+  async function openPortal() {
     setError('')
-    setPending(action)
+    setPending(true)
     try {
-      const response = await fetch('/api/account/billing-portal' + (action === 'pakket' ? '?actie=pakket' : ''), { method: 'POST' })
+      const response = await fetch('/api/account/billing-portal', { method: 'POST' })
       const data = await response.json()
       if (!response.ok || !data.url) {
         setError(data.error || 'Het betaalportaal kon niet worden geopend.')
@@ -48,7 +48,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
     } catch {
       setError('Het betaalportaal kon niet worden geopend.')
     } finally {
-      setPending(null)
+      setPending(false)
     }
   }
 
@@ -57,38 +57,33 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
       <div className={styles.accountPlanIdentity}>
         <CreditCard size={22} aria-hidden="true" />
         <div>
-          <h4>{business ? 'Business' : billing?.plan || 'Geen abonnement gekoppeld'}</h4>
+          <h4>{planName || 'Geen abonnement gekoppeld'}</h4>
           {billing && <p>{cycle ? `${label} · ${cycle}` : label}</p>}
+          {capacity && <p>{euro.format(flexQuote(capacity).total / 100)} per maand excl. btw · {capacity.barbers} medewerkers · {capacity.locations} vestigingen</p>}
         </div>
       </div>
       <div className={styles.accountPlanAction}>
-        {active ? <button type="button" className={styles.accountBillingAction} disabled={!canChangePlan || pending !== null}
-          aria-busy={pending === 'pakket'} onClick={() => void openPortal('pakket')}>
-          {pending === 'pakket' ? 'Stripe openen…' : 'Pakket wijzigen'}
-          <ArrowUpRight size={15} aria-hidden="true" />
-        </button> : <Link className={styles.accountBillingAction} href="/admin/abonnement" onClick={onPlans}>
-          Abonnement kiezen <ArrowUpRight size={15} aria-hidden="true" />
-        </Link>}
-        {planChangeUnavailable && <p>{planChangeUnavailable}</p>}
-        {active && onPlans && <Link className={styles.accountLink} href="/admin/abonnement?vergelijk=1" onClick={onPlans}>
-          Pakketten vergelijken
+        {(!active || (flexible && onPlans)) && <Link className={styles.accountBillingAction} href="/admin/abonnement" onClick={onPlans}>
+          {active ? 'Extra’s aanpassen' : 'Abonnement bekijken'} <ArrowUpRight size={15} aria-hidden="true" />
         </Link>}
       </div>
     </div>
-    {billing?.plan && <section className={styles.accountPlanFeatures}>
-      <h4>Inbegrepen bij {business ? 'Business' : billing.plan}</h4>
+    {features.length > 0 && <section className={styles.accountPlanFeatures}>
+      <h4>Inbegrepen bij {planName}</h4>
       <ul>{features.map(feature => <li key={feature}><Check size={16} aria-hidden="true" />{feature}</li>)}</ul>
     </section>}
     <section className={styles.accountInvoiceSection}>
       <div className={styles.accountSettingRow}>
         <h4><ReceiptText size={17} aria-hidden="true" /> Facturen</h4>
-        {portalEnabled && <button type="button" className={styles.accountLink} disabled={pending !== null}
-          onClick={() => void openPortal('facturen')}>
-          {pending === 'facturen' ? 'Stripe openen…' : 'Bekijk in Stripe'} <ArrowUpRight size={15} aria-hidden="true" />
+        {portalEnabled && billing && <button type="button" className={styles.accountLink} disabled={pending}
+          onClick={() => void openPortal()}>
+          {pending ? 'Stripe openen…' : 'Bekijk in Stripe'} <ArrowUpRight size={15} aria-hidden="true" />
         </button>}
       </div>
-      <p>{portalEnabled ? 'Bekijk je testfacturen en betaalgegevens in het Stripe-portaal.' : 'Facturen worden beschikbaar zodra je facturatie aan Stripe is gekoppeld.'}</p>
+      <p>{portalEnabled && billing ? 'Bekijk facturen, wijzig je betaalmethode of beheer je opzegging in Stripe.' : 'Facturen worden beschikbaar zodra je facturatie aan Stripe is gekoppeld.'}</p>
     </section>
     {error && <p className={styles.accountFormMessage} role="alert">{error}</p>}
   </>
 }
+
+const euro = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })

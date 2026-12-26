@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation'
 import { createClient } from './server'
 import { readAccountPreferences } from '@/lib/accountPreferences'
 import { isName } from '@/lib/inputValidation'
-import { readPlanNeeds, readPlanPreference } from '@/lib/subscription'
 import { isLocalTest } from '@/lib/localTest'
 import { platformAvailable } from '@/lib/platform'
 
@@ -27,7 +26,7 @@ export const management = cache(async () => {
     db.auth.getUser(token),
     db.from('salon_managers').select('role,salons(id,name,slug)').eq('user_id', userId).order('created_at')
       .returns<{ role: string; salons: Salon | null }[]>(),
-    db.from('kapper_billing').select('plan,status,cycle').eq('owner_id', userId).maybeSingle(),
+    db.from('kapper_billing').select('plan,status,cycle,extra_barbers,extra_locations').eq('owner_id', userId).maybeSingle(),
   ])
   const { user } = auth.data
   if (auth.error || user?.id !== userId) redirect('/login')
@@ -43,8 +42,7 @@ export const management = cache(async () => {
   const platformAdmin = platformRole && (isLocalTest() ||
     (verified.claims.aal === 'aal2' && user.factors?.some(factor => factor.factor_type === 'totp' && factor.status === 'verified') === true))
   return { userId: user.id, salon, salons, ownedSalonIds, name, email: user.email, billing: billing.data, platformRole, platformAdmin,
-    preferences: readAccountPreferences(profile), planPreference: readPlanPreference(profile.barbr_plan_preference),
-    planNeeds: readPlanNeeds(profile.barbr_plan_barbers, profile.barbr_plan_locations) }
+    preferences: readAccountPreferences(profile) }
 })
 
 export async function activeSalon() {

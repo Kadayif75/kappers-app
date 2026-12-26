@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronsUpDown, CreditCard, LayoutDashboard, Palette, Set
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { profilePhotoUrl } from '@/lib/profilePhoto'
 import { AppearanceForm, PreferencesForm, ProfileForms, SecurityForms } from './AccountForms'
-import AccountBilling from './AccountBilling'
+import AccountBilling, { type BillingOverview } from './AccountBilling'
 import ProfilePhoto, { AccountAvatar } from './ProfilePhoto'
 import styles from './barbr.module.css'
 
@@ -22,7 +22,7 @@ type Section = (typeof sections)[number]['id']
 export default function AccountMenu({ name, email, billing, preferences, billingPortalEnabled, platformRole, needsSalon, signOut, onNavigate }: {
   name: string
   email?: string
-  billing: { plan: string | null; status: string | null; cycle: string | null } | null
+  billing: BillingOverview
   preferences: AccountPreferences
   billingPortalEnabled: boolean
   platformRole: boolean
@@ -116,7 +116,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           ))}
-          {needsSalon && <Link href="/admin/abonnement?start=1" className={styles.accountItem} onClick={navigate}>
+          {needsSalon && <Link href="/admin/locaties" className={styles.accountItem} onClick={navigate}>
             <Store size={16} aria-hidden="true" /> Salon instellen
           </Link>}
           {platformRole && <Link href="/admin/platform" className={styles.accountItem} onClick={navigate}>
@@ -150,7 +150,7 @@ export default function AccountMenu({ name, email, billing, preferences, billing
               <>
                 <ProfilePhoto name={name} onChange={setAvatar} />
                 <ProfileForms name={name} email={email} />
-                <Link className={styles.accountLink} href={needsSalon ? '/admin/abonnement?start=1' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
+                <Link className={styles.accountLink} href={needsSalon ? '/admin/locaties' : '/admin/dashboard?weergave=widgets'} onClick={navigate}>
                   {needsSalon ? <><Store size={17} aria-hidden="true" /> Salon instellen</>
                     : <><LayoutDashboard size={17} aria-hidden="true" /> Dashboard aanpassen</>}
                   <ArrowUpRight size={15} aria-hidden="true" />

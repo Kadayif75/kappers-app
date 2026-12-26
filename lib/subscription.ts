@@ -9,6 +9,27 @@ export function readPlanPreference(value: unknown): PlanPreference | null {
 }
 
 export type PlanNeeds = { barbers: number; locations: number }
+export const flexPlan = 'flex'
+export const flexPricing = {
+  base: 500, barber: 100, location: 50, includedBarbers: 3, includedLocations: 2,
+} as const
+export type FlexExtras = { barbers: number; locations: number }
+
+export function flexQuote(needs: PlanNeeds) {
+  const barbers = Math.max(0, needs.barbers - flexPricing.includedBarbers)
+  const locations = Math.max(0, needs.locations - flexPricing.includedLocations)
+  return { barbers, locations, total: flexPricing.base + barbers * flexPricing.barber + locations * flexPricing.location }
+}
+
+export function flexCapacity(extras: FlexExtras) {
+  return { barbers: flexPricing.includedBarbers + extras.barbers, locations: flexPricing.includedLocations + extras.locations }
+}
+
+export function readFlexNeeds(barbers: unknown, locations: unknown) {
+  const needs = readPlanNeeds(barbers, locations)
+  // Stripe quantities are stored as PostgreSQL integers in BARBR.
+  return needs && needs.barbers <= 2_147_483_647 && needs.locations <= 2_147_483_647 ? needs : null
+}
 export type SubscriptionPlan = {
   id: PlanPreference
   name: string
@@ -18,13 +39,49 @@ export type SubscriptionPlan = {
 
 export const corePlanFeatures = [
   'Online boekingspagina voor je salon',
+  'Boekingswidget voor je eigen website',
   'Agenda voor online en handmatige afspraken',
   'Team en behandelingen beheren',
   'Klantenoverzicht en afspraakgeschiedenis',
   'Kasboek en inzichten in omzet en boekingen',
 ]
 
-export const multiLocationFeature = 'Meerdere vestigingen beheren'
+const planOrder: PlanPreference[] = ['basic', 'starter', 'professional', 'business']
+
+export const planDetails = {
+  basic: {
+    description: 'Plan en beheer afspraken voor je eigen stoel.',
+    inherits: null,
+    extras: [],
+  },
+  starter: {
+    description: 'Maak boeken makkelijker voor klanten in je salon.',
+    inherits: 'Basic',
+    extras: ['Downloadbare QR-code voor je boekingspagina'],
+  },
+  professional: {
+    description: 'Volg de prestaties van je team per barber.',
+    inherits: 'Starter',
+    extras: ['Exporteer omzet en boekingen per barber naar CSV'],
+  },
+  business: {
+    description: 'Stuur meerdere salons aan vanuit één account.',
+    inherits: 'Professional',
+    extras: ['Meerdere vestigingen met eigen agenda en inzichten', 'Vergelijk omzet en boekingen per vestiging in één CSV'],
+  },
+} as const
+
+export function includedPlanFeatures(plan: PlanPreference | typeof flexPlan) {
+  const tiers = plan === flexPlan ? planOrder : planOrder.slice(0, planOrder.indexOf(plan) + 1)
+  const extras = tiers.flatMap(tier => [...planDetails[tier].extras])
+  return [...corePlanFeatures, ...extras]
+}
+
+export function hasPlanAccess(billing: { plan: string | null; status: string | null } | null, minimum: PlanPreference) {
+  if (billing?.plan === flexPlan) return hasActiveSubscription(billing.status)
+  const plan = readPlanPreference(billing?.plan?.toLowerCase())
+  return plan !== null && hasActiveSubscription(billing?.status) && planOrder.indexOf(plan) >= planOrder.indexOf(minimum)
+}
 
 export function readPlanNeeds(barbers: unknown, locations: unknown): PlanNeeds | null {
   if (typeof barbers !== 'number' || typeof locations !== 'number' ||

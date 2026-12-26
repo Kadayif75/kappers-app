@@ -2,17 +2,35 @@ import 'server-only'
 import Stripe from 'stripe'
 import { isLocalTest } from '@/lib/localTest'
 import { createAdminClient } from '@/lib/supabase/admin'
-import type { PlanPreference } from '@/lib/subscription'
+import { readFlexUsage } from '@/lib/supabase/subscription'
+import { flexCapacity, flexPlan, flexPricing, flexQuote, hasActiveSubscription, readFlexNeeds, type FlexExtras, type PlanNeeds, type PlanPreference } from '@/lib/subscription'
 
 export type BillingCycle = 'month' | 'year'
 type StripePrices = Record<PlanPreference, Record<BillingCycle, string>>
-type StripeBillingConfig = { key: string; secret: string; origin: string; livemode: boolean; prices: StripePrices }
+type FlexPrices = Record<'base' | 'barber' | 'location', string>
+type StripeBillingConfig = { key: string; secret: string; origin: string; livemode: boolean; prices: Partial<StripePrices>; flex?: FlexPrices; portal?: string }
 
 const testPrices: StripePrices = {
   basic: { month: 'price_1UkwV0BQPG6PzQ3W4JtKbI32', year: 'price_1UkwVcBQPG6PzQ3WoTuoOmv4' },
   starter: { month: 'price_1UkwV7BQPG6PzQ3WsMOTYmit', year: 'price_1UkwVeBQPG6PzQ3WtPhpjFhG' },
   professional: { month: 'price_1UkwV8BQPG6PzQ3WkOLa4Uq2', year: 'price_1UkwVfBQPG6PzQ3Wo1AU0PDE' },
   business: { month: 'price_1UkwVABQPG6PzQ3W2cqkeRuX', year: 'price_1UkwVhBQPG6PzQ3WZZfBiMOv' },
+}
+
+const sandboxFlexPrices: FlexPrices = {
+  base: 'price_1UqzolBQPG6PzQ3Wei0Ie3Xt',
+  barber: 'price_1UqzpGBQPG6PzQ3WrY01DSS3',
+  location: 'price_1UqzpcBQPG6PzQ3WGR16vNfR',
+}
+
+function parseFlexPrices(value: string | undefined) {
+  try {
+    const raw = JSON.parse(value ?? '{}')
+    const { base, barber, location } = raw as Partial<FlexPrices>
+    const ids = [base, barber, location]
+    if (new Set(ids).size !== 3 || ids.some(id => typeof id !== 'string' || !/^price_[A-Za-z0-9]+$/.test(id))) return undefined
+    return { base, barber, location } as FlexPrices
+  } catch { return undefined }
 }
 
 export function stripeTestConfig(): StripeBillingConfig | null {
@@ -22,23 +40,30 @@ export function stripeTestConfig(): StripeBillingConfig | null {
   if (!isLocalTest() || !key?.startsWith('rk_test_') || !secret?.startsWith('whsec_') || !URL.canParse(url)) return null
   const origin = new URL(url)
   return origin.protocol === 'http:' && origin.hostname === '127.0.0.1'
-    ? { key, secret, origin: origin.origin, livemode: false, prices: testPrices } : null
+    ? { key, secret, origin: origin.origin, livemode: false, prices: testPrices,
+      flex: process.env.STRIPE_FLEX_PRICES ? parseFlexPrices(process.env.STRIPE_FLEX_PRICES) : sandboxFlexPrices,
+      portal: process.env.STRIPE_PORTAL_CONFIGURATION } : null
 }
 
 export function stripeLiveConfig(): StripeBillingConfig | null {
   const key = process.env.STRIPE_LIVE_RESTRICTED_KEY?.trim()
   const secret = process.env.STRIPE_LIVE_WEBHOOK_SECRET?.trim()
   if (process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV !== 'production' ||
-    !key?.startsWith('rk_live_') || !secret?.startsWith('whsec_') || !process.env.STRIPE_LIVE_PRICES) return null
+    !key?.startsWith('rk_live_') || !secret?.startsWith('whsec_')) return null
+  const flex = parseFlexPrices(process.env.STRIPE_LIVE_FLEX_PRICES)
+  if (flex && Object.values(flex).some(id => Object.values(sandboxFlexPrices).includes(id))) return null
+  let prices: Partial<StripePrices> = {}
+  const portal = process.env.STRIPE_LIVE_PORTAL_CONFIGURATION
   try {
-    const raw = JSON.parse(process.env.STRIPE_LIVE_PRICES) as Partial<StripePrices>
-    const ids = (Object.keys(testPrices) as PlanPreference[]).flatMap(plan => [raw?.[plan]?.month, raw?.[plan]?.year])
-    if (ids.some(id => typeof id !== 'string' || !/^price_[A-Za-z0-9]+$/.test(id)) ||
-      new Set(ids).size !== ids.length || ids.some(id => Object.values(testPrices).some(price => price.month === id || price.year === id))) return null
-    return { key, secret, origin: 'https://barbr.pw', livemode: true, prices: raw as StripePrices }
-  } catch {
-    return null
-  }
+    if (process.env.STRIPE_LIVE_PRICES) {
+      const raw = JSON.parse(process.env.STRIPE_LIVE_PRICES) as Partial<StripePrices>
+      const ids = (Object.keys(testPrices) as PlanPreference[]).flatMap(plan => [raw?.[plan]?.month, raw?.[plan]?.year])
+      if (ids.some(id => typeof id !== 'string' || !/^price_[A-Za-z0-9]+$/.test(id)) ||
+        new Set(ids).size !== ids.length || ids.some(id => Object.values(testPrices).some(price => price.month === id || price.year === id))) return null
+      prices = raw
+    }
+  } catch { return null }
+  return flex || Object.keys(prices).length ? { key, secret, origin: 'https://barbr.pw', livemode: true, prices, flex, portal } : null
 }
 
 export function platformStripeConfig() {
@@ -85,14 +110,25 @@ function subscriptionEnded(status: string) {
 }
 
 export async function startStripeCheckout(config: StripeBillingConfig,
-  owner: { id: string; email?: string }, plan: PlanPreference, cycle: BillingCycle, continueToSalon: boolean) {
+  owner: { id: string; email?: string }, needs: PlanNeeds, continueToSalon: boolean) {
+  const prices = config.flex
+  if (!prices) return { error: 'Het BARBR-abonnement is nog niet ingericht in Stripe.' }
   const stripe = stripeClient(config.key)
   const db = createAdminClient()
-  const price = config.prices[plan][cycle]
+  if (!await validFlexPrices(stripe, config, prices)) return { error: 'Controleer de drie maandtarieven in Stripe.' }
   if (config.livemode) {
-    const target = await stripe.prices.retrieve(price)
-    if (!isStripePrice(target, config, cycle)) return { error: 'Dit Stripe-tarief is niet beschikbaar.' }
+    const [tax, registrations, portal] = await Promise.all([
+      stripe.tax.settings.retrieve(), stripe.tax.registrations.list({ status: 'active', limit: 1 }),
+      config.portal ? stripe.billingPortal.configurations.retrieve(config.portal) : null,
+    ])
+    if (tax.status !== 'active' || !registrations.data.length) return { error: 'Stripe Tax moet eerst worden ingericht voor productie.' }
+    if (!portal || !usableBillingPortal(portal, config.livemode)) return { error: 'Het Stripe-facturatieportaal is nog niet ingericht.' }
   }
+  const extras = flexQuote(needs)
+  const lineItems = [{ price: prices.base, quantity: 1 }]
+  if (extras.barbers) lineItems.push({ price: prices.barber, quantity: extras.barbers })
+  if (extras.locations) lineItems.push({ price: prices.location, quantity: extras.locations })
+  const cart = lineItems.map(item => `${item.price}:${item.quantity}`).join(',')
   const namespace = config.livemode ? 'barbr-live' : 'barbr-local'
   const { data: billing } = await db.from('kapper_billing').select('stripe_customer').eq('owner_id', owner.id).maybeSingle().throwOnError()
   let customerId = billing?.stripe_customer
@@ -112,7 +148,7 @@ export async function startStripeCheckout(config: StripeBillingConfig,
     return { error: 'Dit Stripe-account heeft al een lopend abonnement. Bekijk de status bij je facturering.' }
   }
   const previous = sessions.data[0]
-  if (previous?.status === 'open' && previous.livemode === config.livemode && previous.metadata?.barbr_price === price) {
+  if (previous?.status === 'open' && previous.livemode === config.livemode && previous.metadata?.barbr_cart === cart) {
     return { url: checkoutLink(previous, config.livemode) }
   }
   if (previous && previous.livemode !== config.livemode) throw new Error('Stripe session environment mismatch.')
@@ -121,13 +157,42 @@ export async function startStripeCheckout(config: StripeBillingConfig,
   const checkout = await stripe.checkout.sessions.create({
     mode: 'subscription',
     customer: customerId,
-    line_items: [{ price, quantity: 1 }],
+    line_items: lineItems,
+    ...(config.livemode ? { automatic_tax: { enabled: true }, billing_address_collection: 'required' as const,
+      customer_update: { address: 'auto' as const, name: 'auto' as const }, tax_id_collection: { enabled: true } } : {}),
     integration_identifier: namespace + '-checkout-kmzturpa',
-    metadata: { barbr_price: price },
+    metadata: { barbr_cart: cart },
     success_url: config.origin + back + 'betaling=ontvangen',
     cancel_url: config.origin + back + 'betaling=afgebroken',
   }, { idempotencyKey: `${namespace}-checkout-${customerId}-${previous?.id ?? 'first'}` })
   return { url: checkoutLink(checkout, config.livemode) }
+}
+
+export function usableBillingPortal(portal: Stripe.BillingPortal.Configuration, livemode: boolean) {
+  return portal.livemode === livemode && portal.active && !portal.features.subscription_update.enabled &&
+    portal.features.invoice_history.enabled && portal.features.payment_method_update.enabled &&
+    portal.features.subscription_cancel.enabled && portal.features.subscription_cancel.mode === 'at_period_end'
+}
+
+async function validFlexPrices(stripe: Stripe, config: StripeBillingConfig, prices: FlexPrices) {
+  const terms = await Promise.all((['base', 'barber', 'location'] as const).map(async item => {
+    const price = await stripe.prices.retrieve(prices[item])
+    return isStripePrice(price, config, 'month') && price.unit_amount === flexPricing[item] &&
+      price.tax_behavior === 'exclusive' && price.recurring?.usage_type === 'licensed' && !price.transform_quantity && !price.custom_unit_amount
+  }))
+  return terms.every(Boolean)
+}
+
+function flexibleItems(items: Stripe.ApiList<Stripe.SubscriptionItem>, prices: FlexPrices | undefined) {
+  if (!prices || items.has_more) return null
+  const [base, barber, location] = [prices.base, prices.barber, prices.location].map(price => items.data.filter(item => item.price.id === price))
+  if (base.length !== 1 || base[0].quantity !== 1 || barber.length > 1 || location.length > 1 ||
+    items.data.length !== 1 + barber.length + location.length) return null
+  const barbers = barber[0]?.quantity ?? 0
+  const locations = location[0]?.quantity ?? 0
+  if (!readFlexNeeds(barbers + flexPricing.includedBarbers, locations + flexPricing.includedLocations) || barbers < 0 || locations < 0 ||
+    (barber.length && barbers === 0) || (location.length && locations === 0)) return null
+  return { barbers, locations, barber: barber[0], location: location[0] }
 }
 
 function isStripePrice(price: Stripe.Price, config: StripeBillingConfig, cycle: BillingCycle) {
@@ -152,7 +217,9 @@ export async function syncStripeEvent(config: StripeBillingConfig, stripe: Strip
       paidCheckout = true
       break
     }
+    case 'customer.subscription.created':
     case 'customer.subscription.updated':
+    case 'customer.subscription.pending_update_applied':
     case 'customer.subscription.deleted':
     case 'customer.subscription.paused':
     case 'customer.subscription.resumed':
@@ -191,16 +258,73 @@ async function syncStripeSubscription(config: StripeBillingConfig, stripe: Strip
 
   const price = subscription.items.data.length === 1 && !subscription.items.has_more
     ? subscription.items.data[0].price.id : null
-  const plan = (Object.keys(config.prices) as PlanPreference[]).find(id => config.prices[id].month === price || config.prices[id].year === price)
+  const flex = flexibleItems(subscription.items, config.flex)
+  const legacy = (Object.keys(config.prices) as PlanPreference[]).find(id => config.prices[id]?.month === price || config.prices[id]?.year === price)
+  const plan = flex ? flexPlan : legacy
   const status = plan ? subscription.status : 'unpaid'
   const result = await db.from('kapper_billing').update({
     stripe_subscription: subscription.id, plan: plan ?? null,
-    cycle: plan ? (config.prices[plan].month === price ? 'month' : 'year') : null, status,
+    cycle: flex || (legacy && config.prices[legacy]?.month === price) ? 'month' : legacy ? 'year' : null, status,
+    extra_barbers: flex?.barbers ?? 0, extra_locations: flex?.locations ?? 0,
     cancel_at_period_end: subscription.cancel_at_period_end,
     trial_ends_at: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
     sync_version: data.sync_version + 1,
   }).eq('stripe_customer', customer).eq('sync_version', data.sync_version).select('stripe_customer').maybeSingle().throwOnError()
   if (!result.data) throw new Error('Stripe billing changed concurrently. Retry the event.')
+}
+
+export async function changeFlexCapacity(config: StripeBillingConfig, ownerId: string, needs: PlanNeeds, expected: FlexExtras) {
+  const prices = config.flex
+  if (!prices) return { error: 'Het BARBR-abonnement is nog niet ingericht in Stripe.' }
+  const db = createAdminClient()
+  const { data } = await db.from('kapper_billing').select('stripe_customer,stripe_subscription,plan,status')
+    .eq('owner_id', ownerId).maybeSingle().throwOnError()
+  if (!data?.stripe_subscription || data.plan !== flexPlan || !hasActiveSubscription(data.status)) {
+    return { error: 'Je hebt een actief BARBR-abonnement nodig.' }
+  }
+  const stripe = stripeClient(config.key)
+  const [subscription, usage] = await Promise.all([stripe.subscriptions.retrieve(data.stripe_subscription), readFlexUsage(ownerId)])
+  if (subscription.livemode !== config.livemode || stripeId(subscription.customer) !== data.stripe_customer ||
+    !hasActiveSubscription(subscription.status) || subscription.schedule || subscription.cancel_at ||
+    subscription.cancel_at_period_end || subscription.pending_update || subscription.collection_method !== 'charge_automatically') {
+    return { error: 'Dit abonnement heeft een openstaande wijziging of kan nu niet worden aangepast.' }
+  }
+  const current = flexibleItems(subscription.items, prices)
+  if (!current || current.barbers !== expected.barbers || current.locations !== expected.locations) {
+    return { error: 'Je abonnement is intussen gewijzigd. Vernieuw de pagina.' }
+  }
+  const next = flexQuote(needs)
+  const capacity = flexCapacity(next)
+  if (capacity.barbers < usage.barbers || capacity.locations < usage.locations) {
+    return { error: 'Verklein eerst je actieve team of aantal vestigingen tot het gekozen aantal.' }
+  }
+  if (current.barbers === next.barbers && current.locations === next.locations) return { message: 'Deze aantallen zijn al ingesteld.' }
+  if (!await validFlexPrices(stripe, config, prices)) return { error: 'Controleer de maandtarieven in Stripe.' }
+
+  const items: Stripe.SubscriptionUpdateParams.Item[] = []
+  for (const [item, quantity, previous, price] of [
+    [current.barber, next.barbers, current.barbers, prices.barber],
+    [current.location, next.locations, current.locations, prices.location],
+  ] as const) {
+    if (quantity === previous) continue
+    if (!quantity && item) items.push({ id: item.id, deleted: true })
+    else if (item) items.push({ id: item.id, quantity })
+    else items.push({ price, quantity })
+  }
+  const increase = next.barbers > current.barbers || next.locations > current.locations
+  const updated = await stripe.subscriptions.update(subscription.id, {
+    items, proration_behavior: increase ? 'always_invoice' : 'none',
+    payment_behavior: increase ? 'pending_if_incomplete' : 'error_if_incomplete',
+    expand: ['latest_invoice'],
+  }, { idempotencyKey: `barbr-capacity-${subscription.id}-${stripeId(subscription.latest_invoice) ?? subscription.billing_cycle_anchor}-${current.barbers}-${current.locations}` })
+  if (updated.pending_update) {
+    const invoice = updated.latest_invoice
+    const link = invoice && typeof invoice !== 'string' ? invoice.hosted_invoice_url : null
+    return link && URL.canParse(link) && new URL(link).origin === 'https://invoice.stripe.com'
+      ? { url: link } : { error: 'Rond de openstaande betaling af via Facturen om de wijziging te activeren.' }
+  }
+  await syncStripeSubscription(config, stripe, data.stripe_customer, subscription.id, false)
+  return { message: 'Je aantallen zijn bijgewerkt.' }
 }
 
 async function recordStripeRisk(stripe: Stripe, event: Stripe.ChargeDisputeCreatedEvent | Stripe.ChargeRefundedEvent | Stripe.RadarEarlyFraudWarningCreatedEvent) {
@@ -218,8 +342,7 @@ async function recordStripeRisk(stripe: Stripe, event: Stripe.ChargeDisputeCreat
   }, { onConflict: 'provider_event_id', ignoreDuplicates: true }).throwOnError()
 }
 
-export async function changeStripeSubscription(config: StripeBillingConfig, ownerId: string, operationId: string,
-  change: { plan: PlanPreference } | { cancel: boolean }) {
+export async function scheduleStripeCancellation(config: StripeBillingConfig, ownerId: string, operationId: string, cancel: boolean) {
   const db = createAdminClient()
   const { data } = await db.from('kapper_billing').select('stripe_customer,stripe_subscription')
     .eq('owner_id', ownerId).maybeSingle().throwOnError()
@@ -233,34 +356,9 @@ export async function changeStripeSubscription(config: StripeBillingConfig, owne
     return { error: 'Dit Stripe-abonnement heeft een bestaande planning of is al beëindigd.' }
   }
 
-  let update: Stripe.SubscriptionUpdateParams
-  if ('cancel' in change) {
-    if (subscription.cancel_at_period_end === change.cancel) return { message: 'Deze opzegstatus staat al ingesteld.' }
-    if (subscription.cancel_at && !subscription.cancel_at_period_end) return { error: 'Dit abonnement heeft al een afwijkende einddatum.' }
-    update = { cancel_at_period_end: change.cancel }
-  } else {
-    if ((subscription.status !== 'active' && subscription.status !== 'trialing') || subscription.cancel_at ||
-      subscription.cancel_at_period_end || subscription.pending_update) {
-      return { error: 'Pakket wijzigen is beschikbaar bij een lopend abonnement zonder openstaande wijziging of opzegging.' }
-    }
-    if (subscription.items.has_more || subscription.items.data.length !== 1) return { error: 'Dit abonnement heeft meerdere onderdelen.' }
-    const item = subscription.items.data[0]
-    const interval = item.price.recurring?.interval
-    const cycle = interval === 'month' ? 'month' : interval === 'year' ? 'year' : null
-    if (!cycle || !isStripePrice(item.price, config, cycle) ||
-      !Object.values(config.prices).some(prices => prices[cycle] === item.price.id)) {
-      return { error: 'Het huidige Stripe-tarief hoort niet bij een ondersteund BARBR-pakket.' }
-    }
-    const price = config.prices[change.plan][cycle]
-    if (price === item.price.id) return { message: 'Het abonnement gebruikt dit pakket al.' }
-    if (!isStripePrice(await stripe.prices.retrieve(price), config, cycle)) return { error: 'Dit Stripe-tarief is niet beschikbaar.' }
-    update = {
-      items: [{ id: item.id, price, quantity: item.quantity ?? 1 }],
-      billing_cycle_anchor: { type: 'unchanged' },
-      proration_behavior: 'none',
-    }
-  }
-  await stripe.subscriptions.update(subscription.id, update, { idempotencyKey: 'barbr-platform-' + operationId })
+  if (subscription.cancel_at_period_end === cancel) return { message: 'Deze opzegstatus staat al ingesteld.' }
+  if (subscription.cancel_at && !subscription.cancel_at_period_end) return { error: 'Dit abonnement heeft al een afwijkende einddatum.' }
+  await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: cancel }, { idempotencyKey: 'barbr-platform-' + operationId })
   await syncStripeSubscription(config, stripe, data.stripe_customer, subscription.id, false)
   return { message: 'De wijziging is opgeslagen bij Stripe.' }
 }

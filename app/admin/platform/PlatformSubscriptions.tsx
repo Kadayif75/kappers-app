@@ -70,6 +70,7 @@ export default function PlatformSubscriptions({ rows, plans }: {
         <label htmlFor="subscription-plan">Pakket</label>
         <select id="subscription-plan" value={plan} onChange={event => { setPlan(event.target.value); setPage(1) }}>
           <option value="">Alle pakketten</option>
+          <option value="flex">BARBR</option>
           {plans.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </div>

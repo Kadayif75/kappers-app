@@ -12,9 +12,9 @@ export default function SetupOptions({ welcome = false }: { welcome?: boolean })
           : 'Richt je salon in wanneer je klaar bent om te beginnen.'}</p>
       </header>
       <div className={styles.options}>
-        <Link href="/admin/abonnement?start=1" className={styles.option}>
+        <Link href="/admin/locaties" className={styles.option}>
           <Store size={22} aria-hidden="true" />
-          <div><h2>Salon instellen</h2><p>Vergelijk de pakketten voor je team en vul daarna je salongegevens in.</p></div>
+          <div><h2>Salon instellen</h2><p>Vul je salongegevens in om je eigen werkruimte klaar te zetten.</p></div>
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </div>

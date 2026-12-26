@@ -1,11 +1,12 @@
 import { Icon, PageHeading } from '../StudioUi'
 import { activeSalon, management } from '@/lib/supabase/management'
+import { hasPlanAccess } from '@/lib/subscription'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import BookingShare from './BookingShare'
 
 export default async function BookingPage() {
-  const [salon, { ownedSalonIds }, db] = await Promise.all([activeSalon(), management(), createClient()])
+  const [salon, { billing, ownedSalonIds }, db] = await Promise.all([activeSalon(), management(), createClient()])
   const isOwner = ownedSalonIds.includes(salon.id)
   const [{ data }, policy] = await Promise.all([
     db.from('salon_preferences').select('intro,address').eq('salon_id', salon.id).single(),
@@ -34,6 +35,7 @@ export default async function BookingPage() {
       </section>
     </div>
     <BookingShare key={salon.id} salonId={salon.id} slug={salon.slug} origin={process.env.NEXT_PUBLIC_BASE_URL || 'https://barbr.pw'}
+      canDownloadQr={isOwner && hasPlanAccess(billing, 'starter')}
       embedOrigins={policy && !policy.error ? (policy.data ? policy.data.origins : []) : undefined}
       embedPolicyError={Boolean(policy?.error)} />
   </>

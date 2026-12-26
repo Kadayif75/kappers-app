@@ -3,11 +3,12 @@
 import { useState, type FormEvent } from 'react'
 import { saveEmbedOrigins } from './actions'
 
-export default function BookingShare({ salonId, slug, origin, embedOrigins, embedPolicyError }: {
-  salonId: string; slug: string; origin: string;
+export default function BookingShare({ salonId, slug, origin, canDownloadQr, embedOrigins, embedPolicyError }: {
+  salonId: string; slug: string; origin: string; canDownloadQr: boolean;
   embedOrigins?: string[] | null; embedPolicyError: boolean
 }) {
   const [status, setStatus] = useState('')
+  const [generatingQr, setGeneratingQr] = useState(false)
   const [savingSites, setSavingSites] = useState(false)
   const [sitesError, setSitesError] = useState('')
   const [sitesStatus, setSitesStatus] = useState('')
@@ -22,6 +23,24 @@ export default function BookingShare({ salonId, slug, origin, embedOrigins, embe
       setStatus(label + ' gekopieerd.')
     } catch {
       setStatus('Kopiëren is niet gelukt. Selecteer de tekst om die handmatig te kopiëren.')
+    }
+  }
+
+  async function downloadQr() {
+    setGeneratingQr(true)
+    setStatus('')
+    try {
+      const { toDataURL } = await import('qrcode')
+      const image = await toDataURL(url, { width: 720, margin: 4, errorCorrectionLevel: 'M' })
+      const download = document.createElement('a')
+      download.href = image
+      download.download = `boeking-${path}.png`
+      download.click()
+      setStatus('Je QR-code is gedownload.')
+    } catch {
+      setStatus('De QR-code kon niet worden gemaakt. Probeer het opnieuw.')
+    } finally {
+      setGeneratingQr(false)
     }
   }
 
@@ -49,6 +68,9 @@ export default function BookingShare({ salonId, slug, origin, embedOrigins, embe
       <div>
         <input id="booking-link" value={url} readOnly onFocus={event => event.currentTarget.select()} />
         <button type="button" className="button" onClick={() => void copy(url, 'Link')}>Kopieer link</button>
+        {canDownloadQr && <button type="button" className="button" disabled={generatingQr} onClick={() => void downloadQr()}>
+          {generatingQr ? 'QR-code maken…' : 'Download QR-code'}
+        </button>}
       </div>
       <label htmlFor="booking-embed">Boeken op je eigen website</label>
       <p>Plak deze code in een HTML-blok op je website.</p>

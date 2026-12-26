@@ -31,6 +31,7 @@ export function billingCycle(cycle?: string | null) {
 }
 
 export function billingPlan(plan: string | null | undefined, names: ReadonlyMap<string, string>) {
+  if (plan === 'flex') return 'BARBR'
   return plan ? names.get(plan.toLowerCase()) ?? plan : '—'
 }
 

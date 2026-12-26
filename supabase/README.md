@@ -70,23 +70,25 @@ Draai `npm run test:db` met de lokale stack actief. De databaseproeven draaien i
 
 ### Stripe-sandbox
 
-De lokale afrekenpagina gebruikt de maand- en jaarprijzen van de BARBR-sandbox. Bewaar een beperkte sandbox-sleutel als `STRIPE_RESTRICTED_KEY` in `.env.local`. Voor Checkout heeft die sleutel toegang tot Customers, Checkout Sessions en Subscriptions nodig. Het bestaande facturatieportaal gebruikt daarnaast `STRIPE_PORTAL_CONFIGURATION`.
+Het BARBR-abonnement gebruikt drie terugkerende EUR-prijzen per maand, exclusief btw. `base` is € 5,00 voor de eigenaar, twee medewerkers en twee vestigingen. `barber` is € 1,00 per extra medewerker en `location` is € 0,50 per extra vestiging. De bestaande BARBR-sandbox heeft standaard de juiste prijs-ID's. Voor een andere sandbox stel je `STRIPE_FLEX_PRICES` in als JSON met de sleutels `base`, `barber` en `location`. Gebruik vaste eenheidsprijzen (`per_unit`, `licensed`).
+
+Bewaar een beperkte sandbox-sleutel als `STRIPE_RESTRICTED_KEY` in `.env.local`. Checkout gebruikt Customers, Checkout Sessions, Subscriptions en Prices. Gebruik voor het portaal `STRIPE_PORTAL_CONFIGURATION`. Zet toegang tot facturen, aanpassen van de betaalmethode en opzeggen aan het einde van de periode aan. Laat wijzigen van producten en aantallen in het portaal uitstaan. Die wijzigingen lopen via BARBR.
 
 Log in bij je sandbox met de Stripe CLI. Stuur de betaal- en abonnementsgebeurtenissen door naar de lokaal draaiende app.
 
 ```powershell
-stripe listen --forward-to http://127.0.0.1:3000/api/stripe/test-webhook --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.updated,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed
+stripe listen --forward-to http://127.0.0.1:3000/api/stripe/test-webhook --events checkout.session.completed,checkout.session.async_payment_succeeded,customer.subscription.created,customer.subscription.updated,customer.subscription.pending_update_applied,customer.subscription.deleted,customer.subscription.paused,customer.subscription.resumed,invoice.paid,invoice.payment_failed
 ```
 
 Bewaar de signing secret uit de CLI als `STRIPE_WEBHOOK_SECRET` in `.env.local` en herstart `npm run dev:local`. Pas het poortnummer in het voorwaartsadres aan als je een andere lokale poort gebruikt. De webhook werkt pas met beide sandbox-instellingen. Het abonnement verschijnt nadat Stripe de testbetaling heeft bevestigd.
 
 ### Stripe beheren vanuit Platformbeheer
 
-Open het abonnement van een account om een betaallink te maken of te mailen, een lopend pakket binnen dezelfde betaalperiode te wijzigen of een opzegging te plannen of in te trekken. Een nieuw betaald pakket wordt actief zodra de klant Checkout afrondt en Stripe de betaling via de webhook bevestigt. Een pakketwijziging binnen dezelfde betaalperiode verandert het tarief bij de volgende factuur.
+Open het abonnement van een account om een betaallink te maken of te mailen, aantallen te wijzigen of een opzegging te beheren. BARBR neemt het abonnement en de extra capaciteit over uit Stripe. Uitbreidingen worden over het resterende deel van de betaalperiode gefactureerd. Een lagere capaciteit geldt voor de volgende factuur en kan worden ingesteld zodra het daadwerkelijke gebruik binnen de nieuwe aantallen valt.
 
-Voor productie gebruikt BARBR aparte Vercel-variabelen. Bewaar een beperkte live-sleutel als `STRIPE_LIVE_RESTRICTED_KEY` en de signing secret van `https://barbr.pw/api/stripe/webhook` als `STRIPE_LIVE_WEBHOOK_SECRET`. Geef de live-sleutel de benodigde rechten voor Checkout Sessions, Customers en Subscriptions en leesrechten voor Prices en Charges. Stel `STRIPE_LIVE_PRICES` in als JSON met de vier pakket-ID’s `basic`, `starter`, `professional` en `business`. Elk pakket bevat een eigen `month`- en `year`-prijs-ID in euro’s uit de Stripe-productiecatalogus.
+Voor productie gebruikt BARBR aparte Vercel-variabelen. Bewaar een beperkte live-sleutel als `STRIPE_LIVE_RESTRICTED_KEY` en de signing secret van `https://barbr.pw/api/stripe/webhook` als `STRIPE_LIVE_WEBHOOK_SECRET`. Stel de drie productieprijs-ID's in via `STRIPE_LIVE_FLEX_PRICES` en het portaal via `STRIPE_LIVE_PORTAL_CONFIGURATION`. De live-sleutel heeft daarnaast leesrechten nodig voor Stripe Tax Settings en Registrations, Charges en de Billing Portal-configuratie, en toegang om Billing Portal-sessies aan te maken. `STRIPE_LIVE_PRICES` is alleen bedoeld voor synchronisatie van eventuele bestaande abonnementen op de oude tarieven.
 
-Laat de productiewebhook gebeurtenissen ontvangen voor `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `invoice.paid`, `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded` en `radar.early_fraud_warning.created`. De laatste drie verschijnen bij gekoppelde klanten in het platformlogboek. Controleer de [Stripe Tax-instellingen](https://docs.stripe.com/billing/taxes/collect-taxes) voordat je echte betalingen activeert.
+Ontvang in productie dezelfde webhookgebeurtenissen als hierboven plus `charge.dispute.created`, `charge.refunded` en `radar.early_fraud_warning.created`. Deze risico-events verschijnen bij gekoppelde klanten in het platformlogboek. Productie-Checkout vereist een actieve Stripe Tax-configuratie en ten minste één actieve registratie. Controleer per land waar je btw int en koppel de passende productbelastingcode. Zie [Stripe Tax instellen voor abonnementen](https://docs.stripe.com/billing/taxes/collect-taxes).
 
 ## Gegevens en toegangsrechten
 

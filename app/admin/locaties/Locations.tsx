@@ -105,7 +105,7 @@ export default function Locations({ locations, active }: {
       </details>
       {error ? <p role="alert" className={form.error}>{error}</p> : null}
       <div className={form.dialogActions}>
-        {firstSalon ? <Link className={form.secondary} href="/admin/abonnement?start=1">Pakket bekijken</Link>
+        {firstSalon ? <Link className={form.secondary} href="/admin/abonnement?start=1">Abonnement bekijken</Link>
           : <button type="button" disabled={busy} className={form.secondary} onClick={() => dialog.current?.close()}>Annuleren</button>}
         <button disabled={busy} className={form.primary}>{busy ? 'Even geduld…' : firstSalon ? 'Salon koppelen' : 'Toevoegen'}</button>
       </div>

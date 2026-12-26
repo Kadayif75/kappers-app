@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { readPlanOptions } from '@/lib/supabase/subscription'
-import { planFits } from '@/lib/subscription'
+import { readFlexUsage, readPlanOptions } from '@/lib/supabase/subscription'
+import { flexCapacity, flexPlan } from '@/lib/subscription'
 import { platformStripeConfig } from '@/lib/stripeBilling'
 import { PageHeading } from '../../../StudioUi'
 import { billingCycle, billingPlan, billingStatus, platformDate } from '../../billing'
@@ -25,7 +25,7 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
 
   const [billing, salons, options] = await Promise.all([
     db.from('kapper_billing')
-      .select('plan,cycle,status,cancel_at_period_end,trial_ends_at,stripe_customer,stripe_subscription')
+      .select('plan,cycle,status,cancel_at_period_end,trial_ends_at,stripe_customer,stripe_subscription,extra_barbers,extra_locations')
       .eq('owner_id', user.id).maybeSingle().throwOnError(),
     db.from('salon_managers').select('salons(id,name,slug)').eq('user_id', user.id).eq('role', 'owner')
       .returns<{ salons: { id: string; name: string; slug: string } | null }[]>().throwOnError(),
@@ -34,13 +34,16 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
   const entry = billing.data
   const planId = entry?.plan?.toLowerCase()
   const plan = options.plans.find(item => item.id === planId)
+  const usage = plan ? options.usage : await readFlexUsage(user.id)
+  const current = entry && planId === flexPlan ? flexCapacity({ barbers: entry.extra_barbers, locations: entry.extra_locations }) : null
+  const base = flexCapacity({ barbers: 0, locations: 0 })
+  const minimum = { barbers: Math.max(base.barbers, usage.barbers), locations: Math.max(base.locations, usage.locations) }
   const names = new Map(options.plans.map(item => [item.id, item.name]))
   const state = billingStatus(entry ? { status: entry.status, linked: Boolean(entry.stripe_subscription) } : null)
   const locations = salons.data.flatMap(row => row.salons ? [row.salons] : [])
   const stripe = platformStripeConfig()
   const canStart = !entry?.stripe_subscription || entry.status === 'canceled' || entry.status === 'incomplete_expired'
   const manage = managePlatformBilling.bind(null, user.id)
-  const availablePlans = options.plans.filter(item => planFits(item, options.usage))
 
   return <div className={styles.workspace}>
     <Link href="/admin/platform" className={styles.back}>← Terug naar abonnementen</Link>
@@ -60,8 +63,8 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
       <section className="panel" aria-labelledby="account-capacity">
         <h2 id="account-capacity">Gebruik en pakketlimieten</h2>
         <dl className={styles.fields}>
-          <div><dt>Teamplaatsen in gebruik</dt><dd>{options.usage.barbers}{plan && ` van ${plan.max_barbers}`}</dd></div>
-          <div><dt>Vestigingen in gebruik</dt><dd>{options.usage.locations}{plan && ` van ${plan.max_locations}`}</dd></div>
+          <div><dt>Teamplaatsen in gebruik</dt><dd>{usage.barbers}{current ? ` van ${current.barbers}` : plan ? ` van ${plan.max_barbers}` : ''}</dd></div>
+          <div><dt>Vestigingen in gebruik</dt><dd>{usage.locations}{current ? ` van ${current.locations}` : plan ? ` van ${plan.max_locations}` : ''}</dd></div>
         </dl>
         {locations.length ? <ul className={styles.locationLinks}>
           {locations.map(salon => <li key={salon.id}><Link href={'/' + encodeURIComponent(salon.slug)}>{salon.name}</Link></li>)}
@@ -88,26 +91,22 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
       <h2>Stripe-abonnement beheren</h2>
       {!stripe ? <p>Stripe is nog niet ingericht voor deze omgeving.</p> : <>
         <p className={styles.secondaryText}>{stripe.livemode ? 'Productiebetalingen' : 'Stripe-testomgeving'}</p>
-        {canStart ? <ManagementForm action={manage} operation="checkout" label="Maak betaallink"
+        {canStart ? stripe.flex ? <ManagementForm action={manage} operation="checkout" label="Maak betaallink"
           secondary={{ text: 'Maak en mail betaallink', operation: 'send' }}>
-          <label>Pakket <select name="plan" required defaultValue="">
-            <option value="" disabled>Kies een pakket</option>
-            {availablePlans.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></label>
-          <label>Facturatie <select name="cycle" defaultValue="month">
-            <option value="month">Maandelijks</option><option value="year">Jaarlijks</option>
-          </select></label>
-          <p>Stripe activeert het pakket nadat de klant de betaling heeft bevestigd.</p>
-        </ManagementForm> : <>
-          {(entry.status === 'active' || entry.status === 'trialing') && !entry.cancel_at_period_end &&
+          <label>Medewerkers inclusief eigenaar <input type="number" name="barbers" required min={minimum.barbers} defaultValue={minimum.barbers} /></label>
+          <label>Vestigingen <input type="number" name="locations" required min={minimum.locations} defaultValue={minimum.locations} /></label>
+          <p>€ 5,00 per maand. Extra medewerkers € 1,00 en extra vestigingen € 0,50 per maand, exclusief btw.</p>
+        </ManagementForm> : <p>Stel eerst de BARBR-tarieven in Stripe in.</p> : <>
+          {current && stripe.flex && (entry.status === 'active' || entry.status === 'trialing') && !entry.cancel_at_period_end &&
             <details className={styles.confirm}>
-              <summary>Pakket wijzigen</summary>
-              <ManagementForm action={manage} operation="change" label="Bevestig pakketwijziging">
-                <label>Nieuw pakket <select name="plan" required defaultValue="">
-                  <option value="" disabled>Kies een pakket</option>
-                  {availablePlans.filter(item => item.id !== planId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select></label>
-                <p>Het nieuwe pakket gaat direct in. Het factureringsritme blijft gelijk. Het nieuwe tarief geldt bij de volgende factuur.</p>
+              <summary>Aantallen wijzigen</summary>
+              <ManagementForm action={manage} operation="change" label="Bevestig wijziging">
+                <input type="hidden" name="oldBarbers" value={current.barbers} />
+                <input type="hidden" name="oldLocations" value={current.locations} />
+                <label>Medewerkers inclusief eigenaar <input type="number" name="barbers" required min={minimum.barbers} defaultValue={Math.max(current.barbers, minimum.barbers)} /></label>
+                <label>Vestigingen <input type="number" name="locations" required min={minimum.locations} defaultValue={Math.max(current.locations, minimum.locations)} /></label>
+                <p>Uitbreidingen worden over het resterende deel van de betaalperiode verrekend.</p>
+                <label><input type="checkbox" name="confirmed" required /> De klant is akkoord met de aangepaste aantallen en kosten.</label>
               </ManagementForm>
             </details>}
           <details className={styles.confirm}>

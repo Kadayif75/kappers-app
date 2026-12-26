@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import LoadingStatus from '@/components/LoadingStatus'
+import { downloadCsv } from '@/lib/downloadCsv'
+import { exportLocationTotals } from './exportActions'
 import { atDate, euro } from '../studioData'
 import { Avatar, Icon, PageHeading, type IconName } from '../StudioUi'
 import { presetPeriod, summarizeReport, type InsightBooking, type Period as Range, type Ranking } from './report'
@@ -346,12 +348,14 @@ function Rankings({
 }
 
 export default function Insights({
-  bookings, today, error: loadError, onRetry,
+  bookings, today, error: loadError, onRetry, canExportBarbers, canExportLocations,
 }: {
   bookings: InsightBooking[] | null
   today: string
   error?: boolean
   onRetry?: () => void
+  canExportBarbers?: boolean
+  canExportLocations?: boolean
 }) {
   const periods = useMemo(() => getPeriods(today), [today])
   const [period, setPeriod] = useState<Period>(defaultPeriod);
@@ -360,11 +364,34 @@ export default function Insights({
   const [error, setError] = useState("");
   const [highlight, setHighlight] = useState<number>();
   const [rankBy, setRankBy] = useState<Measure>("bookings");
+  const [exportingLocations, setExportingLocations] = useState(false)
+  const [exportError, setExportError] = useState('')
   const range = period === customPeriod ? custom : periods[period];
   const report = useMemo(
     () => summarizeReport(bookings ?? [], range),
     [range, bookings],
   );
+
+  function exportTotals(label: 'Barber' | 'Vestiging', rows: Ranking[]) {
+    downloadCsv(`${label.toLowerCase()}s-${range.from}-${range.to}.csv`, [
+      [label, 'Boekingen', 'Omzet (EUR)'],
+      ...rows.map(row => [row.name, String(row.count), (row.revenue / 100).toFixed(2).replace('.', ',')]),
+    ])
+  }
+
+  async function downloadLocations() {
+    setExportingLocations(true)
+    setExportError('')
+    try {
+      const result = await exportLocationTotals(range.from, range.to)
+      if (result.rows) exportTotals('Vestiging', result.rows)
+      else setExportError(result.error || 'Exporteren is niet gelukt. Probeer het opnieuw.')
+    } catch {
+      setExportError('Exporteren is niet gelukt. Probeer het opnieuw.')
+    } finally {
+      setExportingLocations(false)
+    }
+  }
   const peakIndex = report.buckets.reduce(
     (best, bucket, i) => (bucket.revenue > report.buckets[best].revenue ? i : best),
     0,
@@ -422,7 +449,16 @@ export default function Insights({
       <PageHeading
         title="Inzichten"
         description="Van dagomzet tot piekuren: volg hoe je salon draait."
+        action={(canExportBarbers || canExportLocations) && <div className="button-row report-export-actions">
+          {canExportBarbers && <button type="button" className="button button-outline" disabled={!bookings || Boolean(loadError)}
+            onClick={() => exportTotals('Barber', report.barbers)}><Icon name="download" size={15} /> Barbers exporteren</button>}
+          {canExportLocations && <button type="button" className="button button-outline" disabled={exportingLocations}
+            onClick={() => void downloadLocations()}><Icon name="download" size={15} />
+            {exportingLocations ? 'Vestigingen ophalen…' : 'Vestigingen exporteren'}
+          </button>}
+        </div>}
       />
+      {exportError && <p role="alert">{exportError}</p>}
       {loadError ? <p role="alert">Boekingen konden niet worden geladen. <button className="button button-outline" onClick={onRetry}>Opnieuw proberen</button></p>
         : !bookings && <LoadingStatus>Boekingen laden…</LoadingStatus>}
       <section className="report-period" aria-label="Rapportageperiode">

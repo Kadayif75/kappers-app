@@ -9,7 +9,7 @@ import { AppearanceForm, PreferencesForm, ProfileForms, SecurityForms } from './
 import AccountBilling, { type BillingOverview } from './AccountBilling'
 import ProfilePhoto, { AccountAvatar } from './ProfilePhoto'
 import styles from './barbr.module.css'
-import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { LanguageSelect, useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { accountLanguage } from './menuLanguage'
 
 const sections = [
@@ -33,8 +33,8 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   signOut?: ReactNode
   onNavigate: () => void
 }) {
-  const { language, error: languageError } = useLanguage()
-  const copy = accountLanguage[language]
+  const { error: languageError } = useLanguage()
+  const copy = useLocalizedCopy(accountLanguage)
   const details = useRef<HTMLDetailsElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)

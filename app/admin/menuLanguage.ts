@@ -41,4 +41,4 @@ export const accountLanguage = {
   de: { account: 'Profil', security: 'Sicherheit', subscription: 'Abrechnung', appearance: 'Darstellung',
     preferences: 'Einstellungen', language: 'Sprache', heading: 'Mein Konto', close: 'Schließen', logout: 'Abmelden',
     help: 'Ihre Spracheinstellung wird im Konto gespeichert.' },
-} as const
+}

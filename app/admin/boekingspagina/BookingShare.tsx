@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useState, type FormEvent } from 'react'
 import { saveEmbedOrigins } from './actions'
@@ -63,34 +64,34 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
 
   return <section className="panel">
     <div className="record-body booking-share">
-      <h2>Deel je boekingspagina</h2>
-      <label htmlFor="booking-link">Directe boekingslink</label>
+      <h2><Translated value={"Deel je boekingspagina"} /></h2>
+      <label htmlFor="booking-link"><Translated value={"Directe boekingslink"} /></label>
       <div>
         <input id="booking-link" value={url} readOnly onFocus={event => event.currentTarget.select()} />
-        <button type="button" className="button" onClick={() => void copy(url, 'Link')}>Kopieer link</button>
+        <button type="button" className="button" onClick={() => void copy(url, 'Link')}><Translated value={"Kopieer link"} /></button>
         {canDownloadQr && <button type="button" className="button" disabled={generatingQr} onClick={() => void downloadQr()}>
           {generatingQr ? 'QR-code maken…' : 'Download QR-code'}
         </button>}
       </div>
-      <label htmlFor="booking-embed">Boeken op je eigen website</label>
-      <p>Plak deze code in een HTML-blok op je website.</p>
+      <label htmlFor="booking-embed"><Translated value={"Boeken op je eigen website"} /></label>
+      <p><Translated value={"Plak deze code in een HTML-blok op je website."} /></p>
       <textarea id="booking-embed" rows={3} value={embed} readOnly onFocus={event => event.currentTarget.select()} />
       <div>
-        <button type="button" className="button" onClick={() => void copy(embed, 'Insluitcode')}>Kopieer insluitcode</button>
-        <a className="button" href={embedUrl} target="_blank" rel="noopener noreferrer">Open widget</a>
+        <button type="button" className="button" onClick={() => void copy(embed, 'Insluitcode')}><Translated value={"Kopieer insluitcode"} /></button>
+        <a className="button" href={embedUrl} target="_blank" rel="noopener noreferrer"><Translated value={"Open widget"} /></a>
       </div>
       {status && <p role="status">{status}</p>}
       {embedOrigins !== undefined && <form className="booking-embed-policy" onSubmit={saveSites}>
-        <label htmlFor="booking-origins">Toegestane websites</label>
-        {embedOrigins === null && <p>Deze widget is momenteel beschikbaar op alle HTTPS-websites. Sla een lijst op om de toegang te beperken.</p>}
-        <p id="booking-origins-hint">Vul één website per regel in. Voeg ieder subdomein apart toe. Een lege lijst schakelt insluiten uit.</p>
+        <label htmlFor="booking-origins"><Translated value={"Toegestane websites"} /></label>
+        {embedOrigins === null && <p><Translated value={"Deze widget is momenteel beschikbaar op alle HTTPS-websites. Sla een lijst op om de toegang te beperken."} /></p>}
+        <p id="booking-origins-hint"><Translated value={"Vul één website per regel in. Voeg ieder subdomein apart toe. Een lege lijst schakelt insluiten uit."} /></p>
         <textarea id="booking-origins" name="origins" rows={3} maxLength={3000} placeholder="https://www.jesalon.nl"
           aria-describedby="booking-origins-hint" defaultValue={embedOrigins?.join('\n') ?? ''} disabled={savingSites} />
         <button type="submit" className="button button-primary" disabled={savingSites}>{savingSites ? 'Opslaan…' : 'Websites opslaan'}</button>
         {sitesError && <p role="alert">{sitesError}</p>}
         {sitesStatus && <p role="status">{sitesStatus}</p>}
       </form>}
-      {embedPolicyError && <p role="alert">De toegestane websites konden niet worden geladen.</p>}
+      {embedPolicyError && <p role="alert"><Translated value={"De toegestane websites konden niet worden geladen."} /></p>}
     </div>
   </section>
 }

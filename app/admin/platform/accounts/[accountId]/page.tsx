@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PageHeading } from '../../../StudioUi'
@@ -22,24 +23,24 @@ export default async function PlatformAccountPage({ params }: { params: Promise<
   const manage = managePlatformAccount.bind(null, user.id)
 
   return <div className={styles.workspace}>
-    <Link href="/admin/platform" className={styles.back}>← Terug naar platformbeheer</Link>
+    <Link href="/admin/platform" className={styles.back}><Translated value={"← Terug naar platformbeheer"} /></Link>
     <PageHeading title={user.name || 'Accountbeheer'} description={user.email || 'Account zonder e-mailadres'} />
     <div className={styles.detailGrid}>
       <section className="panel">
-        <h2>Accountgegevens</h2>
+        <h2><Translated value={"Accountgegevens"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Rol</dt><dd>{user.role}</dd></div>
-          <div><dt>Aanmeldstatus</dt><dd>{access}</dd></div>
-          <div><dt>Aangemaakt</dt><dd>{platformDate(user.created_at)}</dd></div>
-          <div><dt>Laatst ingelogd</dt><dd>{platformDate(data.user.last_sign_in_at)}</dd></div>
+          <div><dt><Translated value={"Rol"} /></dt><dd>{user.role}</dd></div>
+          <div><dt><Translated value={"Aanmeldstatus"} /></dt><dd>{access}</dd></div>
+          <div><dt><Translated value={"Aangemaakt"} /></dt><dd>{platformDate(user.created_at)}</dd></div>
+          <div><dt><Translated value={"Laatst ingelogd"} /></dt><dd>{platformDate(data.user.last_sign_in_at)}</dd></div>
         </dl>
-        <Link className="button" href={'/admin/platform/abonnementen/' + user.id}>Abonnement bekijken</Link>
+        <Link className="button" href={'/admin/platform/abonnementen/' + user.id}><Translated value={"Abonnement bekijken"} /></Link>
       </section>
       <section className="panel">
-        <h2>Aanmelden en beveiliging</h2>
-        {protectedAccount ? <p>Platformbeheerders beheren hun eigen inloggegevens via hun accountinstellingen.</p> : <>
+        <h2><Translated value={"Aanmelden en beveiliging"} /></h2>
+        {protectedAccount ? <p><Translated value={"Platformbeheerders beheren hun eigen inloggegevens via hun accountinstellingen."} /></p> : <>
           {access === 'Actief' && <ManagementForm action={manage} operation="recovery" label="Stuur herstellink">
-            <p>Stuur een persoonlijke link waarmee de gebruiker een nieuw wachtwoord kan kiezen.</p>
+            <p><Translated value={"Stuur een persoonlijke link waarmee de gebruiker een nieuw wachtwoord kan kiezen."} /></p>
           </ManagementForm>}
           <details className={styles.confirm}>
             <summary>{access === 'Geblokkeerd' ? 'Toegang herstellen' : 'Aanmeldingen blokkeren'}</summary>

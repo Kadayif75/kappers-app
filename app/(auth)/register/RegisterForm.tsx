@@ -5,14 +5,14 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, Mail } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './register.module.css'
-import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { LanguageSelect, useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { authCopy } from '../authCopy'
 
 export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
   const { language, preference } = useLanguage()
-  const copy = authCopy[language]
-  const common = bookingCopy[language]
+  const copy = useLocalizedCopy(authCopy)
+  const common = useLocalizedCopy(bookingCopy)
   const [details, setDetails] = useState({ firstName: '', lastName: '', email: '', password: '' })
   const [phase, setPhase] = useState<'account' | 'code' | 'link'>('account')
   const [code, setCode] = useState('')

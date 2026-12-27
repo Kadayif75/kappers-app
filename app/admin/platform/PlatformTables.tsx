@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
 import { useState } from 'react'
@@ -53,14 +54,14 @@ export default function PlatformTables({ users, salons, billing, plans }: {
       <div>
         <input id="platform-search" type="search" value={query} maxLength={100}
           onChange={event => setQuery(event.target.value)} />
-        {query && <button type="button" className="button" onClick={() => setQuery('')}>Wissen</button>}
+        {query && <button type="button" className="button" onClick={() => setQuery('')}><Translated value={"Wissen"} /></button>}
       </div>
     </div>}
     {tab === 'Salons' && <section className="panel">
-      <h2>Salons</h2>
-      {visibleSalons.length === 0 ? <p>Geen salons gevonden.</p> : <div className="table-wrap">
+      <h2><Translated value={"Salons"} /></h2>
+      {visibleSalons.length === 0 ? <p><Translated value={"Geen salons gevonden."} /></p> : <div className="table-wrap">
         <table className={styles.table}>
-          <thead><tr><th scope="col">Salon</th><th scope="col">Eigenaar</th><th scope="col">Platformpauze</th><th scope="col">Actie</th></tr></thead>
+          <thead><tr><th scope="col"><Translated value={"Salon"} /></th><th scope="col"><Translated value={"Eigenaar"} /></th><th scope="col"><Translated value={"Platformpauze"} /></th><th scope="col"><Translated value={"Actie"} /></th></tr></thead>
           <tbody>{visibleSalons.map(salon => {
             const paused = salon.kapper_salon_settings?.platform_booking_paused === true
             return <tr key={salon.id}>
@@ -76,13 +77,13 @@ export default function PlatformTables({ users, salons, billing, plans }: {
       </div>}
     </section>}
     {tab === 'Accounts' && <section className="panel">
-      <h2>Accounts</h2>
-      {visibleUsers.length === 0 ? <p>Geen accounts gevonden.</p> : <div className="table-wrap">
+      <h2><Translated value={"Accounts"} /></h2>
+      {visibleUsers.length === 0 ? <p><Translated value={"Geen accounts gevonden."} /></p> : <div className="table-wrap">
         <table className={styles.table}>
-          <thead><tr><th scope="col">Naam</th><th scope="col">E-mailadres</th><th scope="col">Rol</th><th scope="col">Aangemaakt</th><th scope="col">Actie</th></tr></thead>
+          <thead><tr><th scope="col"><Translated value={"Naam"} /></th><th scope="col"><Translated value={"E-mailadres"} /></th><th scope="col"><Translated value={"Rol"} /></th><th scope="col"><Translated value={"Aangemaakt"} /></th><th scope="col"><Translated value={"Actie"} /></th></tr></thead>
           <tbody>{visibleUsers.map(user => <tr key={user.id}>
             <td>{user.name || '—'}</td><td>{user.email || '—'}</td><td>{user.role}</td><td>{platformDate(user.created_at)}</td>
-            <td><Link prefetch={false} href={'/admin/platform/accounts/' + user.id}>Beheren</Link></td>
+            <td><Link prefetch={false} href={'/admin/platform/accounts/' + user.id}><Translated value={"Beheren"} /></Link></td>
           </tr>)}</tbody>
         </table>
       </div>}

@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PageHeading } from '../../../StudioUi'
@@ -27,37 +28,37 @@ export default async function PlatformSalonPage({ params }: { params: Promise<{ 
     db.from('services').select('id', { head: true, count: 'exact' }).eq('salon_id', salon.id).throwOnError(),
   ])
   return <div className={styles.workspace}>
-    <Link href="/admin/platform" className={styles.back}>← Terug naar platformbeheer</Link>
+    <Link href="/admin/platform" className={styles.back}><Translated value={"← Terug naar platformbeheer"} /></Link>
     <PageHeading title={salon.name} description="Salongegevens en online boekingen beheren." />
     <div className={styles.detailGrid}>
       <section className="panel">
-        <h2>Salongegevens</h2>
+        <h2><Translated value={"Salongegevens"} /></h2>
         <ManagementForm action={updatePlatformSalon.bind(null, salon.id)} label="Gegevens opslaan">
-          <label>Salonnaam <input name="name" defaultValue={salon.name} maxLength={100} required /></label>
-          <label>Adres <input name="address" defaultValue={settings?.address ?? ''} maxLength={180} /></label>
+          <label><Translated value={"Salonnaam"} /> <input name="name" defaultValue={salon.name} maxLength={100} required /></label>
+          <label><Translated value={"Adres"} /> <input name="address" defaultValue={settings?.address ?? ''} maxLength={180} /></label>
         </ManagementForm>
       </section>
       <section className="panel">
-        <h2>Online boeken</h2>
+        <h2><Translated value={"Online boeken"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Instelling van de salon</dt><dd>{settings?.booking_enabled === false ? 'Uitgeschakeld' : 'Ingeschakeld'}</dd></div>
-          <div><dt>Platformpauze</dt><dd>{settings?.platform_booking_paused ? 'Gepauzeerd' : 'Geen pauze'}</dd></div>
+          <div><dt><Translated value={"Instelling van de salon"} /></dt><dd>{settings?.booking_enabled === false ? 'Uitgeschakeld' : 'Ingeschakeld'}</dd></div>
+          <div><dt><Translated value={"Platformpauze"} /></dt><dd>{settings?.platform_booking_paused ? 'Gepauzeerd' : 'Geen pauze'}</dd></div>
         </dl>
         <BookingPause salonId={salon.id} paused={settings?.platform_booking_paused === true} />
       </section>
       <section className="panel">
-        <h2>Activiteit</h2>
+        <h2><Translated value={"Activiteit"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Actieve medewerkers</dt><dd>{employees.count}</dd></div>
-          <div><dt>Behandelingen</dt><dd>{services.count}</dd></div>
-          <div><dt>Afspraken</dt><dd>{bookings.count}</dd></div>
+          <div><dt><Translated value={"Actieve medewerkers"} /></dt><dd>{employees.count}</dd></div>
+          <div><dt><Translated value={"Behandelingen"} /></dt><dd>{services.count}</dd></div>
+          <div><dt><Translated value={"Afspraken"} /></dt><dd>{bookings.count}</dd></div>
         </dl>
       </section>
       <section className="panel">
-        <h2>Gekoppelde pagina’s</h2>
+        <h2><Translated value={"Gekoppelde pagina’s"} /></h2>
         <div className={styles.manageActions}>
-          <Link className="button" href={'/' + encodeURIComponent(salon.slug)}>Boekingspagina</Link>
-          {salon.owner_id && <Link className="button" href={'/admin/platform/accounts/' + salon.owner_id}>Account van eigenaar</Link>}
+          <Link className="button" href={'/' + encodeURIComponent(salon.slug)}><Translated value={"Boekingspagina"} /></Link>
+          {salon.owner_id && <Link className="button" href={'/admin/platform/accounts/' + salon.owner_id}><Translated value={"Account van eigenaar"} /></Link>}
         </div>
       </section>
     </div>

@@ -3,13 +3,13 @@ import BookingLayout from '@/components/BookingLayout'
 import ui from '@/components/booking.module.css'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { languageHeader } from '@/lib/language'
-import { useLanguage } from '@/components/LanguageProvider'
+import { useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 
 export default function CancelBooking() {
   const { language } = useLanguage()
-  const copy = bookingCopy[language]
+  const copy = useLocalizedCopy(bookingCopy)
   const { id } = useParams()
   const router = useRouter()
   const [status, setStatus] = useState<'confirm' | 'loading' | 'success' | 'error'>('confirm')

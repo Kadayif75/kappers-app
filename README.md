@@ -18,9 +18,11 @@ Voor het Stripe-testportaal zijn een gekoppelde Stripe-testklant in `kapper_bill
 
 ## Taalkeuze
 
-BARBR biedt Nederlands, Engels, Frans en Duits op de openbare boekingspagina en widget, inclusief de e-mails over een afspraak. De inlog- en registratieformulieren en de navigatie in het beheerdashboard gebruiken ook de taalkeuze. **Account → Taal** slaat de keuze op bij het account. Bezoekers bewaren hun eigen keuze in de browser.
+BARBR biedt Nederlands, Engels, Frans en Duits op de openbare boekingspagina, in de widget, op de inlog- en registratiepagina’s en in het beheerdashboard. De e-mails over afspraken ondersteunen dezelfde vier talen. **Account → Taal** slaat de keuze op bij het account. Bezoekers bewaren hun eigen keuze in de browser.
 
-Zonder opgeslagen keuze gebruikt BARBR de browsertaal, daarna de beschikbare talen van het land dat Vercel opgeeft en als laatste Engels. In meertalige landen toont de taalkeuze de beschikbare lokale talen en een lijst met alle ondersteunde talen. Pas vóór publicatie de migratie `20261227154529_booking_customer_locale.sql` toe. Daarin bewaart BARBR de taal per afspraak voor bevestigingen, wijzigingen en herinneringen.
+Zonder opgeslagen keuze gebruikt BARBR de browsertaal, daarna de beschikbare talen van het land dat Vercel opgeeft en als laatste Engels. De gedeelde paginalayout toont op iedere ingang in meertalige landen de ondersteunde lokale talen en de volledige beschikbare lijst. Pas vóór publicatie de migratie `20261227154529_booking_customer_locale.sql` toe. Daarin bewaart BARBR de taal per afspraak voor bevestigingen, wijzigingen en herinneringen.
+
+De vertalingen in `lib/reviewedInterface.ts` worden bij `npm run build` meegenomen en hebben geen vertaalaccount of sleutel nodig. Voor projecten die optioneel extra catalogi via Google Cloud Translation willen genereren, is er de aparte opdracht `npm run translations:sync`. Met `-- --preview` berekent die vooraf het aantal te vertalen tekens. De opdracht gebruikt `GOOGLE_TRANSLATION_API_KEY` en verwerkt alleen vaste interfaceteksten uit de code. [Cloud Translation Basic installeren](https://cloud.google.com/translate/docs/setup)
 
 ## Validatie voor boekingen
 

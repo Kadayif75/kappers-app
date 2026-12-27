@@ -2,7 +2,7 @@
 import BookingLayout from '@/components/BookingLayout'
 import LoadingStatus from '@/components/LoadingStatus'
 import ui from '@/components/booking.module.css'
-import { useLanguage } from '@/components/LanguageProvider'
+import { useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { intlLocale, languageHeader } from '@/lib/language'
 
@@ -34,15 +34,17 @@ function BookingCalendar({ hours, workingDays, selected, onSelect }: {
   selected: string
   onSelect: (date: string) => void
 }) {
-  const { language } = useLanguage()
-  const fullDay = new Intl.DateTimeFormat(intlLocale[language], { dateStyle: 'full', timeZone: 'UTC' })
-  const calendarRange = new Intl.DateTimeFormat(intlLocale[language], { day: 'numeric', month: 'long', timeZone: 'UTC' })
-  const weekdayName = new Intl.DateTimeFormat(intlLocale[language], { weekday: 'short', timeZone: 'UTC' })
+  const { language, locale } = useLanguage()
+  const copy = useLocalizedCopy(bookingCopy)
+  const formatting = locale === language ? intlLocale[language] : locale
+  const fullDay = new Intl.DateTimeFormat(formatting, { dateStyle: 'full', timeZone: 'UTC' })
+  const calendarRange = new Intl.DateTimeFormat(formatting, { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  const weekdayName = new Intl.DateTimeFormat(formatting, { weekday: 'short', timeZone: 'UTC' })
   const today = salonDay(new Date())
   const first = calendarDate(today)
   const last = calendarDate(offsetDays(today, 13))
   return <fieldset className={ui.calendar}>
-    <legend className="sr-only">{bookingCopy[language].chooseDay}</legend>
+    <legend className="sr-only">{copy.chooseDay}</legend>
     <div className={ui.calendarRange}>{calendarRange.formatRange(first, last)}</div>
     <div className={ui.calendarDays}>
       {Array.from({ length: 7 }, (_, index) =>
@@ -67,7 +69,7 @@ function BookingCalendar({ hours, workingDays, selected, onSelect }: {
 
 function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: (slot: AvailableSlot) => void }) {
   const { language } = useLanguage()
-  const copy = bookingCopy[language]
+  const copy = useLocalizedCopy(bookingCopy)
   const [slots, setSlots] = useState<AvailableSlot[] | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -110,8 +112,8 @@ function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: 
 }
 
 export default function PublicBooking({ embedded = false }: { embedded?: boolean }) {
-  const { language } = useLanguage()
-  const copy = bookingCopy[language]
+  const { language, locale } = useLanguage()
+  const copy = useLocalizedCopy(bookingCopy)
   const { slug } = useParams<{ slug: string }>()
   const [step, setStep] = useState(1)
   const [page, setPage] = useState<BookingPage | null>(null)
@@ -158,7 +160,8 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
   const { salon, services, hours, messages, reviews } = page
   const employees = page.employees.filter(emp => selectedServices.every(service => service.employees.includes(emp.id)))
   const totalDuration = selectedServices.reduce((total, service) => total + service.duration, 0)
-  const euros = new Intl.NumberFormat(intlLocale[language], { style: 'currency', currency: 'EUR' })
+  const formatting = locale === language ? intlLocale[language] : locale
+  const euros = new Intl.NumberFormat(formatting, { style: 'currency', currency: 'EUR' })
   const totalPrice = euros.format(selectedServices.reduce((total, service) => total + service.price, 0))
   const choice: BookingChoice = {
     salon_id: salon.id,
@@ -270,7 +273,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
         {step >= 4 && <dl className={ui.card}>
           <div><dt>{copy.service}</dt><dd>{selectedServices.map(s => s.name).join(' + ')}</dd></div>
           <div><dt>{copy.employee}</dt><dd>{selectedEmp?.name}</dd></div>
-          <div><dt>{copy.when}</dt><dd>{selectedDate && new Intl.DateTimeFormat(intlLocale[language], { dateStyle: 'medium', timeZone: 'UTC' }).format(calendarDate(selectedDate))} · {selectedSlot?.time}</dd></div>
+          <div><dt>{copy.when}</dt><dd>{selectedDate && new Intl.DateTimeFormat(formatting, { dateStyle: 'medium', timeZone: 'UTC' }).format(calendarDate(selectedDate))} · {selectedSlot?.time}</dd></div>
           <div><dt>{copy.total}</dt><dd>{totalPrice} · {totalDuration} min</dd></div>
         </dl>}
         {step === 4 && <form className={ui.form} onSubmit={event => {

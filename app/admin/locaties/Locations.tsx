@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
 import { ExternalLink, Pencil, Plus } from 'lucide-react'
@@ -86,27 +87,27 @@ export default function Locations({ locations, active }: {
 
   const locationForm = (
     <form onSubmit={add}>
-      {!firstSalon && <h2 id="create-location-title">Nieuwe barbershop</h2>}
-      <label className={form.field}>Salonnaam<input className={form.input} name="name" autoComplete="organization"
+      {!firstSalon && <h2 id="create-location-title"><Translated value={"Nieuwe barbershop"} /></h2>}
+      <label className={form.field}><Translated value={"Salonnaam"} /><input className={form.input} name="name" autoComplete="organization"
         required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
-      <label className={form.field}>Boekingslink<input className={form.input} name="slug" required maxLength={100}
+      <label className={form.field}><Translated value={"Boekingslink"} /><input className={form.input} name="slug" required maxLength={100}
         autoCapitalize="none" spellCheck={false} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={slug}
         onChange={event => setCustomSlug(event.target.value.toLowerCase())} placeholder="bijv. salon-centrum" /></label>
       <details className={styles.details}>
-        <summary>Bedrijfsgegevens (optioneel)</summary>
-        <label className={form.field}>Adres<input className={form.input} name="address" autoComplete="street-address" maxLength={180} /></label>
-        <label className={form.field}>Land<select className={form.input} name="country" value={country}
+        <summary><Translated value={"Bedrijfsgegevens (optioneel)"} /></summary>
+        <label className={form.field}><Translated value={"Adres"} /><input className={form.input} name="address" autoComplete="street-address" maxLength={180} /></label>
+        <label className={form.field}><Translated value={"Land"} /><select className={form.input} name="country" value={country}
           onChange={event => setCountry(event.target.value)}>
           {countries.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
         </select></label>
-        <label className={form.field}>Telefoonnummer<input className={form.input} name="phone" type="tel" autoComplete="tel" maxLength={40} /></label>
+        <label className={form.field}><Translated value={"Telefoonnummer"} /><input className={form.input} name="phone" type="tel" autoComplete="tel" maxLength={40} /></label>
         {firstSalon && <label className={form.field}>{country === 'NL' ? 'KvK-nummer' : 'Registratienummer'}
           <input className={form.input} name="companyNumber" maxLength={country === 'NL' ? 8 : 32} /></label>}
       </details>
       {error ? <p role="alert" className={form.error}>{error}</p> : null}
       <div className={form.dialogActions}>
-        {firstSalon ? <Link className={form.secondary} href="/admin/abonnement?start=1">Abonnement bekijken</Link>
-          : <button type="button" disabled={busy} className={form.secondary} onClick={() => dialog.current?.close()}>Annuleren</button>}
+        {firstSalon ? <Link className={form.secondary} href="/admin/abonnement?start=1"><Translated value={"Abonnement bekijken"} /></Link>
+          : <button type="button" disabled={busy} className={form.secondary} onClick={() => dialog.current?.close()}><Translated value={"Annuleren"} /></button>}
         <button disabled={busy} className={form.primary}>{busy ? 'Even geduld…' : firstSalon ? 'Salon koppelen' : 'Toevoegen'}</button>
       </div>
     </form>
@@ -131,17 +132,17 @@ export default function Locations({ locations, active }: {
                     setRenameError('')
                     setNotice('')
                     renameDialog.current?.showModal()
-                  }}><Pencil size={14} aria-hidden="true" /><span>Naam wijzigen</span></button>}
+                  }}><Pencil size={14} aria-hidden="true" /><span><Translated value={"Naam wijzigen"} /></span></button>}
               </div>
               <div className={styles.cardFooter}>
-                {item.id === active ? <span>Actief</span> : <button className={form.secondary} disabled={busy}
-                  onClick={() => changeLocation(item.id)}>Selecteren</button>}
-                <Link href={`/${encodeURIComponent(item.slug)}`}>Boekingspagina <ExternalLink size={12} /></Link>
+                {item.id === active ? <span><Translated value={"Actief"} /></span> : <button className={form.secondary} disabled={busy}
+                  onClick={() => changeLocation(item.id)}><Translated value={"Selecteren"} /></button>}
+                <Link href={`/${encodeURIComponent(item.slug)}`}><Translated value={"Boekingspagina"} /> <ExternalLink size={12} /></Link>
               </div>
             </article>
           ))}
           <button type="button" className={styles.add} disabled={busy} onClick={() => { setError(''); dialog.current?.showModal() }}>
-            <Plus size={20} aria-hidden="true" /><strong>Nieuwe barbershop</strong>
+            <Plus size={20} aria-hidden="true" /><strong><Translated value={"Nieuwe barbershop"} /></strong>
           </button>
         </div>
         {selectError ? <p role="alert" className={form.error}>{selectError}</p> : null}
@@ -150,16 +151,16 @@ export default function Locations({ locations, active }: {
         <dialog ref={renameDialog} className={form.dialog} aria-labelledby="rename-location-title"
           onClose={() => setEditing(null)} onCancel={event => { if (savingName) event.preventDefault() }}>
           {editing && <form onSubmit={rename}>
-            <h2 id="rename-location-title">Salonnaam wijzigen</h2>
-            <p>De boekingslink en insluitlink volgen de nieuwe naam. Eerder gedeelde links blijven werken.</p>
-            <label className={form.field}>Salonnaam
+            <h2 id="rename-location-title"><Translated value={"Salonnaam wijzigen"} /></h2>
+            <p><Translated value={"De boekingslink en insluitlink volgen de nieuwe naam. Eerder gedeelde links blijven werken."} /></p>
+            <label className={form.field}><Translated value={"Salonnaam"} />
               <input className={form.input} name="name" autoComplete="organization" defaultValue={editing.name}
                 maxLength={100} required autoFocus disabled={savingName} />
             </label>
             {renameError && <p role="alert" className={form.error}>{renameError}</p>}
             <div className={form.dialogActions}>
               <button type="button" className={form.secondary} disabled={savingName}
-                onClick={() => renameDialog.current?.close()}>Annuleren</button>
+                onClick={() => renameDialog.current?.close()}><Translated value={"Annuleren"} /></button>
               <button className={form.primary} disabled={savingName}>{savingName ? 'Opslaan…' : 'Opslaan'}</button>
             </div>
           </form>}

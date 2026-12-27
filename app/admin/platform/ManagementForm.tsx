@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useActionState, useState, type ReactNode } from 'react'
 import type { PlatformActionResult } from './activity'
@@ -36,8 +37,8 @@ export default function ManagementForm({ action, children, label, secondary, ope
     {result.error && <p role="alert">{result.error}</p>}
     {result.message && <p role="status">{result.message}</p>}
     {result.url && <div className={styles.checkoutLink}>
-      <label>Stripe-betaallink<input readOnly value={result.url} onFocus={event => event.currentTarget.select()} /></label>
-      <button type="button" className="button" onClick={() => void copyLink(result.url!)}>Kopieer betaallink</button>
+      <label><Translated value={"Stripe-betaallink"} /><input readOnly value={result.url} onFocus={event => event.currentTarget.select()} /></label>
+      <button type="button" className="button" onClick={() => void copyLink(result.url!)}><Translated value={"Kopieer betaallink"} /></button>
       {copyStatus && <p role="status">{copyStatus}</p>}
     </div>}
   </form>

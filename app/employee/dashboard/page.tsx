@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -43,7 +44,7 @@ export default async function EmployeeDashboardPage({
   if (empError || !empData) {
     return (
       <div className="min-h-screen bg-[var(--bg)] p-8 text-center text-red-300">
-        Geen medewerkersprofiel gevonden.
+        <Translated value={"Geen medewerkersprofiel gevonden."} />
       </div>
     )
   }
@@ -79,7 +80,7 @@ export default async function EmployeeDashboardPage({
               activeTab === 'agenda' ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
-            Agenda
+            <Translated value={"Agenda"} />
           </Link>
           <Link 
             href="?tab=profiel" 
@@ -87,7 +88,7 @@ export default async function EmployeeDashboardPage({
               activeTab === 'profiel' ? 'text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'
             }`}
           >
-            Profiel
+            <Translated value={"Profiel"} />
           </Link>
         </div>
 
@@ -96,7 +97,7 @@ export default async function EmployeeDashboardPage({
             type="submit" 
             className="text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] transition-all"
           >
-            Uitloggen
+            <Translated value={"Uitloggen"} />
           </button>
         </form>
       </header>
@@ -108,10 +109,10 @@ export default async function EmployeeDashboardPage({
           <>
             <div>
               <h1 className="text-2xl font-semibold text-[var(--text)]">
-                Welkom terug, {empData.name}
+                <Translated value={"Welkom terug,"} /> {empData.name}
               </h1>
               <p className="text-xs font-bold text-[var(--muted)] mt-1">
-                Live overzicht van boekingen (Klik op een afspraak om de opmerking te lezen)
+                <Translated value={"Live overzicht van boekingen (Klik op een afspraak om de opmerking te lezen)"} />
               </p>
             </div>
             <div className="w-full">
@@ -123,10 +124,10 @@ export default async function EmployeeDashboardPage({
           <>
             <div>
               <h1 className="text-2xl font-semibold text-[var(--text)]">
-                Profiel
+                <Translated value={"Profiel"} />
               </h1>
               <p className="text-xs font-bold text-[var(--muted)] mt-1">
-                Beheer je naam, foto en werktijden
+                <Translated value={"Beheer je naam, foto en werktijden"} />
               </p>
             </div>
             
@@ -135,16 +136,16 @@ export default async function EmployeeDashboardPage({
               <div>
                 <h3 className="text-xl font-semibold text-[var(--text)]">{empData.name}</h3>
                 <span className="inline-block mt-1 bg-[var(--raised)] border border-[var(--line)] px-2.5 py-0.5 rounded-md text-xs font-semibold text-[var(--text)]">
-                  Actief
+                  <Translated value={"Actief"} />
                 </span>
               </div>
               <ProfilePhoto name={empData.name ?? 'Medewerker'} />
               
               <div className="h-px bg-[var(--raised)] w-full" />
               
-              {status === 'invalid' && <p role="alert">Controleer je naam, begin- en eindtijd en sessieduur.</p>}
-              {status === 'error' && <p role="alert">Je profiel kon niet worden opgeslagen.</p>}
-              {status === 'saved' && <p role="status">Je profiel is opgeslagen.</p>}
+              {status === 'invalid' && <p role="alert"><Translated value={"Controleer je naam, begin- en eindtijd en sessieduur."} /></p>}
+              {status === 'error' && <p role="alert"><Translated value={"Je profiel kon niet worden opgeslagen."} /></p>}
+              {status === 'saved' && <p role="status"><Translated value={"Je profiel is opgeslagen."} /></p>}
               <form action={async (formData: FormData) => {
                 'use server'
                 const supabaseServer = await createClient()
@@ -184,7 +185,7 @@ export default async function EmployeeDashboardPage({
                 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
-                    Volledige Naam
+                    <Translated value={"Volledige Naam"} />
                   </label>
                   <input 
                     type="text" 
@@ -197,7 +198,7 @@ export default async function EmployeeDashboardPage({
                 {/* WERKDAGEN SELECTIE */}
                 <div>
                   <label className="block text-xs font-semibold text-[var(--muted)] mb-2">
-                    Werkdagen
+                    <Translated value={"Werkdagen"} />
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {BESCHIKBARE_DAGEN.map((dag) => {
@@ -226,7 +227,7 @@ export default async function EmployeeDashboardPage({
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
-                      Start Werktijd
+                      <Translated value={"Start Werktijd"} />
                     </label>
                     <input 
                       type="time" 
@@ -237,7 +238,7 @@ export default async function EmployeeDashboardPage({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
-                      Eind Werktijd
+                      <Translated value={"Eind Werktijd"} />
                     </label>
                     <input 
                       type="time" 
@@ -250,7 +251,7 @@ export default async function EmployeeDashboardPage({
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--muted)] mb-1.5">
-                    Sessieduur in minuten
+                    <Translated value={"Sessieduur in minuten"} />
                   </label>
                   <input 
                     type="number" min={1} max={1440} required
@@ -264,7 +265,7 @@ export default async function EmployeeDashboardPage({
                   type="submit" 
                   className="w-full mt-4 bg-[var(--accent)] hover:bg-[#f1dabf] text-[var(--accent-ink)] py-4 rounded-lg text-xs font-semibold shadow-sm transition active:scale-[0.99]"
                 >
-                  Aanpassen
+                  <Translated value={"Aanpassen"} />
                 </button>
               </form>
             </div>

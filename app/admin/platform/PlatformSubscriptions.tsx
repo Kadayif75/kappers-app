@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
 import { useState } from 'react'
@@ -48,48 +49,48 @@ export default function PlatformSubscriptions({ rows, plans }: {
 
   return <section className={`panel ${styles.subscriptionSection}`} aria-labelledby="platform-subscriptions">
     <header className={styles.sectionHeading}>
-      <h2 id="platform-subscriptions">Abonnementen per account</h2>
-      <p>{rows.filter(row => row.billing?.linked).length} gekoppelde Stripe-abonnementen</p>
+      <h2 id="platform-subscriptions"><Translated value={"Abonnementen per account"} /></h2>
+      <p>{rows.filter(row => row.billing?.linked).length} <Translated value={"gekoppelde Stripe-abonnementen"} /></p>
     </header>
     <div className={styles.filters}>
       <div>
-        <label htmlFor="subscription-search">Zoeken</label>
+        <label htmlFor="subscription-search"><Translated value={"Zoeken"} /></label>
         <input id="subscription-search" type="search" value={query} maxLength={100} placeholder="Naam, e-mailadres of salon"
           onChange={event => { setQuery(event.target.value); setPage(1) }} />
       </div>
       <div>
-        <label htmlFor="subscription-status">Status</label>
+        <label htmlFor="subscription-status"><Translated value={"Status"} /></label>
         <select id="subscription-status" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}>
-          <option value="">Alle statussen</option>
+          <option value=""><Translated value={"Alle statussen"} /></option>
           {Object.entries(statusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          <option value="canceling">Opzegging ingepland</option>
-          <option value="none">Zonder abonnement</option>
+          <option value="canceling"><Translated value={"Opzegging ingepland"} /></option>
+          <option value="none"><Translated value={"Zonder abonnement"} /></option>
         </select>
       </div>
       <div>
-        <label htmlFor="subscription-plan">Pakket</label>
+        <label htmlFor="subscription-plan"><Translated value={"Pakket"} /></label>
         <select id="subscription-plan" value={plan} onChange={event => { setPlan(event.target.value); setPage(1) }}>
-          <option value="">Alle pakketten</option>
+          <option value=""><Translated value={"Alle pakketten"} /></option>
           <option value="flex">BARBR</option>
           {plans.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </div>
       <div>
-        <label htmlFor="subscription-cycle">Facturatie</label>
+        <label htmlFor="subscription-cycle"><Translated value={"Facturatie"} /></label>
         <select id="subscription-cycle" value={cycle} onChange={event => { setCycle(event.target.value); setPage(1) }}>
-          <option value="">Alle periodes</option>
-          <option value="month">Maandelijks</option>
-          <option value="year">Jaarlijks</option>
+          <option value=""><Translated value={"Alle periodes"} /></option>
+          <option value="month"><Translated value={"Maandelijks"} /></option>
+          <option value="year"><Translated value={"Jaarlijks"} /></option>
         </select>
       </div>
-      {(query || status || plan || cycle) && <button className="button" type="button" onClick={reset}>Wis filters</button>}
+      {(query || status || plan || cycle) && <button className="button" type="button" onClick={reset}><Translated value={"Wis filters"} /></button>}
     </div>
-    {visible.length === 0 ? <p className={styles.empty} role="status">Geen accounts gevonden voor deze filters.</p> : <>
+    {visible.length === 0 ? <p className={styles.empty} role="status"><Translated value={"Geen accounts gevonden voor deze filters."} /></p> : <>
       <div className="table-wrap">
         <table className={styles.table}>
           <thead><tr>
-            <th scope="col">Account</th><th scope="col">Salons</th><th scope="col">Pakket</th>
-            <th scope="col">Facturatie</th><th scope="col">Status</th><th scope="col">Details</th>
+            <th scope="col"><Translated value={"Account"} /></th><th scope="col"><Translated value={"Salons"} /></th><th scope="col"><Translated value={"Pakket"} /></th>
+            <th scope="col"><Translated value={"Facturatie"} /></th><th scope="col"><Translated value={"Status"} /></th><th scope="col"><Translated value={"Details"} /></th>
           </tr></thead>
           <tbody>{visible.slice(start, start + pageSize).map(({ user, billing, salons }) => <tr key={user.id}>
             <td><strong>{user.name || user.email || 'Account'}</strong>
@@ -100,18 +101,18 @@ export default function PlatformSubscriptions({ rows, plans }: {
             <td>{billingCycle(billing?.cycle)}</td>
             <td>
               <span className={styles.badge} data-status={billing?.status ?? undefined}>{billingStatus(billing)}</span>
-              {billing?.cancel_at_period_end && billing.status !== 'canceled' && <small className={styles.secondaryText}>Opzegging ingepland</small>}
+              {billing?.cancel_at_period_end && billing.status !== 'canceled' && <small className={styles.secondaryText}><Translated value={"Opzegging ingepland"} /></small>}
             </td>
             <td><Link href={'/admin/platform/abonnementen/' + user.id} prefetch={false}
-              aria-label={`Bekijk abonnement van ${user.name || user.email || 'account'}`}>Bekijken</Link></td>
+              aria-label={`Bekijk abonnement van ${user.name || user.email || 'account'}`}><Translated value={"Bekijken"} /></Link></td>
           </tr>)}</tbody>
         </table>
       </div>
       <footer className={styles.pagination}>
-        <p role="status">{start + 1}–{Math.min(start + pageSize, visible.length)} van {visible.length} accounts</p>
+        <p role="status">{start + 1}–{Math.min(start + pageSize, visible.length)} <Translated value={"van"} /> {visible.length} <Translated value={"accounts"} /></p>
         {last > 1 && <div>
-          <button type="button" className="button" disabled={current === 1} onClick={() => setPage(current - 1)}>Vorige</button>
-          <button type="button" className="button" disabled={current === last} onClick={() => setPage(current + 1)}>Volgende</button>
+          <button type="button" className="button" disabled={current === 1} onClick={() => setPage(current - 1)}><Translated value={"Vorige"} /></button>
+          <button type="button" className="button" disabled={current === last} onClick={() => setPage(current + 1)}><Translated value={"Volgende"} /></button>
         </div>}
       </footer>
     </>}

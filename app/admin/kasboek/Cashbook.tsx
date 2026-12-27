@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useRef, useState, type FormEvent } from 'react'
 import useSWR from 'swr'
@@ -156,14 +157,14 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
       </aside>
       <div className={styles.board}>
         <header className={styles.toolbar}>
-          <h1>Kasboek</h1>
+          <h1><Translated value={"Kasboek"} /></h1>
           <div className={styles.actions}>
             <Link href="/admin/agenda" className={`${styles.button} ${styles.appointments}`}>
-              <ReceiptText size={14} /> Afspraken
+              <ReceiptText size={14} /> <Translated value={"Afspraken"} />
             </Link>
-            <button type="button" className={styles.button} disabled={!ready} onClick={exportRows}><Download size={14} /> Exporteren</button>
-            <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Startsaldo')}><Wallet size={14} /> Startsaldo</button>
-            <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Transactie')}><Plus size={14} /> Transactie</button>
+            <button type="button" className={styles.button} disabled={!ready} onClick={exportRows}><Download size={14} /> <Translated value={"Exporteren"} /></button>
+            <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Startsaldo')}><Wallet size={14} /> <Translated value={"Startsaldo"} /></button>
+            <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Transactie')}><Plus size={14} /> <Translated value={"Transactie"} /></button>
             <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Dag afsluiten')}><LockOpen size={14} /> {closed ? 'Dag afgesloten' : 'Dag afsluiten'}</button>
           </div>
         </header>
@@ -178,15 +179,15 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
             ))}
           </dl>
           <section aria-labelledby="cashbook-transactions" className={styles.transactions}>
-            <h2 id="cashbook-transactions">Transacties</h2>
-            <p className={styles.subheading}>Transacties op <time dateTime={selected}>{date}</time></p>
+            <h2 id="cashbook-transactions"><Translated value={"Transacties"} /></h2>
+            <p className={styles.subheading}><Translated value={"Transacties op"} /> <time dateTime={selected}>{date}</time></p>
             <div className={styles.filters}>
               <input aria-label="Transacties zoeken" placeholder="Zoeken..." type="search" value={query} onChange={event => {
                 setQuery(event.target.value)
                 setPage(0)
               }} />
               <details className={styles.columnMenu}>
-                <summary className={styles.button}>Kolommen <ChevronDown size={16} /></summary>
+                <summary className={styles.button}><Translated value={"Kolommen"} /> <ChevronDown size={16} /></summary>
                 <div className={styles.menu}>
                   {columns.map(column => (
                     <label key={column.key}><input type="checkbox" checked={!hidden.includes(column.key)}
@@ -220,7 +221,7 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
                   )) : (
                     <tr><td className={styles.empty} colSpan={visible.length}>
                       {ready ? 'Geen transacties gevonden in deze periode.' : ledgerError ? (
-                        <button type="button" className={styles.button} onClick={() => { void mutate() }}>Laden mislukt. Opnieuw proberen</button>
+                        <button type="button" className={styles.button} onClick={() => { void mutate() }}><Translated value={"Laden mislukt. Opnieuw proberen"} /></button>
                       ) : 'Kasboek laden…'}
                     </td></tr>
                   )}
@@ -230,8 +231,8 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
             <footer className={styles.tableFooter}>
               <span aria-live="polite">{ready ? `${filtered.length} transactie(s).` : '—'}</span>
               <div>
-                <button type="button" className={styles.button} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Vorige</button>
-                <button type="button" className={styles.button} disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}>Volgende</button>
+                <button type="button" className={styles.button} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><Translated value={"Vorige"} /></button>
+                <button type="button" className={styles.button} disabled={currentPage === maxPage} onClick={() => setPage(currentPage + 1)}><Translated value={"Volgende"} /></button>
               </div>
             </footer>
           </section>
@@ -244,15 +245,15 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
                 <h2 id="cashbook-action">{action}</h2>
                 <button type="button" className={styles.button} aria-label="Sluiten" disabled={saving} onClick={() => dialog.current?.close()}><X size={16} /></button>
               </header>
-              {action === 'Dag afsluiten' ? <p>Kasdag {date} definitief afsluiten?</p> : (
+              {action === 'Dag afsluiten' ? <p><Translated value={"Kasdag"} /> {date} <Translated value={"definitief afsluiten?"} /></p> : (
                 <>
                   {action === 'Transactie' ? (
                     <>
-                      <label>Type<select name="type"><option>Ontvangst</option><option>Uitgave</option></select></label>
-                      <label>Omschrijving<input name="description" required maxLength={150} /></label>
+                      <label><Translated value={"Type"} /><select name="type"><option value="Ontvangst"><Translated value={"Ontvangst"} /></option><option value="Uitgave"><Translated value={"Uitgave"} /></option></select></label>
+                      <label><Translated value={"Omschrijving"} /><input name="description" required maxLength={150} /></label>
                     </>
                   ) : null}
-                  <label>Bedrag in euro
+                  <label><Translated value={"Bedrag in euro"} />
                     <input name="amount" type="number" step="0.01" min={action === 'Transactie' ? '0.01' : '0'}
                       max={action === 'Transactie' ? 100000 : 1000000} required defaultValue={action === 'Startsaldo' && ledger?.opening != null ? ledger.opening / 100 : undefined} />
                   </label>

@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Ban, CalendarDays, Check, Plus, Upload, X } from 'lucide-react'
@@ -175,7 +176,7 @@ export default function AgendaBoard({
       <aside className={styles.rail} aria-label="Datum en medewerkers">
         <MonthCalendar key={calendarReset} selected={selected} onSelect={onSelect} />
         <fieldset className={styles.filters}>
-          <legend>Medewerkers</legend>
+          <legend><Translated value={"Medewerkers"} /></legend>
           {[...staff.values()].map(({ id, name }) => (
             <button type="button" role="switch" aria-checked={!hidden.includes(id)} className={styles.employee}
               onClick={() => setHidden(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id])} key={id}>
@@ -273,12 +274,12 @@ export default function AgendaBoard({
               <form method="dialog"><button disabled={saving} className={styles.icon} aria-label="Sluiten"><X size={18} /></button></form>
             </header>
             <dl>
-              <div><dt>Datum</dt><dd>{dateLabel.format(calendarDate(selected))}</dd></div>
-              <div><dt>Tijd</dt><dd>{clock(focused.start)} – {clock(focused.end)}</dd></div>
-              <div><dt>Medewerker</dt><dd>{staff.get(focused.staffId)?.name}</dd></div>
-              {focused.booking.service_names ? <div><dt>Behandeling</dt><dd>{focused.booking.service_names}</dd></div> : null}
-              {focused.booking.customer_email ? <div><dt>E-mail</dt><dd>{focused.booking.customer_email}</dd></div> : null}
-              {focused.booking.total_price != null ? <div><dt>Prijs</dt><dd>{formatter.format(Number(focused.booking.total_price))}</dd></div> : null}
+              <div><dt><Translated value={"Datum"} /></dt><dd>{dateLabel.format(calendarDate(selected))}</dd></div>
+              <div><dt><Translated value={"Tijd"} /></dt><dd>{clock(focused.start)} – {clock(focused.end)}</dd></div>
+              <div><dt><Translated value={"Medewerker"} /></dt><dd>{staff.get(focused.staffId)?.name}</dd></div>
+              {focused.booking.service_names ? <div><dt><Translated value={"Behandeling"} /></dt><dd>{focused.booking.service_names}</dd></div> : null}
+              {focused.booking.customer_email ? <div><dt><Translated value={"E-mail"} /></dt><dd>{focused.booking.customer_email}</dd></div> : null}
+              {focused.booking.total_price != null ? <div><dt><Translated value={"Prijs"} /></dt><dd>{formatter.format(Number(focused.booking.total_price))}</dd></div> : null}
             </dl>
             {onSave && <form className={styles.edit} onSubmit={async event => {
               event.preventDefault()
@@ -292,18 +293,18 @@ export default function AgendaBoard({
               setSaveFailed(!saved)
               if (saved) dialog.current?.close()
             }}>
-              <label>Status
+              <label><Translated value={"Status"} />
                 <select name="status" defaultValue={focused.booking.status || 'confirmed'}>
-                  <option value="confirmed">Bevestigd</option>
-                  <option value="completed">Afgerond</option>
-                  <option value="no_show">Niet verschenen</option>
-                  <option value="cancelled">Geannuleerd</option>
+                  <option value="confirmed"><Translated value={"Bevestigd"} /></option>
+                  <option value="completed"><Translated value={"Afgerond"} /></option>
+                  <option value="no_show"><Translated value={"Niet verschenen"} /></option>
+                  <option value="cancelled"><Translated value={"Geannuleerd"} /></option>
                 </select>
               </label>
-              <label>Fooi (€)
+              <label><Translated value={"Fooi (€)"} />
                 <input type="number" name="tip" min="0" step="0.01" max="9999999" defaultValue={focused.booking.tip ?? 0} />
               </label>
-              {saveFailed && <p role="alert">Opslaan mislukt. Controleer of het tijdslot nog beschikbaar is.</p>}
+              {saveFailed && <p role="alert"><Translated value={"Opslaan mislukt. Controleer of het tijdslot nog beschikbaar is."} /></p>}
               <button disabled={saving}>{saving ? 'Opslaan…' : 'Opslaan'}</button>
             </form>}
           </>

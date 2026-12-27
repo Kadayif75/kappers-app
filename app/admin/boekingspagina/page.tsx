@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import { Icon, PageHeading } from '../StudioUi'
 import { activeSalon, management } from '@/lib/supabase/management'
 import { hasPlanAccess } from '@/lib/subscription'
@@ -21,16 +22,16 @@ export default async function BookingPage() {
           <h2>{salon.name}</h2>
           <p>{data?.address}</p>
           <p>{data?.intro}</p>
-          <Link className="info-row interactive-row" href="/admin/medewerkers">Team beheren <Icon name="right" /></Link>
-          <Link className="info-row interactive-row" href="/admin/reviews">Reviews beheren <Icon name="right" /></Link>
-          <Link className="info-row interactive-row" href="/admin/instellingen?tab=openingstijden">Openingstijden <Icon name="right" /></Link>
+          <Link className="info-row interactive-row" href="/admin/medewerkers"><Translated value={"Team beheren"} /> <Icon name="right" /></Link>
+          <Link className="info-row interactive-row" href="/admin/reviews"><Translated value={"Reviews beheren"} /> <Icon name="right" /></Link>
+          <Link className="info-row interactive-row" href="/admin/instellingen?tab=openingstijden"><Translated value={"Openingstijden"} /> <Icon name="right" /></Link>
         </div>
       </section>
       <section className="panel booking-preview">
         <div className="booking-hero">
-          <span className="eyebrow">Barbershop</span>
+          <span className="eyebrow"><Translated value={"Barbershop"} /></span>
           <h2>{salon.name}</h2>
-          <Link href={url} className="button button-primary">Afspraak boeken <Icon name="arrow" /></Link>
+          <Link href={url} className="button button-primary"><Translated value={"Afspraak boeken"} /> <Icon name="arrow" /></Link>
         </div>
       </section>
     </div>

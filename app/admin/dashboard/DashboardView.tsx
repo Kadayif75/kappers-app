@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { AgendaBooking, AgendaEmployee } from '../agenda/AgendaBoard'
@@ -158,11 +159,11 @@ export default function DashboardView({ salonId }: { salonId: string }) {
   const todayRevenue = todayBookings.reduce((sum, b) =>
     b.status !== 'no_show' ? sum + Number(b.total_price ?? 0) : sum, 0)
 
-  if (failed) return <p role="alert" className="p-8">Het dashboard kon niet worden geladen. Vernieuw de pagina.</p>
+  if (failed) return <p role="alert" className="p-8"><Translated value={"Het dashboard kon niet worden geladen. Vernieuw de pagina."} /></p>
   if (loading) {
     return (
       <div className="p-20 text-center font-black italic uppercase text-slate-300 animate-pulse">
-        Dashboard laden...
+        <Translated value={"Dashboard laden..."} />
       </div>
     )
   }
@@ -174,10 +175,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-4">
         <div>
           <h1 className="text-6xl font-black italic uppercase tracking-tighter leading-none mb-2 text-[var(--text)]">
-            Dashboard
+            <Translated value={"Dashboard"} />
           </h1>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">
-            Jouw persoonlijke werkruimte & overzicht
+            <Translated value={"Jouw persoonlijke werkruimte & overzicht"} />
           </p>
         </div>
 
@@ -187,7 +188,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               onClick={() => setIsCatalogOpen(true)}
               className="bg-emerald-500 hover:bg-emerald-600 text-[var(--text)] px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg transition-all flex items-center gap-2"
             >
-              <span>+ Widget Toevoegen</span>
+              <span><Translated value={"+ Widget Toevoegen"} /></span>
             </button>
           )}
 
@@ -232,7 +233,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {isEditMode && (
                 <div className="absolute -top-3 right-4 z-20 flex items-center gap-1.5 bg-slate-900 text-[var(--text)] px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest shadow-xl">
                   <span className="text-slate-400 select-none cursor-grab active:cursor-grabbing">
-                    ⋮⋮ Slepen
+                    <Translated value={"⋮⋮ Slepen"} />
                   </span>
                   <span className="opacity-30">|</span>
                   <button
@@ -259,7 +260,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'revenue_today' && (
                 <div className="flex flex-col justify-between h-full min-h-[140px]">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                    Omzet Vandaag
+                    <Translated value={"Omzet Vandaag"} />
                   </span>
                   <div className="my-2">
                     <span className="text-5xl font-black italic tracking-tighter text-[var(--text)]">
@@ -267,7 +268,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     </span>
                   </div>
                   <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">
-                    Live bijgewerkt
+                    <Translated value={"Live bijgewerkt"} />
                   </span>
                 </div>
               )}
@@ -276,19 +277,19 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'bookings_count' && (
                 <div className="flex flex-col justify-between h-full min-h-[140px]">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                    Afspraken Vandaag
+                    <Translated value={"Afspraken Vandaag"} />
                   </span>
                   <div className="my-2 flex items-baseline gap-2">
                     <span className="text-5xl font-black italic tracking-tighter text-[var(--text)]">
                       {todayBookings.length}
                     </span>
-                    <span className="text-xs font-black text-slate-400 uppercase">afspraken</span>
+                    <span className="text-xs font-black text-slate-400 uppercase"><Translated value={"afspraken"} /></span>
                   </div>
                   <Link
                     href="/admin/agenda"
                     className="text-[10px] font-black text-black hover:underline uppercase tracking-widest"
                   >
-                    Bekijk agenda →
+                    <Translated value={"Bekijk agenda →"} />
                   </Link>
                 </div>
               )}
@@ -297,7 +298,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'quick_actions' && (
                 <div className="flex flex-col h-full">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">
-                    Snelle Acties
+                    <Translated value={"Snelle Acties"} />
                   </span>
                   <div className="grid grid-cols-2 gap-2.5">
                     <Link
@@ -305,28 +306,28 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                       className="p-4 rounded-2xl bg-[var(--raised)] hover:bg-black hover:text-[var(--text)] transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">📅</span>
-                      <span className="text-[10px] font-black uppercase tracking-widest">Agenda Openen</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest"><Translated value={"Agenda Openen"} /></span>
                     </Link>
                     <Link
                       href="/admin/medewerkers"
                       className="p-4 rounded-2xl bg-[var(--raised)] hover:bg-black hover:text-[var(--text)] transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">👥</span>
-                      <span className="text-[10px] font-black uppercase tracking-widest">Team Beheren</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest"><Translated value={"Team Beheren"} /></span>
                     </Link>
                     <Link
                       href="/admin/diensten"
                       className="p-4 rounded-2xl bg-[var(--raised)] hover:bg-black hover:text-[var(--text)] transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">✂️</span>
-                      <span className="text-[10px] font-black uppercase tracking-widest">Dienst Toevoegen</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest"><Translated value={"Dienst Toevoegen"} /></span>
                     </Link>
                     <button
                       onClick={() => alert('Snelkoppeling: Maak een nieuwe afspraak aan')}
                       className="p-4 rounded-2xl bg-[var(--raised)] hover:bg-black hover:text-[var(--text)] transition-all text-left flex flex-col justify-between group/btn"
                     >
                       <span className="text-xl mb-1">➕</span>
-                      <span className="text-[10px] font-black uppercase tracking-widest">Nieuwe Boeking</span>
+                      <span className="text-[10px] font-black uppercase tracking-widest"><Translated value={"Nieuwe Boeking"} /></span>
                     </button>
                   </div>
                 </div>
@@ -337,14 +338,14 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                 <div className="flex flex-col h-full">
                   <div className="flex justify-between items-center mb-4">
                     <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                      Aankomende Afspraken Vandaag
+                      <Translated value={"Aankomende Afspraken Vandaag"} />
                     </span>
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                   </div>
 
                   {todayBookings.length === 0 ? (
                     <p className="text-xs font-bold text-slate-300 italic py-6 text-center">
-                      Geen afspraken gepland voor vandaag.
+                      <Translated value={"Geen afspraken gepland voor vandaag."} />
                     </p>
                   ) : (
                     <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
@@ -383,10 +384,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'team_status' && (
                 <div className="flex flex-col h-full">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">
-                    Teambezetting ({employees.length})
+                    <Translated value={"Teambezetting ("} />{employees.length})
                   </span>
                   {employees.length === 0 ? (
-                    <p className="text-xs font-bold text-slate-300 italic py-4">Geen teamleden gevonden.</p>
+                    <p className="text-xs font-bold text-slate-300 italic py-4"><Translated value={"Geen teamleden gevonden."} /></p>
                   ) : (
                     <div className="space-y-2">
                       {employees.map(emp => (
@@ -420,7 +421,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'quick_notes' && (
                 <div className="flex flex-col h-full">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-3">
-                    Salon Notitieblok
+                    <Translated value={"Salon Notitieblok"} />
                   </span>
                   <textarea
                     maxLength={4000}
@@ -432,7 +433,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                     className="w-full bg-[var(--raised)] rounded-2xl p-4 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-black resize-none"
                   />
                   <span className="text-[9px] font-bold text-slate-300 mt-2 text-right">
-                    Wordt opgeslagen als je het tekstvak verlaat
+                    <Translated value={"Wordt opgeslagen als je het tekstvak verlaat"} />
                   </span>
                 </div>
               )}
@@ -441,11 +442,11 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               {widget.type === 'top_services' && (
                 <div className="flex flex-col h-full">
                   <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">
-                    Populairste Behandelingen
+                    <Translated value={"Populairste Behandelingen"} />
                   </span>
                   {topServices.length === 0 ? (
                     <p className="text-xs font-bold text-slate-300 italic py-4 text-center">
-                      Nog geen behandelingen geboekt.
+                      <Translated value={"Nog geen behandelingen geboekt."} />
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -456,7 +457,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                           </span>
                           <div className="flex items-center gap-2">
                             <span className="text-[10px] font-bold text-slate-400">
-                              {service.count}x geboekt
+                              {service.count}<Translated value={"x geboekt"} />
                             </span>
                             <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
                               rankIndex === 0 ? 'text-emerald-600 bg-emerald-50' : 'text-slate-500 bg-[var(--surface)]'
@@ -481,10 +482,10 @@ export default function DashboardView({ salonId }: { salonId: string }) {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-xl">
           <div className="bg-[var(--surface)] w-full max-w-xl rounded-[3rem] p-10 shadow-2xl animate-in fade-in zoom-in duration-300">
             <h2 className="text-4xl font-black italic uppercase tracking-tighter text-[var(--text)] mb-2 text-center">
-              Widget Catalogus
+              <Translated value={"Widget Catalogus"} />
             </h2>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center mb-8">
-              Kies een widget om toe te voegen aan jouw dashboard
+              <Translated value={"Kies een widget om toe te voegen aan jouw dashboard"} />
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-8 max-h-[60vh] overflow-y-auto p-1">
@@ -505,11 +506,11 @@ export default function DashboardView({ salonId }: { salonId: string }) {
                       <span className="font-black text-sm uppercase italic">{item.title}</span>
                       {isAlreadyAdded && (
                         <span className="text-[8px] font-black uppercase px-2 py-0.5 bg-slate-200 text-slate-600 rounded-full">
-                          Al Actief
+                          <Translated value={"Al Actief"} />
                         </span>
                       )}
                     </div>
-                    <span className="text-[9px] font-black uppercase opacity-60">Standaard formaat: {item.size}</span>
+                    <span className="text-[9px] font-black uppercase opacity-60"><Translated value={"Standaard formaat:"} /> {item.size}</span>
                   </button>
                 )
               })}
@@ -519,7 +520,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
               onClick={() => setIsCatalogOpen(false)}
               className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all"
             >
-              Sluiten
+              <Translated value={"Sluiten"} />
             </button>
           </div>
         </div>

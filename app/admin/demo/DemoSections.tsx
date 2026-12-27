@@ -1,3 +1,6 @@
+'use client'
+
+import { useLanguage } from '@/components/LanguageProvider'
 import { demoSalonName } from '../adminRoutes'
 import { offsetDays, salonDay } from '../agenda/agendaDate'
 import { euro, type Page } from '../studioData'
@@ -25,7 +28,7 @@ const examples: Record<Exclude<Section, 'Kasboek' | 'Betalingen'>, { heading: st
   ] },
   Marketing: { heading: 'Boekingspagina en reviews', entries: [
     { title: 'Boekingen delen', detail: 'Deel je boekingslink via je website en sociale kanalen.' },
-    { title: 'Reviews uitlichten', detail: `${demoReviews.length} voorbeeldreviews voor je boekingspagina.` },
+    { title: 'Reviews uitlichten', detail: 'Voorbeeldreviews voor je boekingspagina.', value: String(demoReviews.length) },
   ] },
   Openingstijden: { heading: 'Weekrooster', entries: ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag']
     .map(title => ({ title, detail: 'Geopend', value: '09:00 – 18:00' })) },
@@ -37,12 +40,13 @@ const examples: Record<Exclude<Section, 'Kasboek' | 'Betalingen'>, { heading: st
 }
 
 export default function DemoSections({ section, bookings, today }: { section: Section; bookings: DemoBooking[]; today: string }) {
+  const { translate } = useLanguage()
   const settled = bookings.filter(booking => booking.status === 'completed' && salonDay(new Date(booking.booking_time)) >= offsetDays(today, -3))
   const revenue = settled.reduce((sum, booking) => sum + booking.total_price + booking.tip, 0)
   const { heading, entries } = section === 'Kasboek' || section === 'Betalingen' ? {
     heading: section === 'Kasboek' ? 'Kassaldo' : 'Ontvangen betalingen',
     entries: [
-      { title: 'Totaal afgelopen vier dagen', detail: `${settled.length} afgeronde afspraken`, value: euro(revenue) },
+      { title: 'Totaal afgelopen vier dagen', detail: translate('Afgeronde afspraken') + ` · ${settled.length}`, value: euro(revenue) },
       ...settled.slice(-5).reverse().map(booking => ({
         id: booking.id, title: booking.customer_name, detail: booking.service_names, value: euro(booking.total_price + booking.tip),
       })),
@@ -51,12 +55,12 @@ export default function DemoSections({ section, bookings, today }: { section: Se
 
   return <div className={styles.sample}>
     {!['Team', 'Behandelingen', 'Schermen', 'Openingstijden', 'Instellingen'].includes(section) &&
-      <header className="page-heading"><h1>{section}</h1></header>}
+      <header className="page-heading"><h1>{translate(section)}</h1></header>}
     <section className="panel record-body">
-      <h2>{heading}</h2>
+      <h2>{translate(heading)}</h2>
       <ul className={styles.entries}>{entries.map(entry => <li key={entry.id ?? entry.title}>
-        <div><strong>{entry.title}</strong><p>{entry.detail}</p></div>
-        {entry.value && <span>{entry.value}</span>}
+        <div><strong>{translate(entry.title)}</strong><p>{translate(entry.detail)}</p></div>
+        {entry.value && <span>{translate(entry.value)}</span>}
       </li>)}</ul>
     </section>
   </div>

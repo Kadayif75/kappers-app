@@ -1,4 +1,5 @@
 'use client'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Avatar, Calendar, Empty, Icon } from '../StudioUi'
@@ -37,6 +38,7 @@ export type OverviewData = {
 }
 
 export function DatePicker({ date, setDate }: {date: string; setDate: (value: string) => void}) {
+  const { locale, translate } = useLanguage()
   const [open, setOpen] = useState(false);
   return (
     <div className="popover-anchor">
@@ -46,14 +48,14 @@ export function DatePicker({ date, setDate }: {date: string; setDate: (value: st
         onClick={() => setOpen(!open)}
       >
         <Icon name="calendar" size={16} />
-        <span>{formatDate(date)}</span>
+        <span>{formatDate(date, locale)}</span>
         <Icon name="down" size={14} />
       </button>
       {open && (
         <>
           <button
             className="popover-dismiss"
-            aria-label="Sluit datumkiezer"
+            aria-label={translate('Sluit datumkiezer')}
             onClick={() => setOpen(false)}
           />
           <div className="popover date-popover">
@@ -71,7 +73,7 @@ export function DatePicker({ date, setDate }: {date: string; setDate: (value: st
                 setOpen(false);
               }}
             >
-              Naar vandaag
+              <Translated value={"Naar vandaag"} />
             </button>
           </div>
         </>
@@ -91,6 +93,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
   initialTime: number
   demo?: boolean
 }) {
+  const { locale, translate } = useLanguage()
   const [showAll, setShowAll] = useState(demo)
   const [detail, setDetail] = useState<Appointment | null>(null)
   const [now, setNow] = useState(initialTime)
@@ -111,58 +114,58 @@ export default function Overview({ data, status, date, setDate, salonName, accou
   const numbers = [
     {
       title: "Omzet",
-      value: euro(data.revenue),
+      value: euro(data.revenue, locale),
       note: "Geboekte omzet",
       icon: "wallet",
     },
     {
       title: "Boekingen",
       value: data.bookings,
-      note: `${upcoming.length} nog op de planning`,
+      note: `${upcoming.length} ${translate('nog op de planning')}`,
       icon: "calendar",
     },
-    { title: "Fooien", value: euro(data.tips ?? 0), note: "Ontvangen fooien", icon: "heart" },
+    { title: "Fooien", value: euro(data.tips ?? 0, locale), note: "Ontvangen fooien", icon: "heart" },
     { title: "Wachtrij", value: data.waitlist ?? 0, note: "Wachtende klanten", icon: "clock" },
   ] as const;
 
   return (
     <>
-      {status && <p role="status">{status}</p>}
+      {status && <p role="status">{translate(status)}</p>}
       {detail && <dialog ref={node => { if (node && !node.open) node.showModal() }} onClose={() => setDetail(null)} className="appointment-detail">
         <h2>{detail.name}</h2>
-        <p>{formatDate(date)} · {detail.time}</p>
-        <p>{detail.service} · {detail.duration} min · {detail.barber}</p>
-        <form method="dialog"><button className="button button-primary">Sluiten</button></form>
+        <p>{formatDate(date, locale)} · {detail.time}</p>
+        <p>{demo ? translate(detail.service) : detail.service} · {detail.duration} min · {detail.barber}</p>
+        <form method="dialog"><button className="button button-primary"><Translated value={"Sluiten"} /></button></form>
       </dialog>}
       <section className="day-intro" aria-labelledby="day-title">
         <div className="day-editorial">
           <p className="section-index">
-            <span /> {salonName} <b>/</b> Dagoverzicht
+            <span /> {salonName} <b>/</b> <Translated value={"Dagoverzicht"} />
           </p>
           <h1 id="day-title">
-            De <em>werkdag.</em>
+            <Translated value={"De"} /> <em><Translated value={"werkdag."} /></em>
           </h1>
           <p className="day-greeting">
             {sameDay
-              ? `Welkom, ${accountName.split(" ")[0]}. Zo staat je salon er vandaag voor.`
-              : "Bekijk de planning en cijfers van deze salondag."}
+              ? translate('Welkom, {name}. Zo staat je salon er vandaag voor.').replace('{name}', () => accountName.split(' ')[0])
+              : translate('Bekijk de planning en cijfers van deze salondag.')}
           </p>
         </div>
         <div className="day-actions">
           <DatePicker date={date} setDate={setDate} />
-          <Link className="text-link" href={`${agendaHref}?date=${date}`}>Naar agenda <Icon name="arrow" /></Link>
+          <Link className="text-link" href={`${agendaHref}?date=${date}`}><Translated value={"Naar agenda"} /> <Icon name="arrow" /></Link>
         </div>
       </section>
 
-      <section className="day-numbers" aria-label="Kerncijfers voor de gekozen dag">
+      <section className="day-numbers" aria-label={translate('Kerncijfers voor de gekozen dag')}>
         {numbers.map(({ title, value, note, icon }) => (
           <div className="day-stat" key={title}>
             <div className="day-stat-title">
-              <span>{title}</span>
+              <span>{translate(title)}</span>
               <Icon name={icon} size={17} />
             </div>
             <strong>{value}</strong>
-            <small>{note}</small>
+              <small>{translate(note)}</small>
           </div>
         ))}
       </section>
@@ -171,15 +174,15 @@ export default function Overview({ data, status, date, setDate, salonName, accou
         <section className="day-schedule" aria-labelledby="schedule-title">
           <div className="day-section-heading">
             <div>
-              <p className="section-index">Planning</p>
-              <h2 id="schedule-title">Afspraken</h2>
+              <p className="section-index"><Translated value={"Planning"} /></p>
+              <h2 id="schedule-title"><Translated value={"Afspraken"} /></h2>
             </div>
-            <div className="schedule-filter" role="group" aria-label="Afspraakfilter">
+            <div className="schedule-filter" role="group" aria-label={translate('Afspraakfilter')}>
               <button aria-pressed={!showAll} onClick={() => setShowAll(false)}>
-                Komend
+                <Translated value={"Komend"} />
               </button>
               <button aria-pressed={showAll} onClick={() => setShowAll(true)}>
-                Hele dag
+                <Translated value={"Hele dag"} />
               </button>
             </div>
           </div>
@@ -195,15 +198,15 @@ export default function Overview({ data, status, date, setDate, salonName, accou
                     <span className="stacked-text">
                       <strong>{appointment.name}</strong>
                       <small>
-                        {appointment.id === next?.id ? "Volgende · " : ""}
-                        {appointment.service} · {appointment.duration} min
+                        {appointment.id === next?.id && `${translate('Volgende')} · `}
+                        {demo ? translate(appointment.service) : appointment.service} · {appointment.duration} min
                       </small>
                     </span>
                     <span className="timeline-barber">
                       <Avatar name={appointment.barber} small />
                       <span>{appointment.barber.split(" ")[0]}</span>
                     </span>
-                    <span className="timeline-status">{appointment.status}</span>
+                    <span className="timeline-status">{translate(appointment.status)}</span>
                     <Icon name="right" size={15} />
                   </button>
                 </li>
@@ -218,14 +221,14 @@ export default function Overview({ data, status, date, setDate, salonName, accou
           )}
         </section>
 
-        <aside className="day-crew" aria-label="Teamoverzicht">
+        <aside className="day-crew" aria-label={translate('Teamoverzicht')}>
           <section>
             <div className="day-section-heading">
               <div>
-                <p className="section-index">In de salon</p>
-                <h2>Barbers aan het werk</h2>
+                <p className="section-index"><Translated value={"In de salon"} /></p>
+                <h2><Translated value={"Barbers aan het werk"} /></h2>
               </div>
-              <Link className="text-link" href={teamHref}>Team <Icon name="arrow" /></Link>
+              <Link className="text-link" href={teamHref}><Translated value={"Team"} /> <Icon name="arrow" /></Link>
             </div>
             <div className="crew-grid">
               {currentTeam.map((barber) => (
@@ -238,7 +241,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
                   <span className="stacked-text">
                     <strong>{barber.name}</strong>
                     <small>
-                      {barber.count} {barber.count === 1 ? "afspraak" : "afspraken"}
+                      {barber.count} {translate(barber.count === 1 ? 'afspraak' : 'afspraken')}
                     </small>
                   </span>
                 </Link>
@@ -248,8 +251,8 @@ export default function Overview({ data, status, date, setDate, salonName, accou
           <section className="crew-ranking">
             <div className="day-section-heading">
               <div>
-                <p className="section-index">Alle afspraken</p>
-                <h2>Teamprestaties</h2>
+                <p className="section-index"><Translated value={"Alle afspraken"} /></p>
+                <h2><Translated value={"Teamprestaties"} /></h2>
               </div>
               <Icon name="trophy" size={19} />
             </div>

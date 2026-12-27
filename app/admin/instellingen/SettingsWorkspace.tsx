@@ -1,4 +1,5 @@
 'use client'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
 import LoadingStatus from '@/components/LoadingStatus'
@@ -58,31 +59,32 @@ const notifications = [
 export default function SettingsWorkspace({ initialSettings, mailMode }: {
   initialSettings: Settings | null; mailMode?: 'mailpit' | 'resend'
 }) {
+  const { translate } = useLanguage()
   const { salonId } = useAdminSalon()
   const section = settingsSection(useSearchParams().get('tab'))
   return (
     <main className={styles.workspace}>
       <aside className={styles.rail}>
-        <h2>Instellingen</h2>
-        <nav aria-label="Instellingen">
+        <h2><Translated value={"Instellingen"} /></h2>
+        <nav aria-label={translate('Instellingen')}>
           {(Object.entries(sections) as [Section, string][]).map(([id, title]) => {
             const href = id === 'bedrijfsregels' ? '/admin/instellingen' : `/admin/instellingen?tab=${id}`
             return <Link key={id} href={href} prefetch={false} aria-current={section === id ? 'page' : undefined}
               onNavigate={event => {
                 event.preventDefault()
                 if (section !== id) window.history.pushState(null, '', href)
-              }}>{title}</Link>
+              }}>{translate(title)}</Link>
           })}
         </nav>
       </aside>
       <div className={styles.board}>
-        <h1>{sections[section]}</h1>
+        <h1>{translate(sections[section])}</h1>
         <div className={styles.body}>
           {section === 'email' && mailMode !== 'resend' && (
             <p className={styles.muted} role="status">
               {mailMode === 'mailpit'
-                ? <>Testmails komen alleen binnen in <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer">Mailpit</a>.</>
-                : 'E-mailverzending is nog niet ingesteld. Je kunt je voorkeuren alvast opslaan.'}
+                ? <><Translated value={"Testmails komen alleen binnen in"} /> <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer"><Translated value={"Mailpit"} /></a>.</>
+                : translate('E-mailverzending is nog niet ingesteld. Je kunt je voorkeuren alvast opslaan.')}
             </p>
           )}
           {section === 'schermen' ? <Screens key={salonId} salonId={salonId} />
@@ -133,7 +135,7 @@ function SettingsForm({ section, salonId, initialSettings }: {
   }
 
   if (section === 'schermen' || section === 'gevarenzone') return null
-  if (!settings) return <p className={styles.error} role="alert">Instellingen ophalen mislukt. Vernieuw de pagina om opnieuw te proberen.</p>
+  if (!settings) return <p className={styles.error} role="alert"><Translated value={"Instellingen ophalen mislukt. Vernieuw de pagina om opnieuw te proberen."} /></p>
   const { rules, opening_hours, closures, email, sound, google_connected } = settings
 
   let content: ReactNode
@@ -159,18 +161,18 @@ function SettingsForm({ section, salonId, initialSettings }: {
           })
         }}>
           <fieldset disabled={saving}>
-            <label className={`${styles.rule} ${styles.field}`}>Adres
+            <label className={`${styles.rule} ${styles.field}`}><Translated value={"Adres"} />
               <input name="address" className={styles.input} defaultValue={settings.address} />
             </label>
-            <label className={`${styles.rule} ${styles.field}`}>Introductie op de boekingspagina
+            <label className={`${styles.rule} ${styles.field}`}><Translated value={"Introductie op de boekingspagina"} />
               <textarea name="intro" className={styles.input} defaultValue={settings.intro} />
             </label>
             <div className={styles.rule}>
-              <Toggle name="booking_enabled" defaultChecked={settings.booking_enabled}>Online boeken toestaan</Toggle>
+              <Toggle name="booking_enabled" defaultChecked={settings.booking_enabled}><Translated value={"Online boeken toestaan"} /></Toggle>
             </div>
             {companyRules.map(rule => (
               <label className={`${styles.rule} ${styles.field}`} key={rule.key}>
-                <span className={styles.info}>{rule.label}<span title={rule.hint}><Info size={15} aria-hidden="true" /></span></span>
+                <span className={styles.info}><Translated value={rule.label} /><span title={rule.hint}><Info size={15} aria-hidden="true" /></span></span>
                 {rule.key === 'evening'
                   ? <input name={rule.key} type="time" className={`${styles.input} ${styles.narrow}`} defaultValue={rules.evening} />
                   : <Select name={rule.key} options={[...new Set([...rule.options, rules[rule.key]])]
@@ -204,7 +206,7 @@ function SettingsForm({ section, salonId, initialSettings }: {
     case 'email':
       content = (
         <>
-          <p className={styles.muted}>Kies welke e-mails de beheerders van deze vestiging ontvangen.</p>
+          <p className={styles.muted}><Translated value={"Kies welke e-mails de beheerders van deze vestiging ontvangen."} /></p>
           <form onSubmit={event => {
             event.preventDefault()
             const values = new FormData(event.currentTarget)
@@ -225,7 +227,7 @@ function SettingsForm({ section, salonId, initialSettings }: {
             <fieldset disabled={saving} className={styles.notificationOptions}>
               {notifications.map(item => (
                 <Toggle name={item.key} key={item.key} defaultChecked={email[item.key]}>
-                  {item.name}<small>{item.description}</small>
+                  <Translated value={item.name} /><small><Translated value={item.description} /></small>
                 </Toggle>
               ))}
             </fieldset>
@@ -246,25 +248,25 @@ function ReminderOptions({ settings, disabled }: { settings: ReminderPreferences
   return (
     <fieldset disabled={disabled} className={styles.reminderOptions}>
       <Toggle name="appointment_reminders" checked={enabled} onChange={setEnabled}>
-        Afspraakherinnering voor klanten
-        <small>Stuur een e-mail voor bevestigde afspraken bij deze vestiging.</small>
+        <Translated value={"Afspraakherinnering voor klanten"} />
+        <small><Translated value={"Stuur een e-mail voor bevestigde afspraken bij deze vestiging."} /></small>
       </Toggle>
       <div hidden={!enabled}>
         <div className={styles.reminderFields}>
           <label className={styles.field}>
-            Verzendmoment
+            <Translated value={"Verzendmoment"} />
             <span className={styles.selectWrap}>
               <select name="reminder_mode" className={styles.select} value={fixed ? 'fixed' : 'relative'}
                 disabled={!enabled} onChange={event => setFixed(event.target.value === 'fixed')}>
-                <option value="relative">Aantal uren vóór de afspraak</option>
-                <option value="fixed">Op een vast tijdstip</option>
+                <option value="relative"><Translated value={"Aantal uren vóór de afspraak"} /></option>
+                <option value="fixed"><Translated value={"Op een vast tijdstip"} /></option>
               </select>
               <ChevronDown size={14} aria-hidden="true" />
             </span>
           </label>
           <div hidden={fixed}>
             <label className={styles.field}>
-              Uren vóór de afspraak
+              <Translated value={"Uren vóór de afspraak"} />
               <input name="reminder_hours" type="number" min={0.5} max={168} step={0.5} required
                 disabled={!enabled || fixed} className={`${styles.input} ${styles.narrow}`}
                 defaultValue={settings.appointment_reminder_minutes_before / 60} />
@@ -273,25 +275,25 @@ function ReminderOptions({ settings, disabled }: { settings: ReminderPreferences
           <div hidden={!fixed}>
             <div className={styles.dateRow}>
               <label className={styles.field}>
-                Verzenddag
+                <Translated value={"Verzenddag"} />
                 <span className={styles.selectWrap}>
                   <select name="reminder_days" className={styles.select} disabled={!enabled || !fixed}
                     defaultValue={settings.appointment_reminder_days_before}>
-                    <option value={0}>Dezelfde dag</option>
-                    <option value={1}>1 dag eerder</option>
-                    {[2, 3, 4, 5, 6, 7].map(day => <option key={day} value={day}>{day} dagen eerder</option>)}
+                    <option value={0}><Translated value={"Dezelfde dag"} /></option>
+                    <option value={1}><Translated value={"1 dag eerder"} /></option>
+                    {[2, 3, 4, 5, 6, 7].map(day => <option key={day} value={day}>{day} <Translated value={"dagen eerder"} /></option>)}
                   </select>
                   <ChevronDown size={14} aria-hidden="true" />
                 </span>
               </label>
               <label className={styles.field}>
-                Tijdstip
+                <Translated value={"Tijdstip"} />
                 <input name="reminder_time" type="time" required disabled={!enabled || !fixed}
                   className={styles.input} defaultValue={settings.appointment_reminder_time?.slice(0, 5) ?? '09:00'} />
               </label>
             </div>
           </div>
-          {fixed && <p className={styles.hint}>Nederlandse tijd. Kies je de dag van de afspraak, dan moet het tijdstip vóór aanvang liggen.</p>}
+          {fixed && <p className={styles.hint}><Translated value={"Nederlandse tijd. Kies je de dag van de afspraak, dan moet het tijdstip vóór aanvang liggen."} /></p>}
         </div>
       </div>
     </fieldset>
@@ -326,8 +328,8 @@ function Select({ name, value, options, width }: {
 
 function SaveButton({ disabled, status, label = 'Opslaan', compact = false }: { disabled?: boolean; status?: string; label?: string; compact?: boolean }) {
   return <div className={`${styles.footer} ${compact ? styles.compactFooter : ''}`}>
-    <button className={styles.primary} type="submit" disabled={disabled}>{label}</button>
-    {status ? <span className={styles.status} role="status">{status}</span> : null}
+    <button className={styles.primary} type="submit" disabled={disabled}><Translated value={label} /></button>
+    {status ? <span className={styles.status} role="status"><Translated value={status} /></span> : null}
   </div>
 }
 
@@ -361,7 +363,7 @@ function OpeningHours({ hours, onSave, disabled, status }: {
 
   return (
     <>
-      <p className={styles.muted}>Stel in wanneer klanten online kunnen boeken bij je barbershop.</p>
+      <p className={styles.muted}><Translated value={"Stel in wanneer klanten online kunnen boeken bij je barbershop."} /></p>
       <form onSubmit={submit}>
         <fieldset disabled={disabled}>
           {draft.map(({ open, slots }, day) => (
@@ -384,9 +386,9 @@ function OpeningHours({ hours, onSave, disabled, status }: {
                         onClick={() => update(day, { slots: slots.filter((_, index) => index !== i) })}><X size={14} /></button> : null}
                     </div>
                   ))}
-                  <button type="button" className={styles.addSlot} onClick={() => update(day, { slots: [...slots, { start: '', end: '' }] })}><Plus size={14} />Tijdvak toevoegen</button>
+                  <button type="button" className={styles.addSlot} onClick={() => update(day, { slots: [...slots, { start: '', end: '' }] })}><Plus size={14} /><Translated value={"Tijdvak toevoegen"} /></button>
                 </div>
-              ) : <span className={styles.hint}>Gesloten</span>}
+              ) : <span className={styles.hint}><Translated value={"Gesloten"} /></span>}
             </div>
           ))}
         </fieldset>
@@ -425,7 +427,7 @@ function Closures({ items, disabled, status, onAdd, onRemove }: {
 
   return (
     <>
-      <p className={styles.muted}>Blokkeer periodes waarin je zaak gesloten is (feestdagen, vakantie, onderhoud). Klanten kunnen dan geen afspraak boeken in die periode.</p>
+      <p className={styles.muted}><Translated value={"Blokkeer periodes waarin je zaak gesloten is (feestdagen, vakantie, onderhoud). Klanten kunnen dan geen afspraak boeken in die periode."} /></p>
       {items.length ? (
         <ul className={styles.closureList}>{items.map(item => (
           <li key={item.id}>
@@ -436,27 +438,27 @@ function Closures({ items, disabled, status, onAdd, onRemove }: {
             <button type="button" className={styles.icon} aria-label={`Verwijder ${item.name || 'sluiting'}`} disabled={disabled} onClick={() => onRemove(item.id)}><Trash2 size={16} /></button>
           </li>
         ))}</ul>
-      ) : <p className={styles.empty}>Nog geen sluitingen ingepland.</p>}
+      ) : <p className={styles.empty}><Translated value={"Nog geen sluitingen ingepland."} /></p>}
       <form className={styles.closureForm} onSubmit={submit}>
         <fieldset disabled={disabled} className={styles.closureFields}>
           <Toggle checked={fullDay} onChange={checked => {
             setFullDay(checked); setStart(''); setEnd(''); setError('')
-          }}>Hele dag(en)</Toggle>
+          }}><Translated value={"Hele dag(en)"} /></Toggle>
           <div className={styles.dateRow}>
             {[{ label: 'Van', name: 'start', value: start, update: setStart }, { label: 'Tot en met', name: 'end', value: end, update: setEnd }].map(field => (
               <label className={styles.field} key={field.label}>{field.label}
                 <span className={styles.dateControl} data-empty={!field.value}>
                   <input name={field.name} type={fullDay ? 'date' : 'datetime-local'} className={styles.input} value={field.value} required
                     onChange={event => { field.update(event.target.value); setError('') }} />
-                  {!field.value ? <span aria-hidden="true">Kies een datum</span> : null}
+                  {!field.value ? <span aria-hidden="true"><Translated value={"Kies een datum"} /></span> : null}
                 </span>
               </label>
             ))}
           </div>
-          <label className={styles.field}>Interne naam (optioneel)<input className={styles.input} name="name" placeholder="Bijv. Zomervakantie" maxLength={100} /></label>
-          <label className={styles.field}>Bericht voor klanten (optioneel)<textarea className={styles.input} name="message"
+          <label className={styles.field}><Translated value={"Interne naam (optioneel)"} /><input className={styles.input} name="name" placeholder="Bijv. Zomervakantie" maxLength={100} /></label>
+          <label className={styles.field}><Translated value={"Bericht voor klanten (optioneel)"} /><textarea className={styles.input} name="message"
             placeholder="Bijv. We zijn gesloten wegens vakantie en openen weer op 1 augustus." maxLength={1000} />
-            <span className={styles.hint}>Klanten zien dit bericht op de boekingspagina tijdens de sluiting.</span>
+            <span className={styles.hint}><Translated value={"Klanten zien dit bericht op de boekingspagina tijdens de sluiting."} /></span>
           </label>
         </fieldset>
         {error ? <p className={styles.error} role="alert">{error}</p> : null}
@@ -472,7 +474,7 @@ function Sounds({ disabled, status, preference, onUpdate }: {
   const [playError, setPlayError] = useState('')
   return (
     <>
-      <p className={styles.muted}>Kies een notificatiegeluid voor nieuwe afspraken.</p>
+      <p className={styles.muted}><Translated value={"Kies een notificatiegeluid voor nieuwe afspraken."} /></p>
       <form className={styles.soundForm} onSubmit={event => {
         event.preventDefault()
         setPlayError('')
@@ -480,26 +482,26 @@ function Sounds({ disabled, status, preference, onUpdate }: {
         onUpdate({ sound: String(values.get('sound')), destination: values.get('destination') === 'off' ? 'off' : 'dashboard' })
       }}>
         <div className={styles.field}>
-          <label htmlFor="settings-sound">Geluid</label>
+          <label htmlFor="settings-sound"><Translated value={"Geluid"} /></label>
           <div className={styles.soundRow}>
             <span className={`${styles.selectWrap} ${styles.soundWidth}`} data-icon="true">
               <Volume2 size={14} aria-hidden="true" />
               <select id="settings-sound" disabled={disabled} className={styles.select} name="sound" defaultValue={preference.sound}>
-                {[1, 2, 3].map(sound => <option value={sound} key={sound}>Geluid {sound}</option>)}
+                {[1, 2, 3].map(sound => <option value={sound} key={sound}><Translated value={"Geluid"} /> {sound}</option>)}
               </select><ChevronDown size={14} aria-hidden="true" />
             </span>
             <button className={styles.secondary} type="button" disabled={disabled} onClick={event => {
               const value = new FormData(event.currentTarget.form!).get('sound')
               setPlayError('')
               void playNotificationSound(String(value)).catch(() => setPlayError('Het geluid kon niet worden afgespeeld.'))
-            }}><Play size={14} />Afspelen</button>
+            }}><Play size={14} /><Translated value={"Afspelen"} /></button>
           </div>
         </div>
-        <fieldset disabled={disabled}><label className={styles.field}>Afspelen op
+        <fieldset disabled={disabled}><label className={styles.field}><Translated value={"Afspelen op"} />
           <Select name="destination" value={preference.destination} width={styles.soundWidth} options={[
             { value: 'dashboard', label: 'Dashboard' }, { value: 'off', label: 'Uit' },
           ]} />
-          <span className={styles.muted}>Het geluid speelt af in het dashboard (de beheer-omgeving).</span>
+          <span className={styles.muted}><Translated value={"Het geluid speelt af in het dashboard (de beheer-omgeving)."} /></span>
         </label></fieldset>
         <SaveButton compact status={playError || status} disabled={disabled} />
       </form>
@@ -525,13 +527,13 @@ function Screens({ salonId }: { salonId: string }) {
     return () => controller.abort()
   }, [salonId])
 
-  if (error) return <p className={styles.error} role="alert">Schermen ophalen mislukt. Vernieuw de pagina.</p>
-  if (!screens) return <LoadingStatus className={styles.muted}>Schermen laden…</LoadingStatus>
+  if (error) return <p className={styles.error} role="alert"><Translated value={"Schermen ophalen mislukt. Vernieuw de pagina."} /></p>
+  if (!screens) return <LoadingStatus className={styles.muted}><Translated value={"Schermen laden…"} /></LoadingStatus>
   return screens.length ? (
     <ul className={styles.closureList}>
       {screens.map(screen => <li key={screen.id}>{screen.name}</li>)}
     </ul>
-  ) : <p className={styles.empty}>Nog geen schermen gekoppeld.</p>
+  ) : <p className={styles.empty}><Translated value={"Nog geen schermen gekoppeld."} /></p>
 }
 
 function DangerZone() {
@@ -571,27 +573,27 @@ function DangerZone() {
 
   return (
     <>
-      <p className={styles.muted}>Verwijder je barbershop permanent uit je account. Boekingspagina en gegevens zijn daarna niet meer bereikbaar.</p>
+      <p className={styles.muted}><Translated value={"Verwijder je barbershop permanent uit je account. Boekingspagina en gegevens zijn daarna niet meer bereikbaar."} /></p>
       <button type="button" className={styles.danger} disabled={!salon.name || deleting}
         onClick={() => {
           dialog.current?.querySelector('form')?.reset()
           setError('')
           dialog.current?.showModal()
         }}>
-        <Trash2 size={16} />Verwijderen
+        <Trash2 size={16} /><Translated value={"Verwijderen"} />
       </button>
       <dialog className={styles.dialog} ref={dialog} aria-labelledby="delete-title" onCancel={event => {
         if (deleting) event.preventDefault()
       }}>
         <form onSubmit={removeSalon}>
-          <h2 id="delete-title">Barbershop verwijderen</h2>
-          <p>Hiermee verwijder je de locatie en alle bijbehorende gegevens definitief.</p>
-          <label className={styles.field}>Typ {salon.name} ter bevestiging
+          <h2 id="delete-title"><Translated value={"Barbershop verwijderen"} /></h2>
+          <p><Translated value={"Hiermee verwijder je de locatie en alle bijbehorende gegevens definitief."} /></p>
+          <label className={styles.field}><Translated value={"Typ"} /> {salon.name} <Translated value={"ter bevestiging"} />
             <input className={styles.input} name="name" disabled={deleting} autoComplete="off" required />
           </label>
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           <div className={styles.dialogActions}>
-            <button className={styles.secondary} disabled={deleting} type="button" onClick={() => dialog.current?.close()}>Annuleren</button>
+            <button className={styles.secondary} disabled={deleting} type="button" onClick={() => dialog.current?.close()}><Translated value={"Annuleren"} /></button>
             <button className={styles.danger} disabled={deleting}>{deleting ? 'Verwijderen…' : 'Bevestigen'}</button>
           </div>
         </form>

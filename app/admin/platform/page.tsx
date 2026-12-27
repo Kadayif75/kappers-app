@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { SubscriptionPlan } from '@/lib/subscription'
@@ -52,15 +53,15 @@ export default async function PlatformPage() {
   return <div className={styles.workspace}>
     <PageHeading title="Platformbeheer" description="Beheer salons, accounts en abonnementen van BARBR."
       action={<div className={styles.manageActions}>
-        <Link className="button" href="/admin/platform/logboek">Logboek</Link>
-        <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen">Account uitnodigen</Link>
+        <Link className="button" href="/admin/platform/logboek"><Translated value={"Logboek"} /></Link>
+        <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen"><Translated value={"Account uitnodigen"} /></Link>
       </div>} />
     <dl className={styles.totals}>
-      <div className="panel"><dt>Actieve abonnementen</dt><dd>{billing.filter(row => row.status === 'active').length}</dd></div>
-      <div className="panel"><dt>Proefperiodes</dt><dd>{billing.filter(row => row.status === 'trialing').length}</dd></div>
-      <div className="panel"><dt>Betalingsproblemen</dt><dd>{billing.filter(row => row.status === 'past_due' || row.status === 'unpaid').length}</dd></div>
-      <div className="panel"><dt>Salons</dt><dd>{salons.length}</dd></div>
-      <div className="panel"><dt>Accounts</dt><dd>{users.length}</dd></div>
+      <div className="panel"><dt><Translated value={"Actieve abonnementen"} /></dt><dd>{billing.filter(row => row.status === 'active').length}</dd></div>
+      <div className="panel"><dt><Translated value={"Proefperiodes"} /></dt><dd>{billing.filter(row => row.status === 'trialing').length}</dd></div>
+      <div className="panel"><dt><Translated value={"Betalingsproblemen"} /></dt><dd>{billing.filter(row => row.status === 'past_due' || row.status === 'unpaid').length}</dd></div>
+      <div className="panel"><dt><Translated value={"Salons"} /></dt><dd>{salons.length}</dd></div>
+      <div className="panel"><dt><Translated value={"Accounts"} /></dt><dd>{users.length}</dd></div>
     </dl>
     <PlatformTables users={users} salons={salons} billing={billing} plans={plans.data} />
   </div>

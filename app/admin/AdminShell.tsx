@@ -32,8 +32,10 @@ export default function AdminShell({
   preferences: AccountPreferences
   billingPortalEnabled: boolean
 }) {
-  const { language } = useLanguage()
+  const { language, translate } = useLanguage()
   const { groups: labels, pages: pageLabels } = menuLanguage[language]
+  const groupLabel = (group: Group) => translate(menuLanguage.nl.groups[group], labels[group])
+  const pageLabel = (page: Page) => translate(menuLanguage.nl.pages[page], pageLabels[page])
   const pathname = usePathname()
   const tab = useSearchParams().get('tab')
   const activeHref = pathname === '/admin/instellingen' && (tab === 'schermen' || tab === 'openingstijden')
@@ -141,7 +143,7 @@ export default function AdminShell({
         onClick={close}
       >
         <Icon name={pageIcons[item]} size={16} />
-        {pageLabels[item]}
+        {pageLabel(item)}
         {item === page && <span className="menu-current-marker" />}
       </Link>
     );
@@ -189,12 +191,12 @@ export default function AdminShell({
                 aria-expanded={open === section}
                 onClick={() => toggle(section)}
               >
-                {labels[section]} <Icon name="down" size={13} />
+                {groupLabel(section)} <Icon name="down" size={13} />
               </button>
               {dropdown(
                 section,
                 <>
-                  <p className="menu-label">{labels[section]}</p>
+                  <p className="menu-label">{groupLabel(section)}</p>
                   {items.map(pageLink)}
                 </>,
                 "left-menu",
@@ -217,7 +219,7 @@ export default function AdminShell({
               <nav className="mobile-nav-grid" aria-label="Hoofdnavigatie mobiel">
                 {entries.map(([section, items]) => (
                   <div className="mobile-nav-section" key={section}>
-                    <p className="menu-label">{labels[section]}</p>
+                    <p className="menu-label">{groupLabel(section)}</p>
                     {items.map(pageLink)}
                   </div>
                 ))}
@@ -263,26 +265,26 @@ export default function AdminShell({
         </div>
       </div>
       {!subscribed && (
-        <aside className="subscription-banner" aria-label={demoPage ? 'Demomodus' : 'Abonnementsstatus'}>
+        <aside className="subscription-banner" aria-label={translate(demoPage ? 'Demomodus' : 'Abonnementsstatus')}>
           <div className="subscription-banner-inner">
             <div className="subscription-banner-message">
-              <strong>{demoPage ? 'Demomodus' : 'Geen actief abonnement'}</strong>
-              <p>{demoPage ? 'Je bekijkt fictieve data. Koppel je salon en activeer een abonnement om zelf aan de slag te gaan.'
-                : 'Je kunt BARBR intussen verkennen met fictieve data.'}</p>
+              <strong>{translate(demoPage ? 'Demomodus' : 'Geen actief abonnement')}</strong>
+              <p>{translate(demoPage ? 'Je bekijkt fictieve data. Koppel je salon en activeer een abonnement om zelf aan de slag te gaan.'
+                : 'Je kunt BARBR intussen verkennen met fictieve data.')}</p>
             </div>
             <div className="subscription-banner-actions">
-              {!needsSalon && demoPage && <Link className="button button-outline" href="/admin/dashboard?eigen=1">Naar eigen salon</Link>}
-              {!demoPage && <Link className="button button-outline" href={demoHref('Overzicht')}>Bekijk demo</Link>}
-              {needsSalon && <Link className="button button-outline" href="/admin/locaties">Salon koppelen</Link>}
-              <Link className="button button-primary" href="/admin/abonnement">Abonnement bekijken</Link>
+              {!needsSalon && demoPage && <Link className="button button-outline" href="/admin/dashboard?eigen=1">{translate('Naar eigen salon')}</Link>}
+              {!demoPage && <Link className="button button-outline" href={demoHref('Overzicht')}>{translate('Bekijk demo')}</Link>}
+              {needsSalon && <Link className="button button-outline" href="/admin/locaties">{translate('Salon koppelen')}</Link>}
+              <Link className="button button-primary" href="/admin/abonnement">{translate('Abonnement bekijken')}</Link>
             </div>
           </div>
         </aside>
       )}
       {page !== "Overzicht" && (
-        <nav className="section-nav" aria-label={`Pagina’s in ${labels[group]}`}>
+        <nav className="section-nav" aria-label={groupLabel(group)}>
           <div className="section-nav-inner">
-            <span>{labels[group]}</span>
+            <span>{groupLabel(group)}</span>
             {siblings.map((item) => (
               <Link
                 key={item}
@@ -290,7 +292,7 @@ export default function AdminShell({
                 aria-current={item === page ? "page" : undefined}
                 onClick={close}
               >
-                {pageLabels[item]}
+                {pageLabel(item)}
               </Link>
             ))}
           </div>
@@ -299,7 +301,7 @@ export default function AdminShell({
     </header>
     <div className="main-content" key={pathname}>
       {['Team','Behandelingen','Agenda','Instellingen','Schermen','Openingstijden'].includes(page) &&
-        <div className="page-heading"><h1>{pageLabels[page]}</h1></div>}
+        <div className="page-heading"><h1>{pageLabel(page)}</h1></div>}
       {children}
     </div>
     </div>

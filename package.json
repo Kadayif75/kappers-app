@@ -8,6 +8,7 @@
     "seed:local": "node scripts/seed-local.mjs",
     "test:mail": "node scripts/test-mail.mjs",
     "test:db": "npx --yes supabase@3.6.0 test db",
+    "translations:sync": "node --env-file-if-exists=.env.local scripts/sync-interface-translations.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

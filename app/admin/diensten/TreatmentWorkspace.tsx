@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Info, Plus, Search, X } from 'lucide-react'
@@ -85,7 +86,7 @@ export default function TreatmentWorkspace({
             <li key={service.id}>
               <button type="button" aria-current={current?.id === service.id ? 'true' : undefined}
                 disabled={busy} onClick={() => choose(service.id)}>
-                <span>{service.name}</span><small>{service.duration} min</small>
+                <span>{service.name}</span><small>{service.duration} <Translated value={"min"} /></small>
               </button>
             </li>
           ))}
@@ -97,7 +98,7 @@ export default function TreatmentWorkspace({
       <div className={styles.board}>
         {loadError ? (
           <p role="status" className={styles.note}>
-            De behandelingen konden niet worden geladen. <button type="button" className={styles.secondary} onClick={onRetry}>Opnieuw proberen</button>
+            <Translated value={"De behandelingen konden niet worden geladen."} /> <button type="button" className={styles.secondary} onClick={onRetry}><Translated value={"Opnieuw proberen"} /></button>
           </p>
         ) : null}
         {creating || current ? (
@@ -105,10 +106,10 @@ export default function TreatmentWorkspace({
             busy={busy} onSave={save} onDelete={remove} status={status} />
         ) : (
           <>
-            <h1 className={styles.title}>Behandelingen</h1>
+            <h1 className={styles.title}><Translated value={"Behandelingen"} /></h1>
             {status ? <p className={styles.note} role="status">{status}</p> : null}
-            {loading ? <LoadingStatus className={styles.note}>Behandelingen laden…</LoadingStatus> : !loadError ? (
-              <button type="button" className={styles.primary} onClick={() => choose('new')}>Nieuwe behandeling</button>
+            {loading ? <LoadingStatus className={styles.note}><Translated value={"Behandelingen laden…"} /></LoadingStatus> : !loadError ? (
+              <button type="button" className={styles.primary} onClick={() => choose('new')}><Translated value={"Nieuwe behandeling"} /></button>
             ) : null}
           </>
         )}
@@ -192,7 +193,7 @@ function TreatmentEditor({
 
   const priceField = (
     <div className={styles.field}>
-      <label htmlFor={`${id}-price`}>Prijs</label>
+      <label htmlFor={`${id}-price`}><Translated value={"Prijs"} /></label>
       <div className={styles.unit}>
         <input id={`${id}-price`} type="number" min="0" step="0.01" value={price} onChange={event => setPrice(event.target.value)} required />
         <span>€</span>
@@ -214,9 +215,9 @@ function TreatmentEditor({
       <div className={styles.editor} role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`}>
         {tab === 'danger' ? (
           <div className={styles.danger}>
-            <h2>Behandeling verwijderen</h2>
-            <p>Verwijder deze behandeling uit het aanbod van je salon.</p>
-            <button type="button" className={styles.delete} disabled={busy} onClick={() => confirmation.current?.showModal()}>Verwijderen</button>
+            <h2><Translated value={"Behandeling verwijderen"} /></h2>
+            <p><Translated value={"Verwijder deze behandeling uit het aanbod van je salon."} /></p>
+            <button type="button" className={styles.delete} disabled={busy} onClick={() => confirmation.current?.showModal()}><Translated value={"Verwijderen"} /></button>
           </div>
         ) : (
           <form onSubmit={submit}>
@@ -227,32 +228,32 @@ function TreatmentEditor({
                     <label className={styles.toggle}>
                       <input type="checkbox" role="switch" checked={active} onChange={event => setActive(event.target.checked)} />
                       <span className={styles.track} aria-hidden="true" />
-                      Actieve behandeling
+                      <Translated value={"Actieve behandeling"} />
                     </label>
                     <span title="Een actieve behandeling staat in het aanbod."><Info size={15} aria-hidden="true" /></span>
                   </div>
                   <div className={styles.field}>
-                    <label htmlFor={`${id}-name`}>Naam</label>
+                    <label htmlFor={`${id}-name`}><Translated value={"Naam"} /></label>
                     <input id={`${id}-name`} value={name} onChange={event => setName(event.target.value)} required />
                   </div>
                   <div className={styles.field}>
-                    <label htmlFor={`${id}-description`}>Beschrijving</label>
+                    <label htmlFor={`${id}-description`}><Translated value={"Beschrijving"} /></label>
                     <textarea id={`${id}-description`} value={description} onChange={event => setDescription(event.target.value)} />
                   </div>
                   <div className={styles.field}>
-                    <div><label htmlFor={`${id}-duration`}>Duur</label><p id={`${id}-duration-hint`}>Geplande tijd per afspraak.</p></div>
+                    <div><label htmlFor={`${id}-duration`}><Translated value={"Duur"} /></label><p id={`${id}-duration-hint`}><Translated value={"Geplande tijd per afspraak."} /></p></div>
                     <div className={styles.unit}>
                       <input id={`${id}-duration`} type="number" min="1" max="1440" step="1" aria-describedby={`${id}-duration-hint`}
                         value={duration} onChange={event => setDuration(event.target.value)} required />
-                      <span>min</span>
+                      <span><Translated value={"min"} /></span>
                     </div>
                   </div>
                   <div className={styles.field}>
-                    <div><label htmlFor={`${id}-reminder`}>Herboekingsherinnering</label><p id={`${id}-reminder-hint`}>Dagen na afspraak. 0 = uit.</p></div>
+                    <div><label htmlFor={`${id}-reminder`}><Translated value={"Herboekingsherinnering"} /></label><p id={`${id}-reminder-hint`}><Translated value={"Dagen na afspraak. 0 = uit."} /></p></div>
                     <div className={styles.unit}>
                       <input id={`${id}-reminder`} type="number" min="0" step="1" aria-describedby={`${id}-reminder-hint`}
                         value={reminder} onChange={event => setReminder(event.target.value)} />
-                      <span>dagen</span>
+                      <span><Translated value={"dagen"} /></span>
                     </div>
                   </div>
                   {!treatment ? priceField : null}
@@ -261,7 +262,7 @@ function TreatmentEditor({
               {tab === 'price' ? priceField : null}
               {tab === 'team' ? (
                 <div className={styles.team}>
-                  <p className={styles.note}>Laat de selectie leeg om deze behandeling bij alle medewerkers aan te bieden.</p>
+                  <p className={styles.note}><Translated value={"Laat de selectie leeg om deze behandeling bij alle medewerkers aan te bieden."} /></p>
                   {employees.length ? employees.map(employee => (
                     <label key={employee.id}>
                       <input type="checkbox" checked={employeeIds.includes(employee.id)} onChange={event => {
@@ -270,7 +271,7 @@ function TreatmentEditor({
                       }} />
                       {employee.name}
                     </label>
-                  )) : <p className={styles.note}>Voeg eerst een medewerker toe via Team.</p>}
+                  )) : <p className={styles.note}><Translated value={"Voeg eerst een medewerker toe via Team."} /></p>}
                 </div>
               ) : null}
             </fieldset>
@@ -284,10 +285,10 @@ function TreatmentEditor({
       </div>
       <dialog ref={confirmation} className={styles.dialog} aria-labelledby={`${id}-delete`}>
         <form onSubmit={confirmDelete}>
-          <header><h2 id={`${id}-delete`}>Behandeling verwijderen</h2>
+          <header><h2 id={`${id}-delete`}><Translated value={"Behandeling verwijderen"} /></h2>
             <button type="button" className={styles.icon} aria-label="Sluiten" disabled={busy} onClick={() => confirmation.current?.close()}><X size={16} /></button>
           </header>
-          <p>Wil je ‘{treatment?.name}’ verwijderen?</p>
+          <p><Translated value={"Wil je ‘"} />{treatment?.name}<Translated value={"’ verwijderen?"} /></p>
           <button type="submit" className={styles.delete} disabled={busy}>{busy ? 'Verwijderen…' : 'Verwijderen'}</button>
         </form>
       </dialog>

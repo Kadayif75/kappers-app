@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
 import { useState, type FormEvent } from 'react'
@@ -59,16 +60,16 @@ export default function PlatformVerification() {
   return <section className={styles.content}>
     {factor ? <form className={styles.questions} onSubmit={verify}>
       {factor.qr && <>
-        <p>Scan de QR-code met je authenticator-app.</p>
+        <p><Translated value={"Scan de QR-code met je authenticator-app."} /></p>
         <Image src={factor.qr} alt="QR-code voor je authenticator-app" unoptimized width={192} height={192} />
       </>}
-      <label>Code uit je authenticator-app
+      <label><Translated value={"Code uit je authenticator-app"} />
         <input type="text" name="code" autoComplete="one-time-code" inputMode="numeric"
           pattern="[0-9]{6}" maxLength={6} disabled={busy} required />
       </label>
-      <button className="button button-primary" disabled={busy}>Verifiëren</button>
+      <button className="button button-primary" disabled={busy}><Translated value={"Verifiëren"} /></button>
     </form> : <button className={`button button-primary ${styles.billing}`} disabled={busy} onClick={() => void prepare()}>
-      Authenticator gebruiken
+      <Translated value={"Authenticator gebruiken"} />
     </button>}
     {error && <p className={styles.feedback} role="alert">{error}</p>}
   </section>

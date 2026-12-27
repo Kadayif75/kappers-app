@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const localeManifest = join(process.cwd(), 'public', 'barbr-translations', 'manifest.json')
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_BARBR_TRANSLATIONS: existsSync(localeManifest) ? readFileSync(localeManifest, 'utf8') : '{}',
+  },
   devIndicators: false,
   poweredByHeader: false,
   async headers() {

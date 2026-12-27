@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 import { setTheme, useTheme } from '@/lib/theme'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
@@ -71,7 +72,7 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
         router.refresh()
         return 'Je naam is opgeslagen.'
       }}>
-        <label>Volledige naam <input name="name" autoComplete="name" defaultValue={name} required maxLength={100} /></label>
+        <label><Translated value={"Volledige naam"} /> <input name="name" autoComplete="name" defaultValue={name} required maxLength={100} /></label>
       </AccountForm>
     </AccountDisclosure>
     <AccountDisclosure label="E-mail" value={email}>
@@ -87,7 +88,7 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
         }
         return 'Volg de bevestigingslinks in je mailbox om het nieuwe adres in te stellen.'
       }}>
-        <label>Nieuw e-mailadres <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+        <label><Translated value={"Nieuw e-mailadres"} /> <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
       </AccountForm>
     </AccountDisclosure>
   </>
@@ -115,9 +116,9 @@ export function SecurityForms({ email }: { email?: string }) {
         if (error) throw Error('Je wachtwoord kon niet worden gewijzigd. Log opnieuw in en probeer het nog eens.')
         return 'Je wachtwoord is gewijzigd.'
       }}>
-        <label>Huidig wachtwoord <input name="current" type="password" autoComplete="current-password" required /></label>
-        <label>Nieuw wachtwoord <input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
-        <label>Herhaal nieuw wachtwoord <input name="confirmation" type="password" autoComplete="new-password" minLength={8} required /></label>
+        <label><Translated value={"Huidig wachtwoord"} /> <input name="current" type="password" autoComplete="current-password" required /></label>
+        <label><Translated value={"Nieuw wachtwoord"} /> <input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+        <label><Translated value={"Herhaal nieuw wachtwoord"} /> <input name="confirmation" type="password" autoComplete="new-password" minLength={8} required /></label>
       </AccountForm>
     </AccountDisclosure>}
     <AccountDisclosure label="Overal uitloggen">
@@ -128,7 +129,7 @@ export function SecurityForms({ email }: { email?: string }) {
         return 'Je bent uitgelogd.'
       }}>
         <label className={styles.accountCheck}>
-          <input type="checkbox" required /> Ik wil ook op dit apparaat uitloggen.
+          <input type="checkbox" required /> <Translated value={"Ik wil ook op dit apparaat uitloggen."} />
         </label>
       </AccountForm>
     </AccountDisclosure>
@@ -150,21 +151,21 @@ function SessionList() {
   })
 
   return <section className={styles.accountSessionSection}>
-    <h4>Waar je bent ingelogd</h4>
-    {error ? <p role="alert">Sessies ophalen is niet gelukt.</p> : !data ? <p role="status">Sessies laden…</p> : <>
+    <h4><Translated value={"Waar je bent ingelogd"} /></h4>
+    {error ? <p role="alert"><Translated value={"Sessies ophalen is niet gelukt."} /></p> : !data ? <p role="status"><Translated value={"Sessies laden…"} /></p> : <>
       <div className={styles.accountSessionTable}>
         <table>
-          <thead><tr><th scope="col">Browser</th><th scope="col">Aangemeld</th><th scope="col">Laatst vernieuwd</th></tr></thead>
+          <thead><tr><th scope="col"><Translated value={"Browser"} /></th><th scope="col"><Translated value={"Aangemeld"} /></th><th scope="col"><Translated value={"Laatst vernieuwd"} /></th></tr></thead>
           <tbody>{data.sessions.map((session, index) => (
             <tr key={index}>
-              <th scope="row">{session.device}{session.current && <span className={styles.accountStatus}>Deze sessie</span>}</th>
+              <th scope="row">{session.device}{session.current && <span className={styles.accountStatus}><Translated value={"Deze sessie"} /></span>}</th>
               <td>{session.signedInAt ? sessionDate.format(new Date(session.signedInAt)) : '—'}</td>
               <td>{session.refreshedAt ? sessionDate.format(new Date(session.refreshedAt)) : '—'}</td>
             </tr>
           ))}</tbody>
         </table>
       </div>
-      {data.partial && <p>Op dit moment is alleen deze sessie zichtbaar.</p>}
+      {data.partial && <p><Translated value={"Op dit moment is alleen deze sessie zichtbaar."} /></p>}
     </>}
   </section>
 }
@@ -199,7 +200,7 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
   }
 
   return <fieldset className={styles.appearance} disabled={saving}>
-    <legend>Kleurmodus</legend>
+    <legend><Translated value={"Kleurmodus"} /></legend>
     <div className={styles.accountThemeOptions}>
       {themes.map(({ value, label, icon: Icon }) => (
         <label key={value} data-choice={value}>
@@ -209,7 +210,7 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
         </label>
       ))}
     </div>
-    {saving && <p className={styles.accountFormMessage} role="status">Voorkeur opslaan…</p>}
+    {saving && <p className={styles.accountFormMessage} role="status"><Translated value={"Voorkeur opslaan…"} /></p>}
     {problem && <p className={styles.accountFormMessage} role="alert">{problem}</p>}
   </fieldset>
 }
@@ -225,12 +226,12 @@ export function PreferencesForm({ preferences }: { preferences: AccountPreferenc
     router.refresh()
     return 'Je voorkeuren zijn opgeslagen.'
   }}>
-    <label>Startscherm na inloggen
+    <label><Translated value={"Startscherm na inloggen"} />
       <select name="startPage" defaultValue={preferences.startPage}>
-        <option value="dashboard">Overzicht</option>
-        <option value="agenda">Agenda</option>
+        <option value="dashboard"><Translated value={"Overzicht"} /></option>
+        <option value="agenda"><Translated value={"Agenda"} /></option>
       </select>
     </label>
-    <label className={styles.accountCheck}><input name="notifications" type="checkbox" defaultChecked={preferences.notifications} /> Pop-upmeldingen en bijbehorende geluiden in het dashboard</label>
+    <label className={styles.accountCheck}><input name="notifications" type="checkbox" defaultChecked={preferences.notifications} /> <Translated value={"Pop-upmeldingen en bijbehorende geluiden in het dashboard"} /></label>
   </AccountForm>
 }

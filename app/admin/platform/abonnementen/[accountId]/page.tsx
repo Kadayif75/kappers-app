@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { readFlexUsage, readPlanOptions } from '@/lib/supabase/subscription'
@@ -46,67 +47,67 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
   const manage = managePlatformBilling.bind(null, user.id)
 
   return <div className={styles.workspace}>
-    <Link href="/admin/platform" className={styles.back}>← Terug naar abonnementen</Link>
+    <Link href="/admin/platform" className={styles.back}><Translated value={"← Terug naar abonnementen"} /></Link>
     <PageHeading title="Abonnementsdetails" description={[user.name, user.email].filter(Boolean).join(' · ') || 'Account zonder profielnaam of e-mailadres'} />
     <div className={styles.detailGrid}>
       <section className="panel" aria-labelledby="account-subscription">
-        <h2 id="account-subscription">Abonnement</h2>
+        <h2 id="account-subscription"><Translated value={"Abonnement"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Pakket</dt><dd>{billingPlan(entry?.plan, names)}</dd></div>
-          <div><dt>Status</dt><dd><span className={styles.badge} data-status={entry?.status ?? undefined}>{state}</span></dd></div>
-          <div><dt>Facturatie</dt><dd>{billingCycle(entry?.cycle)}</dd></div>
-          <div><dt>Einde proefperiode</dt><dd>{platformDate(entry?.trial_ends_at)}</dd></div>
-          <div><dt>Opzegging</dt><dd>{entry?.status === 'canceled' ? 'Opgezegd' : entry?.cancel_at_period_end
+          <div><dt><Translated value={"Pakket"} /></dt><dd>{billingPlan(entry?.plan, names)}</dd></div>
+          <div><dt><Translated value={"Status"} /></dt><dd><span className={styles.badge} data-status={entry?.status ?? undefined}>{state}</span></dd></div>
+          <div><dt><Translated value={"Facturatie"} /></dt><dd>{billingCycle(entry?.cycle)}</dd></div>
+          <div><dt><Translated value={"Einde proefperiode"} /></dt><dd>{platformDate(entry?.trial_ends_at)}</dd></div>
+          <div><dt><Translated value={"Opzegging"} /></dt><dd>{entry?.status === 'canceled' ? 'Opgezegd' : entry?.cancel_at_period_end
             ? 'Gepland aan het einde van de betaalperiode' : entry?.stripe_subscription ? 'Geen opzegging ingepland' : '—'}</dd></div>
         </dl>
       </section>
       <section className="panel" aria-labelledby="account-capacity">
-        <h2 id="account-capacity">Gebruik en pakketlimieten</h2>
+        <h2 id="account-capacity"><Translated value={"Gebruik en pakketlimieten"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Teamplaatsen in gebruik</dt><dd>{usage.barbers}{current ? ` van ${current.barbers}` : plan ? ` van ${plan.max_barbers}` : ''}</dd></div>
-          <div><dt>Vestigingen in gebruik</dt><dd>{usage.locations}{current ? ` van ${current.locations}` : plan ? ` van ${plan.max_locations}` : ''}</dd></div>
+          <div><dt><Translated value={"Teamplaatsen in gebruik"} /></dt><dd>{usage.barbers}{current ? ` van ${current.barbers}` : plan ? ` van ${plan.max_barbers}` : ''}</dd></div>
+          <div><dt><Translated value={"Vestigingen in gebruik"} /></dt><dd>{usage.locations}{current ? ` van ${current.locations}` : plan ? ` van ${plan.max_locations}` : ''}</dd></div>
         </dl>
         {locations.length ? <ul className={styles.locationLinks}>
           {locations.map(salon => <li key={salon.id}><Link href={'/' + encodeURIComponent(salon.slug)}>{salon.name}</Link></li>)}
-        </ul> : <p className={styles.empty}>Dit account heeft nog geen eigen salon.</p>}
+        </ul> : <p className={styles.empty}><Translated value={"Dit account heeft nog geen eigen salon."} /></p>}
       </section>
       <section className="panel" aria-labelledby="account-reference">
-        <h2 id="account-reference">Stripe-referenties</h2>
+        <h2 id="account-reference"><Translated value={"Stripe-referenties"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>Klantreferentie</dt><dd><code>{entry?.stripe_customer || '—'}</code></dd></div>
-          <div><dt>Abonnementsreferentie</dt><dd><code>{entry?.stripe_subscription || '—'}</code></dd></div>
+          <div><dt><Translated value={"Klantreferentie"} /></dt><dd><code>{entry?.stripe_customer || '—'}</code></dd></div>
+          <div><dt><Translated value={"Abonnementsreferentie"} /></dt><dd><code>{entry?.stripe_subscription || '—'}</code></dd></div>
         </dl>
       </section>
       <section className="panel" aria-labelledby="account-profile">
-        <h2 id="account-profile">Account</h2>
+        <h2 id="account-profile"><Translated value={"Account"} /></h2>
         <dl className={styles.fields}>
-          <div><dt>E-mailadres</dt><dd>{user.email || '—'}</dd></div>
-          <div><dt>Aangemaakt</dt><dd>{platformDate(user.created_at)}</dd></div>
-          <div><dt>Rol</dt><dd>{user.role}</dd></div>
+          <div><dt><Translated value={"E-mailadres"} /></dt><dd>{user.email || '—'}</dd></div>
+          <div><dt><Translated value={"Aangemaakt"} /></dt><dd>{platformDate(user.created_at)}</dd></div>
+          <div><dt><Translated value={"Rol"} /></dt><dd>{user.role}</dd></div>
         </dl>
-        <Link className="button" href={'/admin/platform/accounts/' + user.id}>Account beheren</Link>
+        <Link className="button" href={'/admin/platform/accounts/' + user.id}><Translated value={"Account beheren"} /></Link>
       </section>
     </div>
     <section className="panel">
-      <h2>Stripe-abonnement beheren</h2>
-      {!stripe ? <p>Stripe is nog niet ingericht voor deze omgeving.</p> : <>
+      <h2><Translated value={"Stripe-abonnement beheren"} /></h2>
+      {!stripe ? <p><Translated value={"Stripe is nog niet ingericht voor deze omgeving."} /></p> : <>
         <p className={styles.secondaryText}>{stripe.livemode ? 'Productiebetalingen' : 'Stripe-testomgeving'}</p>
         {canStart ? stripe.flex ? <ManagementForm action={manage} operation="checkout" label="Maak betaallink"
           secondary={{ text: 'Maak en mail betaallink', operation: 'send' }}>
-          <label>Medewerkers inclusief eigenaar <input type="number" name="barbers" required min={minimum.barbers} defaultValue={minimum.barbers} /></label>
-          <label>Vestigingen <input type="number" name="locations" required min={minimum.locations} defaultValue={minimum.locations} /></label>
-          <p>€ 5,00 per maand. Extra medewerkers € 1,00 en extra vestigingen € 0,50 per maand, exclusief btw.</p>
-        </ManagementForm> : <p>Stel eerst de BARBR-tarieven in Stripe in.</p> : <>
+          <label><Translated value={"Medewerkers inclusief eigenaar"} /> <input type="number" name="barbers" required min={minimum.barbers} defaultValue={minimum.barbers} /></label>
+          <label><Translated value={"Vestigingen"} /> <input type="number" name="locations" required min={minimum.locations} defaultValue={minimum.locations} /></label>
+          <p><Translated value={"€ 5,00 per maand. Extra medewerkers € 1,00 en extra vestigingen € 0,50 per maand, exclusief btw."} /></p>
+        </ManagementForm> : <p><Translated value={"Stel eerst de BARBR-tarieven in Stripe in."} /></p> : <>
           {current && stripe.flex && (entry.status === 'active' || entry.status === 'trialing') && !entry.cancel_at_period_end &&
             <details className={styles.confirm}>
-              <summary>Aantallen wijzigen</summary>
+              <summary><Translated value={"Aantallen wijzigen"} /></summary>
               <ManagementForm action={manage} operation="change" label="Bevestig wijziging">
                 <input type="hidden" name="oldBarbers" value={current.barbers} />
                 <input type="hidden" name="oldLocations" value={current.locations} />
-                <label>Medewerkers inclusief eigenaar <input type="number" name="barbers" required min={minimum.barbers} defaultValue={Math.max(current.barbers, minimum.barbers)} /></label>
-                <label>Vestigingen <input type="number" name="locations" required min={minimum.locations} defaultValue={Math.max(current.locations, minimum.locations)} /></label>
-                <p>Uitbreidingen worden over het resterende deel van de betaalperiode verrekend.</p>
-                <label><input type="checkbox" name="confirmed" required /> De klant is akkoord met de aangepaste aantallen en kosten.</label>
+                <label><Translated value={"Medewerkers inclusief eigenaar"} /> <input type="number" name="barbers" required min={minimum.barbers} defaultValue={Math.max(current.barbers, minimum.barbers)} /></label>
+                <label><Translated value={"Vestigingen"} /> <input type="number" name="locations" required min={minimum.locations} defaultValue={Math.max(current.locations, minimum.locations)} /></label>
+                <p><Translated value={"Uitbreidingen worden over het resterende deel van de betaalperiode verrekend."} /></p>
+                <label><input type="checkbox" name="confirmed" required /> <Translated value={"De klant is akkoord met de aangepaste aantallen en kosten."} /></label>
               </ManagementForm>
             </details>}
           <details className={styles.confirm}>

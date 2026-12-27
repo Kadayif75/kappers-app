@@ -12,12 +12,12 @@ export const slug = (page: Page) => page.toLowerCase();
 export const atDate = (key: string) => new Date(`${key}T12:00:00`);
 export const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-export const formatDate = (key: string) =>
-  new Intl.DateTimeFormat("nl-NL", {
+export const formatDate = (key: string, locale = 'nl-NL') =>
+  new Intl.DateTimeFormat(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   }).format(atDate(key));
-export const euro = (amount: number) =>
-  new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(amount);
+export const euro = (amount: number, locale = 'nl-NL') =>
+  new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(amount);

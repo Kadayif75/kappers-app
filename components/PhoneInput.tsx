@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 import { useState, useRef, useEffect } from 'react'
 
 export interface Country {
@@ -318,12 +319,12 @@ export default function PhoneInput({
                   </button>
                 ))
               ) : (
-                <div className="p-4 text-center text-xs text-slate-400">Geen land gevonden</div>
+                <div className="p-4 text-center text-xs text-slate-400"><Translated value={"Geen land gevonden"} /></div>
               )}
             </div>
 
             <div className="px-3 py-1.5 border-t border-slate-100 bg-slate-50 text-center">
-              <span className="text-[10px] text-slate-400">{ALL_COUNTRIES.length} landen beschikbaar</span>
+              <span className="text-[10px] text-slate-400">{ALL_COUNTRIES.length} <Translated value={"landen beschikbaar"} /></span>
             </div>
           </div>
         )}

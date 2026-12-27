@@ -1,10 +1,14 @@
 import './globals.css'
 import Script from 'next/script'
 import VercelTelemetry from './VercelTelemetry'
+import { LanguageProvider } from '@/components/LanguageProvider'
+import { serverLanguage } from '@/lib/serverLanguage'
+import { textDirection } from '@/lib/language'
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const initialLanguage = await serverLanguage()
   return (
-    <html lang="nl" suppressHydrationWarning>
+    <html lang={initialLanguage.language} dir={textDirection(initialLanguage.language)} suppressHydrationWarning>
       <body className="antialiased font-sans" suppressHydrationWarning>
         <Script id="barbr-theme" strategy="beforeInteractive">{`
           try {
@@ -14,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }
           } catch {}
         `}</Script>
-        {children}
+        <LanguageProvider initial={initialLanguage} root>{children}</LanguageProvider>
         <VercelTelemetry />
       </body>
     </html>

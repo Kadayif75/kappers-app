@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { ArrowRight, Store } from 'lucide-react'
 import shell from './barbr.module.css'
@@ -14,11 +15,11 @@ export default function SetupOptions({ welcome = false }: { welcome?: boolean })
       <div className={styles.options}>
         <Link href="/admin/locaties" className={styles.option}>
           <Store size={22} aria-hidden="true" />
-          <div><h2>Salon instellen</h2><p>Vul je salongegevens in om je eigen werkruimte klaar te zetten.</p></div>
+          <div><h2><Translated value={"Salon instellen"} /></h2><p><Translated value={"Vul je salongegevens in om je eigen werkruimte klaar te zetten."} /></p></div>
           <ArrowRight size={17} aria-hidden="true" />
         </Link>
       </div>
-      {welcome && <Link href="/admin/dashboard" className={styles.skip}>Overslaan voor nu</Link>}
+      {welcome && <Link href="/admin/dashboard" className={styles.skip}><Translated value={"Overslaan voor nu"} /></Link>}
     </main>
   )
 }

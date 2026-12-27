@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
 import { ImagePlus, Trash2 } from 'lucide-react'
@@ -93,14 +94,14 @@ export default function EmployeeEditor({
       onChange={() => setChanged(true)} onKeyDown={event => {
         if (event.key === 'Escape' && !busy) onCancel()
       }}>
-      <p className={styles.intro}>Wijzig de gegevens en status van {employee.name}</p>
+      <p className={styles.intro}><Translated value={"Wijzig de gegevens en status van"} /> {employee.name}</p>
       <fieldset disabled={busy}>
         <div className={styles.switches}>
-          <label><input name="active" type="checkbox" role="switch" defaultChecked={employee.is_active !== false} /><span aria-hidden="true" />Actief</label>
-          <label><input name="shown" type="checkbox" role="switch" defaultChecked={employee.shown_on_page ?? true} /><span aria-hidden="true" />Toon op pagina</label>
+          <label><input name="active" type="checkbox" role="switch" defaultChecked={employee.is_active !== false} /><span aria-hidden="true" /><Translated value={"Actief"} /></label>
+          <label><input name="shown" type="checkbox" role="switch" defaultChecked={employee.shown_on_page ?? true} /><span aria-hidden="true" /><Translated value={"Toon op pagina"} /></label>
         </div>
         <div className={styles.portraitField}>
-          <p id={photoLabel}>Portretfoto</p>
+          <p id={photoLabel}><Translated value={"Portretfoto"} /></p>
           <div className={styles.portrait} role="group" aria-labelledby={photoLabel}>
             {photo ? <Image src={photo} alt={`Portret van ${employee.name}`} fill sizes="256px" unoptimized /> : <ImagePlus size={32} aria-hidden="true" />}
             <div className={styles.photoActions}>
@@ -118,19 +119,19 @@ export default function EmployeeEditor({
           </div>
         </div>
         <div className={styles.fields}>
-          <label>Voornaam<input name="firstName" required defaultValue={first} /></label>
-          <label>Achternaam<input name="lastName" defaultValue={last.join(' ')} /></label>
-          <label>Contactadres<input name="email" type="email" defaultValue={employee.email ?? ''} /></label>
-          <label>Telefoonnummer<input name="phone" type="tel" defaultValue={employee.phone ?? ''} /></label>
-          <label>Specialiteit<input name="specialty" defaultValue={employee.specialty ?? ''} /></label>
-          <label>Ervaring (jaren)<input name="experience" type="number" step="1" min="0" defaultValue={employee.experience ?? ''} /></label>
+          <label><Translated value={"Voornaam"} /><input name="firstName" required defaultValue={first} /></label>
+          <label><Translated value={"Achternaam"} /><input name="lastName" defaultValue={last.join(' ')} /></label>
+          <label><Translated value={"Contactadres"} /><input name="email" type="email" defaultValue={employee.email ?? ''} /></label>
+          <label><Translated value={"Telefoonnummer"} /><input name="phone" type="tel" defaultValue={employee.phone ?? ''} /></label>
+          <label><Translated value={"Specialiteit"} /><input name="specialty" defaultValue={employee.specialty ?? ''} /></label>
+          <label><Translated value={"Ervaring (jaren)"} /><input name="experience" type="number" step="1" min="0" defaultValue={employee.experience ?? ''} /></label>
         </div>
         <details className={styles.schedule}>
-          <summary>Werktijden</summary>
+          <summary><Translated value={"Werktijden"} /></summary>
           <div className={styles.fields}>
-            <label>Starttijd<input name="start" type="time" defaultValue={(employee.start_time || '09:00').slice(0, 5)} required /></label>
-            <label>Eindtijd<input name="end" type="time" defaultValue={(employee.end_time || '18:00').slice(0, 5)} required /></label>
-            <label>Sessieduur in minuten<input name="slotDuration" type="number" min="1" max="1440" step="1" defaultValue={employee.slot_duration || 30} required /></label>
+            <label><Translated value={"Starttijd"} /><input name="start" type="time" defaultValue={(employee.start_time || '09:00').slice(0, 5)} required /></label>
+            <label><Translated value={"Eindtijd"} /><input name="end" type="time" defaultValue={(employee.end_time || '18:00').slice(0, 5)} required /></label>
+            <label><Translated value={"Sessieduur in minuten"} /><input name="slotDuration" type="number" min="1" max="1440" step="1" defaultValue={employee.slot_duration || 30} required /></label>
           </div>
           <div className={styles.workdays} role="group" aria-label="Werkdagen">
             {days.map((day, index) => (
@@ -141,12 +142,12 @@ export default function EmployeeEditor({
       </fieldset>
       <footer className={styles.save}>
         <button type="submit" className={directory.primary} disabled={busy || readingPhoto}>{busy ? 'Opslaan…' : 'Opslaan'}</button>
-        {changed ? <button type="button" className={directory.secondary} disabled={busy} onClick={onCancel}>Annuleren</button> : null}
+        {changed ? <button type="button" className={directory.secondary} disabled={busy} onClick={onCancel}><Translated value={"Annuleren"} /></button> : null}
       </footer>
       {formError || error ? <p className={directory.error} role="alert">{formError || error}</p> : null}
       <details className={styles.more}>
-        <summary>Meer profielopties</summary>
-        <button type="button" className={directory.delete} disabled={busy} onClick={() => { void onDelete() }}>Medewerker verwijderen</button>
+        <summary><Translated value={"Meer profielopties"} /></summary>
+        <button type="button" className={directory.delete} disabled={busy} onClick={() => { void onDelete() }}><Translated value={"Medewerker verwijderen"} /></button>
       </details>
     </form>
   )

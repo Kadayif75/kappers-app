@@ -1,3 +1,4 @@
+import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { PageHeading } from '../../StudioUi'
 import { platformAdminDatabase } from '../platformData'
@@ -32,12 +33,12 @@ export default async function PlatformActivityPage() {
   })))
 
   return <div className={styles.workspace}>
-    <Link href="/admin/platform" className={styles.back}>← Terug naar platformbeheer</Link>
+    <Link href="/admin/platform" className={styles.back}><Translated value={"← Terug naar platformbeheer"} /></Link>
     <PageHeading title="Platformlogboek" description="De laatste 50 beheeracties en Stripe-meldingen." />
     <section className="panel">
-      {data.length === 0 ? <p>Er zijn nog geen acties vastgelegd.</p> : <div className="table-wrap">
+      {data.length === 0 ? <p><Translated value={"Er zijn nog geen acties vastgelegd."} /></p> : <div className="table-wrap">
         <table className={styles.table}>
-          <thead><tr><th scope="col">Tijdstip</th><th scope="col">Uitgevoerd door</th><th scope="col">Actie</th><th scope="col">Doel</th><th scope="col">Resultaat</th></tr></thead>
+          <thead><tr><th scope="col"><Translated value={"Tijdstip"} /></th><th scope="col"><Translated value={"Uitgevoerd door"} /></th><th scope="col"><Translated value={"Actie"} /></th><th scope="col"><Translated value={"Doel"} /></th><th scope="col"><Translated value={"Resultaat"} /></th></tr></thead>
           <tbody>{data.map(row => <tr key={row.id}>
             <td>{time.format(new Date(row.created_at))}</td>
             <td>{row.actor_id ? actors.get(row.actor_id) || row.actor_id.slice(0, 8) : 'Stripe'}</td>

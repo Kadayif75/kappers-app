@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 import { useState } from 'react'
 import { Avatar, PageHeading } from '../StudioUi'
 
@@ -19,7 +20,7 @@ export default function Customers({ customers }: { customers: {name: string; ema
           {matches.map((person, i) => <button key={i} className="directory-row" aria-pressed={i === index} onClick={() => setIndex(i)}>
             <Avatar name={person.name} /><span className="stacked-text"><strong>{person.name}</strong><small>{person.email}</small></span>
           </button>)}
-          {!matches.length && <p className="no-results">Geen klanten gevonden.</p>}
+          {!matches.length && <p className="no-results"><Translated value={"Geen klanten gevonden."} /></p>}
         </div>
       </section>
       {selected && <section className="panel record-panel">

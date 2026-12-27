@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import LoadingStatus from '@/components/LoadingStatus'
@@ -194,9 +195,9 @@ function Heatmap({ heat }: { heat: number[][] }) {
     <section className="panel report-heat">
       <header className="report-section-head">
         <div>
-          <span className="report-kicker">Bezettingspatroon</span>
-          <h2>Drukste momenten</h2>
-          <p>Wanneer beginnen de meeste afspraken?</p>
+          <span className="report-kicker"><Translated value={"Bezettingspatroon"} /></span>
+          <h2><Translated value={"Drukste momenten"} /></h2>
+          <p><Translated value={"Wanneer beginnen de meeste afspraken?"} /></p>
         </div>
         <button
           className="button button-outline"
@@ -237,13 +238,13 @@ function Heatmap({ heat }: { heat: number[][] }) {
           <table className="heat-table">
             <thead>
               <tr>
-                <th scope="col">Tijd</th>
+                <th scope="col"><Translated value={"Tijd"} /></th>
                 {weekdays.map((day) => (
                   <th key={day} scope="col" aria-label={day}>
                     {day.slice(0, 2)}
                   </th>
                 ))}
-                <th scope="col">Totaal</th>
+                <th scope="col"><Translated value={"Totaal"} /></th>
               </tr>
             </thead>
             <tbody>
@@ -282,7 +283,7 @@ function Heatmap({ heat }: { heat: number[][] }) {
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row">Totaal</th>
+                <th scope="row"><Translated value={"Totaal"} /></th>
                 {weekdays.map((day, i) => (
                   <td key={day}>{sum(heat.map((row) => row[i]))}</td>
                 ))}
@@ -334,14 +335,14 @@ function Rankings({
                 </span>
               </div>
               <span className="report-rank-count">
-                {bookings} <span>afspraken</span>
+                {bookings} <span><Translated value={"afspraken"} /></span>
               </span>
               <strong className="report-rank-revenue">{euro(revenue)}</strong>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="report-empty">Geen afspraken in deze periode.</p>
+        <p className="report-empty"><Translated value={"Geen afspraken in deze periode."} /></p>
       )}
     </section>
   );
@@ -451,7 +452,7 @@ export default function Insights({
         description="Van dagomzet tot piekuren: volg hoe je salon draait."
         action={(canExportBarbers || canExportLocations) && <div className="button-row report-export-actions">
           {canExportBarbers && <button type="button" className="button button-outline" disabled={!bookings || Boolean(loadError)}
-            onClick={() => exportTotals('Barber', report.barbers)}><Icon name="download" size={15} /> Barbers exporteren</button>}
+            onClick={() => exportTotals('Barber', report.barbers)}><Icon name="download" size={15} /> <Translated value={"Barbers exporteren"} /></button>}
           {canExportLocations && <button type="button" className="button button-outline" disabled={exportingLocations}
             onClick={() => void downloadLocations()}><Icon name="download" size={15} />
             {exportingLocations ? 'Vestigingen ophalen…' : 'Vestigingen exporteren'}
@@ -459,8 +460,8 @@ export default function Insights({
         </div>}
       />
       {exportError && <p role="alert">{exportError}</p>}
-      {loadError ? <p role="alert">Boekingen konden niet worden geladen. <button className="button button-outline" onClick={onRetry}>Opnieuw proberen</button></p>
-        : !bookings && <LoadingStatus>Boekingen laden…</LoadingStatus>}
+      {loadError ? <p role="alert"><Translated value={"Boekingen konden niet worden geladen."} /> <button className="button button-outline" onClick={onRetry}><Translated value={"Opnieuw proberen"} /></button></p>
+        : !bookings && <LoadingStatus><Translated value={"Boekingen laden…"} /></LoadingStatus>}
       <section className="report-period" aria-label="Rapportageperiode">
         <div className="report-period-bar">
           <div className="report-segments" role="group" aria-label="Kies een periode">
@@ -488,7 +489,7 @@ export default function Insights({
                 setCustomOpen(!customOpen);
               }}
             >
-              <Icon name="calendar" size={14} /> Aangepast
+              <Icon name="calendar" size={14} /> <Translated value={"Aangepast"} />
             </button>
           </div>
           <span className="report-range-label">{rangeLabel}</span>
@@ -501,7 +502,7 @@ export default function Insights({
             onChange={() => setError("")}
           >
             <label>
-              Van
+              <Translated value={"Van"} />
               <input
                 name="from"
                 type="date"
@@ -512,7 +513,7 @@ export default function Insights({
               />
             </label>
             <label>
-              Tot en met
+              <Translated value={"Tot en met"} />
               <input
                 name="to"
                 type="date"
@@ -522,7 +523,7 @@ export default function Insights({
                 defaultValue={range.to}
               />
             </label>
-            <button className="button button-primary">Toepassen</button>
+            <button className="button button-primary"><Translated value={"Toepassen"} /></button>
             {error && <p role="alert">{error}</p>}
           </form>
         )}
@@ -561,8 +562,8 @@ export default function Insights({
       <section className="report-breakdown" aria-labelledby="report-breakdown-title">
         <header className="report-section-head">
           <div>
-            <span className="report-kicker">Verdeling</span>
-            <h2 id="report-breakdown-title">Wie en wat is het meest geboekt?</h2>
+            <span className="report-kicker"><Translated value={"Verdeling"} /></span>
+            <h2 id="report-breakdown-title"><Translated value={"Wie en wat is het meest geboekt?"} /></h2>
           </div>
           <div className="report-segments" role="group" aria-label="Sorteer de ranglijsten">
             <button
@@ -570,14 +571,14 @@ export default function Insights({
               aria-pressed={rankBy === "bookings"}
               onClick={() => setRankBy("bookings")}
             >
-              Afspraken
+              <Translated value={"Afspraken"} />
             </button>
             <button
               type="button"
               aria-pressed={rankBy === "revenue"}
               onClick={() => setRankBy("revenue")}
             >
-              Omzet
+              <Translated value={"Omzet"} />
             </button>
           </div>
         </header>

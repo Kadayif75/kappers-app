@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useState, type FormEvent } from 'react'
 import { flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
@@ -46,29 +47,29 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
     <details className={styles.subscriptionExtras} open={Boolean(minimum.barbers || minimum.locations || previous?.barbers || previous?.locations)}>
       <summary>{current ? 'Extra’s aanpassen' : 'Extra’s toevoegen (optioneel)'}</summary>
       <div className={styles.extraRows}>
-        {(minimum.barbers > 0 || minimum.locations > 0) && <p>Extra’s die je al gebruikt, zijn vooraf ingevuld.</p>}
-        <label><span>Extra medewerkers <small>{euro(flexPricing.barber / 100)} per medewerker per maand</small></span>
+        {(minimum.barbers > 0 || minimum.locations > 0) && <p><Translated value={"Extra’s die je al gebruikt, zijn vooraf ingevuld."} /></p>}
+        <label><span><Translated value={"Extra medewerkers"} /> <small>{euro(flexPricing.barber / 100)} <Translated value={"per medewerker per maand"} /></small></span>
           <input type="number" min={minimum.barbers} step={1} required value={barbers} disabled={busy}
             onChange={event => setBarbers(event.target.value)} />
         </label>
-        <label><span>Extra vestigingen <small>{euro(flexPricing.location / 100)} per vestiging per maand</small></span>
+        <label><span><Translated value={"Extra vestigingen"} /> <small>{euro(flexPricing.location / 100)} <Translated value={"per vestiging per maand"} /></small></span>
           <input type="number" min={minimum.locations} step={1} required value={locations} disabled={busy}
             onChange={event => setLocations(event.target.value)} />
         </label>
       </div>
     </details>
     <div className={styles.priceSummary} aria-live="polite">
-      {hasExtras && <span>Basisabonnement <strong>{euro(flexPricing.base / 100)}</strong></span>}
+      {hasExtras && <span><Translated value={"Basisabonnement"} /> <strong>{euro(flexPricing.base / 100)}</strong></span>}
       {quote && <>
-        {quote.barbers > 0 && <span>Extra medewerkers ({quote.barbers}) <strong>{euro(quote.barbers * flexPricing.barber / 100)}</strong></span>}
-        {quote.locations > 0 && <span>Extra vestigingen ({quote.locations}) <strong>{euro(quote.locations * flexPricing.location / 100)}</strong></span>}
-        <span className={hasExtras ? styles.priceTotal : undefined}>Per maand excl. btw <strong>{euro(quote.total / 100)}</strong></span>
+        {quote.barbers > 0 && <span><Translated value={"Extra medewerkers ("} />{quote.barbers}) <strong>{euro(quote.barbers * flexPricing.barber / 100)}</strong></span>}
+        {quote.locations > 0 && <span><Translated value={"Extra vestigingen ("} />{quote.locations}) <strong>{euro(quote.locations * flexPricing.location / 100)}</strong></span>}
+        <span className={hasExtras ? styles.priceTotal : undefined}><Translated value={"Per maand excl. btw"} /> <strong>{euro(quote.total / 100)}</strong></span>
       </>}
     </div>
     {current && <small>Bij uitbreiding verrekent Stripe het resterende deel van je betaalperiode. Lagere aantallen verlagen je volgende factuur.</small>}
     {checkoutAvailable ? <button className={controls.accountBillingAction} disabled={!quote || Boolean(unchanged) || busy} type="submit">
       {busy ? 'Even geduld…' : current ? 'Bevestig wijziging' : testMode ? 'Naar Stripe-testbetaling' : 'Abonnement starten'}
-    </button> : <p role="status">Het betaalformulier is nog niet beschikbaar.</p>}
+    </button> : <p role="status"><Translated value={"Het betaalformulier is nog niet beschikbaar."} /></p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
   </form>

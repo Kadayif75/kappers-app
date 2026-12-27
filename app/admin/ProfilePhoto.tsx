@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
 import { useRef, useState } from 'react'
@@ -55,7 +56,7 @@ export default function ProfilePhoto({ name, onChange }: { name: string; onChang
     <div className={styles.accountSettingRow}>
       <div className={styles.profilePhotoLabel}>
         <AccountAvatar key={src} name={name} src={src} onPhoto={setHasPhoto} />
-        <div><strong>Profielfoto</strong><small>JPG, PNG of WebP, maximaal 2 MB</small></div>
+        <div><strong><Translated value={"Profielfoto"} /></strong><small><Translated value={"JPG, PNG of WebP, maximaal 2 MB"} /></small></div>
       </div>
       <div className={styles.profilePhotoActions}>
         <input ref={input} type="file" accept={profilePhotoTypes.join(',')} hidden aria-label="Kies een profielfoto" disabled={busy}
@@ -68,7 +69,7 @@ export default function ProfilePhoto({ name, onChange }: { name: string; onChang
           {busy ? 'Even geduld…' : hasPhoto ? 'Foto vervangen' : 'Foto uploaden'}
         </button>
         {hasPhoto && <button className={styles.accountLink} type="button" disabled={busy} onClick={() => void save()}>
-          Foto verwijderen
+          <Translated value={"Foto verwijderen"} />
         </button>}
       </div>
     </div>

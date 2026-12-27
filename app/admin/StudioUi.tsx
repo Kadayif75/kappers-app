@@ -1,4 +1,5 @@
 'use client'
+import { useLanguage } from '@/components/LanguageProvider'
 import { salonDay } from './agenda/agendaDate'
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { atDate, dateKey, formatDate, type Page } from "./studioData";
@@ -113,11 +114,12 @@ export function PageHeading({
   description: string;
   action?: ReactNode;
 }) {
+  const { translate } = useLanguage()
   return (
     <div className="page-heading">
       <div>
-        <h1>{title}</h1>
-        <p>{description}</p>
+        <h1>{translate(title)}</h1>
+        <p>{translate(description)}</p>
       </div>
       {action}
     </div>
@@ -135,6 +137,7 @@ export function PanelHeading({
   icon?: IconName;
   action?: ReactNode;
 }) {
+  const { translate } = useLanguage()
   return (
     <div className="panel-heading">
       <div className="panel-heading-title">
@@ -144,8 +147,8 @@ export function PanelHeading({
           </span>
         )}
         <div>
-          <h2>{title}</h2>
-          {description && <p>{description}</p>}
+          <h2>{translate(title)}</h2>
+          {description && <p>{translate(description)}</p>}
         </div>
       </div>
       {action}
@@ -155,18 +158,19 @@ export function PanelHeading({
 
 export type Metric = { title: string; value: string; note: string; icon: IconName };
 export function Metrics({ items }: { items: Metric[] }) {
+  const { translate } = useLanguage()
   return (
     <div className={`metric-grid ${items.length === 6 ? "metric-triple" : ""}`}>
       {items.map(({ title, value, note, icon }) => (
         <article className="metric" key={title}>
           <div className="metric-label">
-            <span>{title}</span>
+            <span>{translate(title)}</span>
             <span className="metric-icon">
               <Icon name={icon} size={17} />
             </span>
           </div>
           <strong>{value}</strong>
-          <p>{note}</p>
+          <p>{translate(note)}</p>
         </article>
       ))}
     </div>
@@ -184,13 +188,14 @@ export function Empty({
   text: string;
   action?: ReactNode;
 }) {
+  const { translate } = useLanguage()
   return (
     <div className="empty">
       <span className="panel-icon">
         <Icon name={icon} size={22} />
       </span>
-      <h3>{title}</h3>
-      <p>{text}</p>
+      <h3>{translate(title)}</h3>
+      <p>{translate(text)}</p>
       {action}
     </div>
   );
@@ -205,12 +210,13 @@ export function Search({
   setValue: (value: string) => void;
   placeholder: string;
 }) {
+  const { translate } = useLanguage()
   return (
     <label className="search-field">
       <Icon name="search" size={16} />
       <input
-        aria-label={placeholder}
-        placeholder={placeholder}
+        aria-label={translate(placeholder)}
+        placeholder={translate(placeholder)}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
@@ -225,6 +231,7 @@ export function Calendar({
   selected: string;
   onSelect: (date: string) => void;
 }) {
+  const { locale, translate } = useLanguage()
   const [month, setMonth] = useState(() => atDate(selected));
   const year = month.getFullYear();
   const index = month.getMonth();
@@ -235,23 +242,23 @@ export function Calendar({
       <div className="calendar-head">
         <button
           className="icon-button"
-          aria-label="Vorige maand"
+          aria-label={translate('Vorige maand')}
           onClick={() => setMonth(new Date(year, index - 1, 1))}
         >
           <Icon name="left" size={16} />
         </button>
-        <strong>{month.toLocaleDateString("nl-NL", { month: "long", year: "numeric" })}</strong>
+        <strong>{month.toLocaleDateString(locale, { month: "long", year: "numeric" })}</strong>
         <button
           className="icon-button"
-          aria-label="Volgende maand"
+          aria-label={translate('Volgende maand')}
           onClick={() => setMonth(new Date(year, index + 1, 1))}
         >
           <Icon name="right" size={16} />
         </button>
       </div>
       <div className="calendar-days">
-        {["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"].map((day) => (
-          <span key={day}>{day}</span>
+        {Array.from({ length: 7 }, (_, day) => (
+          <span key={day}>{new Date(year, index, 1 - offset + day).toLocaleDateString(locale, { weekday: 'short' })}</span>
         ))}
         {Array.from({ length: offset }, (_, i) => (
           <span key={`empty-${i}`} />
@@ -261,7 +268,7 @@ export function Calendar({
           return (
             <button
               key={key}
-              aria-label={formatDate(key)}
+              aria-label={formatDate(key, locale)}
               aria-pressed={key === selected}
               className={key === salonDay(new Date()) ? "calendar-today" : ""}
               onClick={() => onSelect(key)}

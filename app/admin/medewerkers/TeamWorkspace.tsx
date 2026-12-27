@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
 import LoadingStatus from '@/components/LoadingStatus'
@@ -153,7 +154,7 @@ export default function TeamWorkspace({
           {matchingInvites.map(invite => (
             <li key={invite.id}>
               <button type="button" aria-current={invite.id === pending?.id ? 'true' : undefined} disabled={busy} onClick={() => choose(invite.id)}>
-                <TeamAvatar name={invite.name} size={28} /><span>{invite.name}</span><small>Uitgenodigd</small>
+                <TeamAvatar name={invite.name} size={28} /><span>{invite.name}</span><small><Translated value={"Uitgenodigd"} /></small>
               </button>
             </li>
           ))}
@@ -163,7 +164,7 @@ export default function TeamWorkspace({
         </ul>
       </aside>
       <div className={directory.board}>
-        {teamError ? <p className={directory.note} role="status">Het team kon niet worden geladen. <button className={directory.secondary} type="button" onClick={onRetry}>Opnieuw proberen</button></p> : null}
+        {teamError ? <p className={directory.note} role="status"><Translated value={"Het team kon niet worden geladen."} /> <button className={directory.secondary} type="button" onClick={onRetry}><Translated value={"Opnieuw proberen"} /></button></p> : null}
         {employee ? (
           <>
             <header className={styles.profileHeader}>
@@ -176,13 +177,13 @@ export default function TeamWorkspace({
               </div>
               {view !== 'edit' ? (
                 <button type="button" className={styles.edit} onClick={() => { setError(''); setNotice(''); setView('edit') }}>
-                  <Pencil size={16} aria-hidden="true" /> Bewerken
+                  <Pencil size={16} aria-hidden="true" /> <Translated value={"Bewerken"} />
                 </button>
               ) : null}
             </header>
             {view === 'edit' ? (
               <>
-                <h2 className={styles.profileTab}>Profiel</h2>
+                <h2 className={styles.profileTab}><Translated value={"Profiel"} /></h2>
                 <EmployeeEditor key={employee.id} employee={employee} busy={busy} error={error}
                   onSave={save} onCancel={() => { setError(''); setView('overview') }}
                   onDelete={() => remove(employee.id, 'employee', employee.name)} />
@@ -211,9 +212,9 @@ export default function TeamWorkspace({
                       {employee.email ? <p className={styles.email}><Mail size={16} aria-hidden="true" /><a href={`mailto:${employee.email}`}>{employee.email}</a></p> : null}
                       {employee.specialty ? <p className={styles.specialty}>{employee.specialty}</p> : null}
                       <dl className={styles.metrics}>
-                        <div><dt>Afspraken</dt><dd>{scores?.count ?? '—'}</dd></div>
-                        <div><dt>Omzet</dt><dd>{scores ? euros.format(scores.total) : '—'}</dd></div>
-                        <div><dt>Gem. omzet</dt><dd>{scores ? euros.format(scores.average) : '—'}</dd></div>
+                        <div><dt><Translated value={"Afspraken"} /></dt><dd>{scores?.count ?? '—'}</dd></div>
+                        <div><dt><Translated value={"Omzet"} /></dt><dd>{scores ? euros.format(scores.total) : '—'}</dd></div>
+                        <div><dt><Translated value={"Gem. omzet"} /></dt><dd>{scores ? euros.format(scores.average) : '—'}</dd></div>
                       </dl>
                     </>
                   ) : (
@@ -227,14 +228,14 @@ export default function TeamWorkspace({
                             {Number.isFinite(scheduled.getTime()) ? (
                               <time dateTime={booking.booking_time}>{dateFormat.format(scheduled)}</time>
                             ) : null}
-                            {booking.status === 'cancelled' ? <span>Geannuleerd</span> : null}
+                            {booking.status === 'cancelled' ? <span><Translated value={"Geannuleerd"} /></span> : null}
                           </li>
                         )
                       })}
-                      {bookings && !appointments.length ? <li>Geen afspraken voor deze medewerker.</li> : null}
+                      {bookings && !appointments.length ? <li><Translated value={"Geen afspraken voor deze medewerker."} /></li> : null}
                     </ul>
                   )}
-                  {bookingError ? <p className={directory.note} role="status">Afspraken konden niet worden geladen.</p> : !bookings ? <LoadingStatus className={directory.note}>Afspraken laden…</LoadingStatus> : null}
+                  {bookingError ? <p className={directory.note} role="status"><Translated value={"Afspraken konden niet worden geladen."} /></p> : !bookings ? <LoadingStatus className={directory.note}><Translated value={"Afspraken laden…"} /></LoadingStatus> : null}
                 </section>
               </>
             )}
@@ -242,18 +243,18 @@ export default function TeamWorkspace({
         ) : pending ? (
           <>
             <h1 className={directory.title}>{pending.name}</h1>
-            <p className={directory.subtitle}>Uitgenodigd via {pending.email}</p>
+            <p className={directory.subtitle}><Translated value={"Uitgenodigd via"} /> {pending.email}</p>
             <div className={styles.inviteAction}>
               <button type="button" className={directory.secondary} disabled={busy}
-                onClick={() => { void resend(pending.id) }}>Opnieuw versturen</button>
+                onClick={() => { void resend(pending.id) }}><Translated value={"Opnieuw versturen"} /></button>
               <button type="button" className={directory.delete} disabled={busy}
-                onClick={() => { void remove(pending.id, 'invitation', pending.name) }}>Uitnodiging intrekken</button>
+                onClick={() => { void remove(pending.id, 'invitation', pending.name) }}><Translated value={"Uitnodiging intrekken"} /></button>
             </div>
           </>
         ) : (
           <>
-            <h1 className={directory.title}>Team</h1>
-            {loading ? <LoadingStatus className={directory.note}>Medewerkers laden…</LoadingStatus> : null}
+            <h1 className={directory.title}><Translated value={"Team"} /></h1>
+            {loading ? <LoadingStatus className={directory.note}><Translated value={"Medewerkers laden…"} /></LoadingStatus> : null}
           </>
         )}
         {notice ? <p role="status" className={directory.note}>{notice}</p> : null}
@@ -261,14 +262,14 @@ export default function TeamWorkspace({
       </div>
       <dialog ref={inviteDialog} className={`${directory.dialog} ${styles.inviteDialog}`} aria-labelledby="team-invite-title">
         <form key={inviteDraft} onSubmit={submitInvite}>
-          <header><h2 id="team-invite-title">Medewerker toevoegen</h2>
+          <header><h2 id="team-invite-title"><Translated value={"Medewerker toevoegen"} /></h2>
             <button className={directory.icon} type="button" aria-label="Sluiten" disabled={busy} onClick={() => inviteDialog.current?.close()}><X size={16} /></button>
           </header>
-          <label>Naam<input name="name" required disabled={busy} /></label>
-          <label>E-mailadres{sendEmail ? '' : ' (optioneel)'}<input type="email" name="email" required={sendEmail} disabled={busy} /></label>
+          <label><Translated value={"Naam"} /><input name="name" required disabled={busy} /></label>
+          <label><Translated value={"E-mailadres"} />{sendEmail ? '' : ' (optioneel)'}<input type="email" name="email" required={sendEmail} disabled={busy} /></label>
           <label className={styles.emailChoice}>
             <input type="checkbox" checked={sendEmail} disabled={busy} onChange={event => setSendEmail(event.target.checked)} />
-            Uitnodigen voor een eigen account
+            <Translated value={"Uitnodigen voor een eigen account"} />
           </label>
           {error ? <p role="alert" className={directory.error}>{error}</p> : null}
           <button type="submit" className={directory.primary} disabled={busy}>{busy ? 'Bezig…' : sendEmail ? 'Uitnodigen' : 'Toevoegen'}</button>

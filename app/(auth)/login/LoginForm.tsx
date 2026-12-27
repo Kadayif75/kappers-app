@@ -8,7 +8,7 @@ import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './login.module.css'
 import { setTheme, useLightTheme } from '@/lib/theme'
-import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { LanguageSelect, useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { authCopy } from '../authCopy'
 
@@ -18,8 +18,8 @@ export default function LoginForm({ recovery = false, invitation = false, regist
   mailWarning?: string; recovery?: boolean; invitation?: boolean; registered?: boolean; accountNotice?: string
 }) {
   const { language } = useLanguage()
-  const copy = authCopy[language]
-  const common = bookingCopy[language]
+  const copy = useLocalizedCopy(authCopy)
+  const common = useLocalizedCopy(bookingCopy)
   const [mode, setMode] = useState<'login' | 'request' | 'recovery' | 'code'>(recovery ? 'recovery' : 'login')
   // Keep the password in memory only for the current challenge.
   const challengePassword = useRef('')

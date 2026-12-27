@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useState } from 'react'
 import Link from 'next/link'
@@ -59,7 +60,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
         <div>
           <h4>{planName || 'Geen abonnement gekoppeld'}</h4>
           {billing && <p>{cycle ? `${label} · ${cycle}` : label}</p>}
-          {capacity && <p>{euro.format(flexQuote(capacity).total / 100)} per maand excl. btw · {capacity.barbers} medewerkers · {capacity.locations} vestigingen</p>}
+          {capacity && <p>{euro.format(flexQuote(capacity).total / 100)} <Translated value={"per maand excl. btw"} /> · {capacity.barbers} <Translated value={"medewerkers"} /> · {capacity.locations} <Translated value={"vestigingen"} /></p>}
         </div>
       </div>
       <div className={styles.accountPlanAction}>
@@ -69,12 +70,12 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
       </div>
     </div>
     {features.length > 0 && <section className={styles.accountPlanFeatures}>
-      <h4>Inbegrepen bij {planName}</h4>
+      <h4><Translated value={"Inbegrepen bij"} /> {planName}</h4>
       <ul>{features.map(feature => <li key={feature}><Check size={16} aria-hidden="true" />{feature}</li>)}</ul>
     </section>}
     <section className={styles.accountInvoiceSection}>
       <div className={styles.accountSettingRow}>
-        <h4><ReceiptText size={17} aria-hidden="true" /> Facturen</h4>
+        <h4><ReceiptText size={17} aria-hidden="true" /> <Translated value={"Facturen"} /></h4>
         {portalEnabled && billing && <button type="button" className={styles.accountLink} disabled={pending}
           onClick={() => void openPortal()}>
           {pending ? 'Stripe openen…' : 'Bekijk in Stripe'} <ArrowUpRight size={15} aria-hidden="true" />

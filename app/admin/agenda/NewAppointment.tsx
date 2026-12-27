@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -48,13 +49,13 @@ export default function NewAppointment({ salonId, slot, onClose, onCreated }: {
     <dialog ref={dialog} onClose={onClose} onCancel={event => { if (saving) event.preventDefault() }}
       className={styles.dialog} aria-labelledby="new-appointment-title">
       <header>
-        <h2 id="new-appointment-title">Nieuwe afspraak</h2>
+        <h2 id="new-appointment-title"><Translated value={"Nieuwe afspraak"} /></h2>
         <button type="button" disabled={saving} className={styles.icon} aria-label="Sluiten" onClick={() => dialog.current?.close()}><X size={18} /></button>
       </header>
       <dl>
-        <div><dt>Datum</dt><dd>{dateLabel.format(calendarDate(slot.date))}</dd></div>
-        <div><dt>Tijd</dt><dd>{slot.time}</dd></div>
-        <div><dt>Medewerker</dt><dd>{slot.employeeName}</dd></div>
+        <div><dt><Translated value={"Datum"} /></dt><dd>{dateLabel.format(calendarDate(slot.date))}</dd></div>
+        <div><dt><Translated value={"Tijd"} /></dt><dd>{slot.time}</dd></div>
+        <div><dt><Translated value={"Medewerker"} /></dt><dd>{slot.employeeName}</dd></div>
       </dl>
       <form className={styles.edit} onSubmit={async event => {
         event.preventDefault()
@@ -85,18 +86,18 @@ export default function NewAppointment({ salonId, slot, onClose, onCreated }: {
           setSaving(false)
         }
       }}>
-        <label>Behandeling
+        <label><Translated value={"Behandeling"} />
           <select name="service" required defaultValue="" disabled={saving || !services?.length}>
             <option value="" disabled>{services ? 'Kies een behandeling' : 'Behandelingen laden…'}</option>
-            {services?.map(service => <option key={service.id} value={service.id}>{service.name} · {service.duration} min</option>)}
+            {services?.map(service => <option key={service.id} value={service.id}>{service.name} · {service.duration} <Translated value={"min"} /></option>)}
           </select>
         </label>
         {loadError ? <p role="alert">{loadError}</p> : services?.length === 0 &&
-          <p role="status">Er zijn geen actieve behandelingen voor deze medewerker.</p>}
-        <label>Klantnaam<input name="name" required maxLength={150} autoComplete="off" disabled={saving} /></label>
-        <label>E-mail<input name="email" type="email" maxLength={254} placeholder="Optioneel" disabled={saving} /></label>
-        <p className={styles.formHint}>Vul een e-mailadres in om de klant een bevestiging te sturen.</p>
-        <label>Opmerking<textarea name="notes" rows={2} maxLength={2000} placeholder="Optioneel" disabled={saving} /></label>
+          <p role="status"><Translated value={"Er zijn geen actieve behandelingen voor deze medewerker."} /></p>}
+        <label><Translated value={"Klantnaam"} /><input name="name" required maxLength={150} autoComplete="off" disabled={saving} /></label>
+        <label><Translated value={"E-mail"} /><input name="email" type="email" maxLength={254} placeholder="Optioneel" disabled={saving} /></label>
+        <p className={styles.formHint}><Translated value={"Vul een e-mailadres in om de klant een bevestiging te sturen."} /></p>
+        <label><Translated value={"Opmerking"} /><textarea name="notes" rows={2} maxLength={2000} placeholder="Optioneel" disabled={saving} /></label>
         {error && <p role="alert">{error}</p>}
         <button disabled={saving || !services?.length}>{saving ? 'Opslaan…' : 'Afspraak opslaan'}</button>
       </form>

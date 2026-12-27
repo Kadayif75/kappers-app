@@ -1,15 +1,14 @@
 'use client'
 import BookingLayout from '@/components/BookingLayout'
 import LoadingStatus from '@/components/LoadingStatus'
-import { useLanguage } from '@/components/LanguageProvider'
+import { useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import ui from '@/components/booking.module.css'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 
 export default function SalonDirectory() {
-  const { language } = useLanguage()
-  const copy = bookingCopy[language]
+  const copy = useLocalizedCopy(bookingCopy)
   const [salons, setSalons] = useState<{ id: string; slug: string; name: string }[]>([])
   const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(true)

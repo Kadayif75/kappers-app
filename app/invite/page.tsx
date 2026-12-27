@@ -1,10 +1,12 @@
 'use client'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
 import BookingLayout from '@/components/BookingLayout'
 import ui from '@/components/booking.module.css'
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 function InviteContent() {
+  const { translate } = useLanguage()
   const searchParams = useSearchParams()
   const legacyToken = searchParams.get('token')
   const [token, setToken] = useState('')
@@ -85,24 +87,24 @@ function InviteContent() {
     }
   }
 
-  if (loading) return <p role="status">Uitnodiging controleren…</p>
+  if (loading) return <p role="status"><Translated value={"Uitnodiging controleren…"} /></p>
   return <>
-    <h1>{success ? 'Account geactiveerd' : 'Teamuitnodiging'}</h1>
-    {errorMsg && <p className={ui.notice} role="alert">{errorMsg}</p>}
-    {success ? <p>Welkom bij het team! Je wordt doorgestuurd naar het inlogscherm.</p> : invitation && <>
-      <p>Welkom, {invitation.name}. Kies een wachtwoord of gebruik het wachtwoord van je bestaande account.</p>
+    <h1>{translate(success ? 'Account geactiveerd' : 'Teamuitnodiging')}</h1>
+    {errorMsg && <p className={ui.notice} role="alert">{translate(errorMsg)}</p>}
+    {success ? <p><Translated value={"Welkom bij het team! Je wordt doorgestuurd naar het inlogscherm."} /></p> : invitation && <>
+      <p><Translated value={"Welkom,"} /> {invitation.name}<Translated value={". Kies een wachtwoord of gebruik het wachtwoord van je bestaande account."} /></p>
       <form className={ui.form} onSubmit={handleAccept}>
-        <label>E-mailadres<input type="email" value={invitation.email} disabled /></label>
-        <label>Wachtwoord<input type="password" value={password} required placeholder="Minimaal 6 tekens" onChange={event => {
+        <label><Translated value={"E-mailadres"} /><input type="email" value={invitation.email} disabled /></label>
+        <label><Translated value={"Wachtwoord"} /><input type="password" value={password} required placeholder={translate('Minimaal 6 tekens')} onChange={event => {
           setPassword(event.target.value)
           if (errorMsg) setErrorMsg(null)
         }} /></label>
-        <div className={ui.actions}><button className={ui.primary} disabled={isSubmitting}>{isSubmitting ? 'Bezig met activeren…' : 'Uitnodiging accepteren'}</button></div>
+        <div className={ui.actions}><button className={ui.primary} disabled={isSubmitting}>{translate(isSubmitting ? 'Bezig met activeren…' : 'Uitnodiging accepteren')}</button></div>
       </form>
     </>}
   </>
 }
 
 export default function InvitePage() {
-  return <BookingLayout><Suspense fallback={<p role="status">Uitnodiging controleren…</p>}><InviteContent /></Suspense></BookingLayout>
+  return <BookingLayout><Suspense fallback={<p role="status"><Translated value={"Uitnodiging controleren…"} /></p>}><InviteContent /></Suspense></BookingLayout>
 }

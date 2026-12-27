@@ -1,4 +1,5 @@
 'use client'
+import { Translated } from '@/components/LanguageProvider'
 
 import { Check, Star } from 'lucide-react'
 import { useState } from 'react'
@@ -34,10 +35,10 @@ export default function Reviews({ initial }: { initial: Review[] }) {
   return (
     <main className={`${shell.overview} ${styles.content}`}>
       <header>
-        <h1>Reviews</h1>
-        <p>Selecteer reviews om uit te lichten op je pagina.</p>
+        <h1><Translated value={"Reviews"} /></h1>
+        <p><Translated value={"Selecteer reviews om uit te lichten op je pagina."} /></p>
       </header>
-      {failed && <p role="alert">De review kon niet worden bijgewerkt.</p>}
+      {failed && <p role="alert"><Translated value={"De review kon niet worden bijgewerkt."} /></p>}
       {reviews?.length ? (
         <ul className={styles.list}>
           {reviews.map(review => {
@@ -52,16 +53,16 @@ export default function Reviews({ initial }: { initial: Review[] }) {
                     <span className={styles.rating} role="img" aria-label={`${review.rating} van 5 sterren`}>
                       {Array.from({ length: review.rating }, (_, index) => <Star size={12} key={index} fill="currentColor" aria-hidden="true" />)}
                     </span>
-                    {featured ? <span className={styles.featured}><Check size={11} /> Uitgelicht</span> : null}
+                    {featured ? <span className={styles.featured}><Check size={11} /> <Translated value={"Uitgelicht"} /></span> : null}
                   </div>
                   <p>{review.text}</p>
-                  {review.barber && <small>Geholpen door {review.barber}</small>}
+                  {review.barber && <small><Translated value={"Geholpen door"} /> {review.barber}</small>}
                 </div>
               </li>
             )
           })}
         </ul>
-      ) : <p className={styles.empty}>Er zijn nog geen reviews.</p>}
+      ) : <p className={styles.empty}><Translated value={"Er zijn nog geen reviews."} /></p>}
     </main>
   )
 }

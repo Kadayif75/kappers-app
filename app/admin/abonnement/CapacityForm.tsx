@@ -2,6 +2,7 @@
 import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import { useState, type FormEvent } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { dutchVatCents, dutchVatPercent, flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
 import { beginCheckout, updateCapacity } from './actions'
 import styles from '../setup.module.css'
@@ -47,36 +48,56 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
 
   return <form className={styles.subscriptionForm} onSubmit={submit}>
     <details className={styles.subscriptionExtras} open={Boolean(minimum.barbers || minimum.locations || previous?.barbers || previous?.locations)}>
-      <summary>{current ? 'Extra’s aanpassen' : 'Extra’s toevoegen (optioneel)'}</summary>
+      <summary className={styles.disclosureSummary}>
+        {current ? <Translated value="Extra’s aanpassen" /> : <Translated value="Extra’s toevoegen (optioneel)" />}
+        <ChevronDown size={16} aria-hidden="true" />
+      </summary>
       <div className={styles.extraRows}>
         {(minimum.barbers > 0 || minimum.locations > 0) && <p><Translated value={"Extra’s die je al gebruikt, zijn vooraf ingevuld."} /></p>}
-        <label><span><Translated value={"Extra medewerkers"} /> <small>{euro(flexPricing.barber / 100)} <Translated value={"per medewerker per maand"} /></small></span>
+        <label><span><Translated value="Extra medewerkers" /> <small>{euro(flexPricing.barber / 100, locale)} <Translated value="per extra per maand excl. btw" /></small></span>
           <input type="number" min={minimum.barbers} step={1} required value={barbers} disabled={busy}
             onChange={event => setBarbers(event.target.value)} />
         </label>
-        <label><span><Translated value={"Extra vestigingen"} /> <small>{euro(flexPricing.location / 100)} <Translated value={"per vestiging per maand"} /></small></span>
+        <label><span><Translated value="Extra vestigingen" /> <small>{euro(flexPricing.location / 100, locale)} <Translated value="per extra per maand excl. btw" /></small></span>
           <input type="number" min={minimum.locations} step={1} required value={locations} disabled={busy}
             onChange={event => setLocations(event.target.value)} />
         </label>
       </div>
     </details>
-    {quote && <div className={styles.priceSummary} aria-live="polite">
-      {(quote.barbers > 0 || quote.locations > 0) && <span><Translated value="Basisabonnement" /> <strong>{euro(flexPricing.base / 100, locale)}</strong></span>}
-      {quote.barbers > 0 && <span><span><Translated value="Extra medewerkers" /> ({quote.barbers})</span> <strong>{euro(quote.barbers * flexPricing.barber / 100, locale)}</strong></span>}
-      {quote.locations > 0 && <span><span><Translated value="Extra vestigingen" /> ({quote.locations})</span> <strong>{euro(quote.locations * flexPricing.location / 100, locale)}</strong></span>}
-      <span><Translated value="Subtotaal excl. btw" /> <strong>{euro(quote.total / 100, locale)}</strong></span>
-      <span><span><Translated value="Nederlandse btw" /> ({vatRate})</span> <strong>{euro(vat / 100, locale)}</strong></span>
-      {(trialing) && <span><Translated value="Tijdens de proefperiode" /> <strong>{euro(0, locale)}</strong></span>}
-      <span className={styles.priceTotal}>
-        {trialing ? <Translated value="Daarna per maand incl. btw" /> : <Translated value="Totaal per maand incl. btw" />}
-        <strong>{euro((quote.total + vat) / 100, locale)}</strong>
-      </span>
-      <small><Translated value="Stripe berekent de definitieve btw op basis van je factuurgegevens." /></small>
-    </div>}
+    {quote && <section className={styles.priceSummary} aria-labelledby="subscription-monthly-total">
+      <div className={styles.priceOverview} aria-live="polite" aria-atomic="true">
+        {trialing && <p className={styles.trialPrice}>
+          <Translated value="Tijdens de proefperiode" /> <strong>{euro(0, locale)}</strong>
+        </p>}
+        <div className={styles.priceTotal}>
+          <div>
+            <h2 id="subscription-monthly-total">
+              {trialing ? <Translated value="Maandbedrag na je proefperiode" /> : <Translated value="Maandbedrag" />}
+            </h2>
+            <p><Translated value="Inclusief Nederlandse btw" /> ({vatRate})</p>
+          </div>
+          <strong>{euro((quote.total + vat) / 100, locale)}</strong>
+        </div>
+      </div>
+      <details className={styles.priceDetails}>
+        <summary className={styles.disclosureSummary}>
+          <Translated value="Prijsopbouw" />
+          <ChevronDown size={16} aria-hidden="true" />
+        </summary>
+        <dl className={styles.priceBreakdown}>
+          {(quote.barbers > 0 || quote.locations > 0) && <div><dt><Translated value="Basisabonnement" /></dt><dd>{euro(flexPricing.base / 100, locale)}</dd></div>}
+          {quote.barbers > 0 && <div><dt><Translated value="Extra medewerkers" /> ({quote.barbers})</dt><dd>{euro(quote.barbers * flexPricing.barber / 100, locale)}</dd></div>}
+          {quote.locations > 0 && <div><dt><Translated value="Extra vestigingen" /> ({quote.locations})</dt><dd>{euro(quote.locations * flexPricing.location / 100, locale)}</dd></div>}
+          <div><dt><Translated value="Subtotaal excl. btw" /></dt><dd>{euro(quote.total / 100, locale)}</dd></div>
+          <div><dt><Translated value="Nederlandse btw" /> ({vatRate})</dt><dd>{euro(vat / 100, locale)}</dd></div>
+        </dl>
+      </details>
+      <p className={styles.taxNote}><Translated value="Stripe berekent de definitieve btw op basis van je factuurgegevens." /></p>
+    </section>}
     {current && <small>Bij uitbreiding verrekent Stripe het resterende deel van je betaalperiode. Lagere aantallen verlagen je volgende factuur.</small>}
     {checkoutAvailable ? <button className={controls.accountBillingAction} disabled={!quote || Boolean(unchanged) || busy} type="submit">
       {busy ? 'Even geduld…' : current ? 'Bevestig wijziging' : testMode ? 'Naar Stripe-testbetaling' : 'Abonnement starten'}
-    </button> : <p role="status"><Translated value={"Het betaalformulier is nog niet beschikbaar."} /></p>}
+    </button> : <p className={styles.checkoutStatus} role="status"><Translated value="Het betaalformulier is nog niet beschikbaar." /></p>}
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
   </form>

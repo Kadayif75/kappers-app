@@ -29,7 +29,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
     {!active && <section className={styles.subscriptionCard} aria-labelledby="included-title">
       <div className={styles.subscriptionCardHeader}>
         <h2 id="included-title"><Translated value={"Alles inbegrepen"} /></h2>
-        <p><strong>{euro((flexPricing.base + dutchVatCents(flexPricing.base)) / 100)}</strong> <Translated value="per maand incl. Nederlandse btw" /></p>
+        <p><Translated value="Basisabonnement" /> · {euro((flexPricing.base + dutchVatCents(flexPricing.base)) / 100)} <Translated value="per maand incl. Nederlandse btw" /></p>
       </div>
       <ul className={styles.subscriptionFeatures}>
         <li><Check size={16} aria-hidden="true" /><strong><Translated value={"Jijzelf en"} /> {flexPricing.includedBarbers - 1} <Translated value={"medewerkers"} /></strong></li>

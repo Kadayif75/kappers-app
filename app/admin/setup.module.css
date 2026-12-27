@@ -18,22 +18,41 @@
 .subscriptionCard { margin-top: 20px; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .subscriptionCardHeader { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
 .subscriptionCardHeader h2 { font-size: 17px; font-weight: 650; }
-.subscriptionCardHeader p { color: var(--muted); }
-.subscriptionCardHeader p strong { color: var(--text); font-size: 23px; }
+.subscriptionCardHeader p { color: var(--muted); font-size: 13px; }
 .subscriptionFeatures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 18px; padding-top: 15px; margin-top: 13px; border-top: 1px solid var(--line); }
 .subscriptionFeatures li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
 .subscriptionFeatures svg { flex: none; margin-top: 2px; color: var(--accent); }
-.subscriptionForm { display: grid; gap: 13px; margin-block: 18px 24px; }
+.subscriptionForm { display: grid; gap: 16px; margin-block: 18px 24px; }
 .subscriptionForm button { justify-self: start; }
 .subscriptionForm small, .extraRows p { color: var(--muted); }
 .subscriptionExtras { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.subscriptionExtras summary { padding: 12px 15px; font-weight: 650; cursor: pointer; }
-.extraRows { display: grid; gap: 13px; padding: 0 15px 15px; }
+.disclosureSummary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 18px; font-weight: 600; cursor: pointer; list-style: none;
+}
+.disclosureSummary::-webkit-details-marker { display: none; }
+.disclosureSummary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 6px; }
+.disclosureSummary svg { flex: none; color: var(--muted); }
+details[open] > .disclosureSummary svg { transform: rotate(180deg); }
+.extraRows { display: grid; gap: 13px; padding: 4px 18px 18px; }
 .extraRows label { display: grid; grid-template-columns: minmax(0, 1fr) 68px; align-items: center; gap: 10px; }
 .extraRows label span { font-weight: 550; }
 .extraRows small { display: block; font-weight: 400; margin-top: 3px; }
 .extraRows input { width: 100%; padding: 7px; color: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 @media (max-width: 650px) { .options { grid-template-columns: minmax(0, 1fr); } }
-.priceSummary { display: grid; gap: 7px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.priceSummary > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.priceTotal { padding-top: 8px; border-top: 1px solid var(--line); font-weight: 650; }
+.priceSummary { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.priceOverview { padding: 18px; }
+.priceTotal { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; }
+.priceTotal h2 { font-size: 15px; font-weight: 650; }
+.priceTotal p { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.priceTotal > strong { font-size: clamp(24px, 5vw, 32px); line-height: 1.05; font-weight: 650; letter-spacing: -.025em; }
+.priceTotal > strong, .trialPrice > strong, .priceBreakdown dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trialPrice { display: flex; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+.priceDetails { margin-inline: 18px; border-top: 1px solid var(--line); }
+.priceDetails .disclosureSummary { padding-inline: 0; font-size: 13px; }
+.priceBreakdown { display: grid; gap: 8px; padding-bottom: 12px; font-size: 13px; }
+.priceBreakdown > div { display: flex; justify-content: space-between; gap: 8px 16px; }
+.priceBreakdown dt { color: var(--muted); }
+.priceBreakdown dd { margin: 0; }
+.taxNote { margin: 0 18px 14px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.checkoutStatus { color: var(--muted); font-size: 13px; }

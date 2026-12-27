@@ -1,5 +1,10 @@
 import 'server-only'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import type { Language } from './language'
+
+export function cancelBookingPath(id: string | number, token: string, language: Language) {
+  return `/cancel-booking/${id}${language === 'nl' ? '' : '?lang=' + language}#${token}`
+}
 
 export function cancellationHash(token: string) {
   return createHash('sha256').update(token).digest('hex')

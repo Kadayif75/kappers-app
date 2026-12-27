@@ -1,4 +1,6 @@
 import type { BookingChoice } from '@/lib/bookingSchedule'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { languageHeader, type Language } from '@/lib/language'
 
 export type BookingReceipt = { id: string; cancelPath: string; emailed: boolean }
 
@@ -20,14 +22,17 @@ export const bookingService = {
     return data.bookings
   },
 
-  async createBooking(bookingData: BookingRequest): Promise<BookingReceipt> {
+  async createBooking(bookingData: BookingRequest, language: Language = 'nl'): Promise<BookingReceipt> {
     const response = await fetch('/api/bookings', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', [languageHeader]: language },
       body: JSON.stringify(bookingData),
     })
     const data = await response.json()
-    if (!response.ok || !data.booking) throw new Error(data.error || 'Boeken is mislukt.')
+    if (!response.ok || !data.booking) {
+      const copy = bookingCopy[language]
+      throw new Error(response.status === 429 ? copy.rateLimited : data.error || copy.bookingError)
+    }
     return data.booking
   },
 }

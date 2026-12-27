@@ -5,8 +5,14 @@ import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, Mail } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './register.module.css'
+import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { authCopy } from '../authCopy'
 
 export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
+  const { language, preference } = useLanguage()
+  const copy = authCopy[language]
+  const common = bookingCopy[language]
   const [details, setDetails] = useState({ firstName: '', lastName: '', email: '', password: '' })
   const [phase, setPhase] = useState<'account' | 'code' | 'link'>('account')
   const [code, setCode] = useState('')
@@ -48,10 +54,11 @@ export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
       const response = await fetch(sendingCode ? '/api/send-otp' : '/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendingCode ? { email } : { ...details, email, otpCode: code }),
+        body: JSON.stringify(sendingCode ? { email } : { ...details, email, otpCode: code, languagePreference: preference }),
       })
       const result = await response.json()
-      if (!response.ok || !result.success) throw new Error(result.error || 'Aanmelden mislukt. Probeer het opnieuw.')
+      if (!response.ok || !result.success) throw new Error(language === 'nl' ? result.error || copy.registrationError
+        : response.status === 429 ? common.rateLimited : copy.registrationError)
 
       if (sendingCode) {
         setCode('')
@@ -83,65 +90,66 @@ export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
     <main className={styles.page}>
       <header className={styles.top}>
         <Link aria-label="BARBR home" href="/" className={shell.brand}>BARBR</Link>
-        <Link href="/login" className={styles.login}>Inloggen <ArrowUpRight size={15} aria-hidden="true" /></Link>
+        <div className={styles.topActions}>
+          <LanguageSelect />
+          <Link href="/login" className={styles.login}>{common.login} <ArrowUpRight size={15} aria-hidden="true" /></Link>
+        </div>
       </header>
 
       <div className={styles.workspace}>
         <section className={styles.panel} aria-labelledby="registration-title">
           <div className={styles.intro}>
             <h1 id="registration-title" tabIndex={-1} ref={heading}>
-              {phase === 'account' ? 'Maak je account aan' : 'Bevestig je e-mailadres'}
+              {phase === 'account' ? copy.createAccount : copy.confirmEmail}
             </h1>
-            <p>{phase === 'account' ? 'Je salon koppel je straks in BARBR.'
-              : phase === 'code' ? 'Vul de zescijferige code uit je e-mail in.'
-              : 'Open de link uit je e-mail. Daarna kun je inloggen.'}</p>
+            <p>{phase === 'account' ? copy.connectSalon : phase === 'code' ? common.enterCode : copy.openLink}</p>
           </div>
           {error && <p className={styles.error} role="alert">{error}</p>}
           {notice && <p className={styles.notice} role="status">{notice}</p>}
           {phase === 'link' ? <>
             <div className={styles.recipient}><Mail size={18} aria-hidden="true" /><strong>{details.email}</strong></div>
-            <div className={styles.actions}><Link className={styles.primary} href="/login?registered=true">Naar inloggen <ArrowRight size={16} aria-hidden="true" /></Link></div>
+            <div className={styles.actions}><Link className={styles.primary} href="/login?registered=true">{copy.goToLogin} <ArrowRight size={16} aria-hidden="true" /></Link></div>
           </> : <form onSubmit={submit}>
             <fieldset disabled={busy} className={styles.fields}>
               {phase === 'account' ? <>
                 <div className={styles.pair}>
-                  <label>Voornaam<input name="firstName" autoComplete="given-name" maxLength={100} value={details.firstName}
+                  <label>{copy.firstName}<input name="firstName" autoComplete="given-name" maxLength={100} value={details.firstName}
                     onChange={event => update('firstName', event.target.value)} required /></label>
-                  <label>Achternaam<input name="lastName" autoComplete="family-name" maxLength={100} value={details.lastName}
+                  <label>{copy.lastName}<input name="lastName" autoComplete="family-name" maxLength={100} value={details.lastName}
                     onChange={event => update('lastName', event.target.value)} required /></label>
                 </div>
-                <label>E-mailadres<input type="email" name="email" autoComplete="email" maxLength={254} value={details.email}
+                <label>{common.email}<input type="email" name="email" autoComplete="email" maxLength={254} value={details.email}
                   onChange={event => update('email', event.target.value)} required /></label>
-                <label htmlFor="register-password">Wachtwoord</label>
+                <label htmlFor="register-password">{copy.password}</label>
                 <div className={styles.password}>
                   <input id="register-password" type={showPassword ? 'text' : 'password'} name="password"
                     autoComplete="new-password" minLength={8} value={details.password}
                     onChange={event => update('password', event.target.value)} required aria-describedby="password-hint" />
                   <button type="button" className={styles.icon} onClick={() => setShowPassword(value => !value)}
-                    aria-label={showPassword ? 'Verberg wachtwoord' : 'Toon wachtwoord'}>
+                    aria-label={showPassword ? copy.hidePassword : copy.showPassword}>
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
-                <p id="password-hint" className={styles.hint}>Minimaal 8 tekens.</p>
+                <p id="password-hint" className={styles.hint}>{copy.passwordLength}</p>
               </> : <>
                 <div className={styles.recipient}><Mail size={18} aria-hidden="true" /><strong>{details.email}</strong></div>
-                <label>Verificatiecode<input ref={codeField} className={styles.code} name="otp" type="text" inputMode="numeric"
+                <label>{common.code}<input ref={codeField} className={styles.code} name="otp" type="text" inputMode="numeric"
                   autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code}
                   onChange={event => { setCode(event.target.value.replace(/\D/g, '')); setError('') }} /></label>
                 <button className={styles.textButton} type="button" onClick={() => {
                   setError('')
                   setNotice('')
                   setPhase('account')
-                }}>E-mailadres wijzigen</button>
+                }}>{copy.editEmail}</button>
                 <button className={styles.textButton} type="button" disabled={cooldown > 0}
                   onClick={() => void submitRegistration(true)}>
-                  {cooldown > 0 ? 'Nieuwe code over ' + cooldown + ' s' : 'Verstuur een nieuwe code'}
+                  {cooldown > 0 ? copy.resend(cooldown) : common.resendCode}
                 </button>
               </>}
             </fieldset>
             <div className={styles.actions}>
               <button className={styles.primary} type="submit" disabled={busy || (phase === 'code' && code.length !== 6)}>
-                {busy ? 'Even geduld…' : phase === 'code' ? 'Bevestig mijn account' : viaLink ? 'Account aanmaken' : 'Stuur verificatiecode'}
+                {busy ? common.waiting : phase === 'code' ? copy.confirmAccount : viaLink ? copy.create : common.sendCode}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>

@@ -2,12 +2,16 @@ import 'server-only'
 import { isEmail, mailConfig, sendMail, type Message } from '@/lib/mail'
 import type { EmailPreference } from '@/lib/salonSettings'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { appointmentMail } from '@/lib/appointmentMailCopy'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { intlLocale, readLanguage, type Language } from '@/lib/language'
 
 type Booking = {
   id: string | number
   salon_id: string
   customer_name: string
   customer_email: string | null
+  customer_locale: string
   service_names: string | null
   booking_time: string
   employees: { name: string } | { name: string }[] | null
@@ -15,10 +19,6 @@ type Booking = {
 }
 
 type Change = { event: 'new'; cancelPath: string } | { event: 'cancel' } | { event: 'moved'; previous: string }
-
-const date = new Intl.DateTimeFormat('nl-NL', {
-  timeZone: 'Europe/Amsterdam', dateStyle: 'full', timeStyle: 'short',
-})
 
 async function notifyManagers(salonId: string, message: Omit<Message, 'to'>) {
   const db = createAdminClient()
@@ -46,29 +46,40 @@ export async function notifyBooking(booking: Booking, change: Change) {
     const name = shop.data.name
     const settings: EmailPreference | undefined = preferences.data?.email
     const employee = Array.isArray(booking.employees) ? booking.employees[0] : booking.employees
-    const details: [string, string][] = []
-    if (change.event === 'moved') details.push(['Oude afspraak', date.format(new Date(change.previous))])
-    details.push([change.event === 'moved' ? 'Nieuwe afspraak' : 'Datum en tijd', date.format(new Date(booking.booking_time))])
-    if (booking.service_names) details.push(['Behandeling', booking.service_names])
-    if (employee?.name) details.push(['Medewerker', employee.name])
-    if (preferences.data?.address) details.push(['Adres', preferences.data.address])
+    function details(language: Language): [string, string][] {
+      const copy = appointmentMail[language]
+      const labels = bookingCopy[language]
+      const date = new Intl.DateTimeFormat(intlLocale[language], {
+        timeZone: 'Europe/Amsterdam', dateStyle: 'full', timeStyle: 'short',
+      })
+      const rows: [string, string][] = []
+      if (change.event === 'moved') rows.push([copy.previous, date.format(new Date(change.previous))])
+      rows.push([change.event === 'moved' ? copy.next : labels.dateTime, date.format(new Date(booking.booking_time))])
+      if (booking.service_names) rows.push([labels.service, booking.service_names])
+      if (employee?.name) rows.push([labels.employee, employee.name])
+      if (preferences.data?.address) rows.push([copy.address, preferences.data.address])
+      return rows
+    }
 
+    const language = readLanguage(booking.customer_locale) ?? 'nl'
+    const copy = appointmentMail[language]
     const label = { new: 'Nieuwe afspraak', cancel: 'Afspraak geannuleerd', moved: 'Afspraak verzet' }[change.event]
-    const state = { new: 'bevestigd', cancel: 'geannuleerd', moved: 'verzet' }[change.event]
-    const customerTitle = change.event === 'new' ? 'Afspraak bevestigd' : label
+    const customerTitle = { new: copy.newTitle, cancel: copy.cancelTitle, moved: copy.movedTitle }[change.event]
+    const customerDetails = details(language)
+    if (change.event === 'new' && booking.notes) customerDetails.push([copy.notes, booking.notes])
     const customer = booking.customer_email && isEmail(booking.customer_email)
       ? sendMail({
-        to: booking.customer_email, subject: `Je afspraak bij ${name} is ${state}`,
-        title: customerTitle, greeting: `Hallo ${booking.customer_name},`, description: `Je afspraak bij ${name} is ${state}.`,
-        details: change.event === 'new' && booking.notes ? [...details, ['Jouw opmerking', booking.notes]] : details,
-        action: change.event === 'new' ? { label: 'Afspraak annuleren', path: change.cancelPath, secondary: true } : undefined,
-        footnote: change.event === 'moved' ? 'De annuleringslink uit je oorspronkelijke bevestiging blijft geldig.' : undefined,
+        to: booking.customer_email, language, subject: copy[change.event](name),
+        title: customerTitle, greeting: copy.hello(booking.customer_name), description: copy[change.event](name),
+        details: customerDetails,
+        action: change.event === 'new' ? { label: copy.cancelAction, path: change.cancelPath, secondary: true } : undefined,
+        footnote: change.event === 'moved' ? copy.movedNote : undefined,
       }, change.event === 'new' ? 'booking/' + booking.id : undefined)
       : false
     const managers = settings?.[change.event] === true
       ? notifyManagers(booking.salon_id, {
         subject: `${label} · ${name}`, title: label, description: name,
-        details: [['Klant', booking.customer_name], ...details],
+        details: [['Klant', booking.customer_name], ...details('nl')],
         action: { label: 'Open agenda', path: '/admin/agenda' },
       }).catch(() => false)
       : true

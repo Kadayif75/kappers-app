@@ -134,3 +134,4 @@
   .panel { animation: none; }
   .primary { transition: none; }
 }
+.topActions { display: flex; align-items: center; gap: 10px; }

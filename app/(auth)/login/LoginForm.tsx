@@ -8,12 +8,18 @@ import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
 import styles from './login.module.css'
 import { setTheme, useLightTheme } from '@/lib/theme'
+import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { authCopy } from '../authCopy'
 
 const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
 export default function LoginForm({ recovery = false, invitation = false, registered = false, mailWarning, accountNotice }: {
   mailWarning?: string; recovery?: boolean; invitation?: boolean; registered?: boolean; accountNotice?: string
 }) {
+  const { language } = useLanguage()
+  const copy = authCopy[language]
+  const common = bookingCopy[language]
   const [mode, setMode] = useState<'login' | 'request' | 'recovery' | 'code'>(recovery ? 'recovery' : 'login')
   // Keep the password in memory only for the current challenge.
   const challengePassword = useRef('')
@@ -124,11 +130,12 @@ export default function LoginForm({ recovery = false, invitation = false, regist
         }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Inloggen is mislukt. Probeer het opnieuw.')
+      if (!response.ok) throw new Error(language === 'nl' ? result.error || copy.loginError
+        : response.status === 429 ? common.rateLimited : mode === 'code' ? common.invalidCode : copy.loginError)
       if (result.requiresCode) {
         challengePassword.current = password
         setMode('code')
-        setNotice('We hebben een inlogcode naar je e-mailadres gestuurd. De code is 10 minuten geldig.')
+        setNotice(copy.deviceSent)
         return
       }
       challengePassword.current = ''
@@ -141,15 +148,18 @@ export default function LoginForm({ recovery = false, invitation = false, regist
     }
   }
 
-  const title = mode === 'code' ? 'Bevestig je apparaat'
-    : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Wachtwoord vergeten' : 'Nieuw wachtwoord'
+  const title = mode === 'code' ? copy.verifyDevice
+    : mode === 'login' ? common.login : mode === 'request' ? copy.forgot : copy.newPassword
   return (
     <main className={styles.page}>
       <header className={styles.top}>
         <Link aria-label="BARBR home" href="/" className={shell.brand}>BARBR</Link>
-        <button type="button" className={styles.theme} aria-label={light ? 'Donker thema' : 'Licht thema'} onClick={() => setTheme(light ? 'dark' : 'light')}>
-          {light ? <Moon size={16} /> : <Sun size={16} />}
-        </button>
+        <div className={styles.topActions}>
+          <LanguageSelect />
+          <button type="button" className={styles.theme} aria-label={light ? copy.dark : copy.light} onClick={() => setTheme(light ? 'dark' : 'light')}>
+            {light ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
+        </div>
       </header>
       <div className={styles.content}>
         <h1>{title}</h1>
@@ -159,28 +169,28 @@ export default function LoginForm({ recovery = false, invitation = false, regist
           <form key={mode} onSubmit={submit}>
             {mode === 'login' || mode === 'request' ? (
               <div className={styles.field}>
-                <label htmlFor="login-email">E-mailadres</label>
+                <label htmlFor="login-email">{common.email}</label>
                 <input id="login-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
               </div>
             ) : null}
             {mode === 'login' || mode === 'recovery' ? (
               <div className={styles.field}>
                 <div className={styles.fieldHeading}>
-                  <label htmlFor="login-password">{mode === 'login' ? 'Wachtwoord' : 'Nieuw wachtwoord'}</label>
-                  {mode === 'login' ? <button className={styles.subtle} type="button" onClick={() => changeMode('request')}>Vergeten?</button> : null}
+                  <label htmlFor="login-password">{mode === 'login' ? copy.password : copy.newPassword}</label>
+                  {mode === 'login' ? <button className={styles.subtle} type="button" onClick={() => changeMode('request')}>{copy.forgotShort}</button> : null}
                 </div>
                 <div className={styles.password}>
                   <input id="login-password" name="password" type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="••••••••"
                     minLength={mode === 'recovery' ? 8 : undefined} required />
-                  <button type="button" className={styles.reveal} aria-label={showPassword ? 'Verberg wachtwoord' : 'Toon wachtwoord'}
+                  <button type="button" className={styles.reveal} aria-label={showPassword ? copy.hidePassword : copy.showPassword}
                     onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
                 </div>
               </div>
             ) : null}
             {mode === 'code' ? (
               <div className={styles.field}>
-                <label htmlFor="login-code">Inlogcode</label>
+                <label htmlFor="login-code">{copy.loginCode}</label>
                 <div className={styles.codeField}>
                   <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code"
                     pattern="[0-9]{6}" value={code} autoFocus required
@@ -216,24 +226,24 @@ export default function LoginForm({ recovery = false, invitation = false, regist
             ) : null}
             {mode === 'recovery' ? (
               <div className={styles.field}>
-                <label htmlFor="login-confirm">Herhaal wachtwoord</label>
+                <label htmlFor="login-confirm">{copy.repeatPassword}</label>
                 <input id="login-confirm" name="confirmation" type="password" autoComplete="new-password" minLength={8} required />
               </div>
             ) : null}
             <button type="submit" className={styles.submit} disabled={loading}>
-              {loading ? 'Even geduld…' : mode === 'code' ? 'Apparaat bevestigen'
-                : mode === 'login' ? 'Inloggen' : mode === 'request' ? 'Verstuur herstellink' : 'Opslaan'}
+              {loading ? common.waiting : mode === 'code' ? copy.deviceButton
+                : mode === 'login' ? common.login : mode === 'request' ? copy.sendRecovery : copy.save}
             </button>
           </form>
-        ) : <p className={styles.notice} role="status">{recoveryState === 'waiting' ? 'Herstellink controleren…' : 'De herstellink is ongeldig of verlopen.'}</p>}
+        ) : <p className={styles.notice} role="status">{recoveryState === 'waiting' ? copy.checkRecovery : copy.expired}</p>}
         {mode === 'login' ? (
-          <p className={styles.signup}>Nog geen account? <Link href="/register">Aanmelden</Link></p>
+          <p className={styles.signup}>{copy.noAccount} <Link href="/register">{copy.signUp}</Link></p>
         ) : (
           <p className={styles.signup}>
             {mode === 'recovery' && recoveryState === 'invalid' ? (
-              <button type="button" onClick={() => changeMode('request')}>Nieuwe herstellink aanvragen</button>
+              <button type="button" onClick={() => changeMode('request')}>{copy.askRecovery}</button>
             ) : <button type="button" disabled={loading} onClick={() => changeMode('login')}>
-              {mode === 'code' ? 'Opnieuw inloggen of nieuwe code aanvragen' : 'Terug naar inloggen'}
+              {mode === 'code' ? copy.askCode : copy.backToLogin}
             </button>}
           </p>
         )}

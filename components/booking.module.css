@@ -69,3 +69,5 @@
 .content h1 { font: clamp(44px,6vw,68px)/1 var(--display); letter-spacing: -.015em; margin-bottom: 12px; }
 .choice, .card, .notice, .calendar { background: var(--surface); border-color: var(--line); border-radius: var(--radius); }
 .choice[aria-pressed=true] { border-color: var(--accent); }
+.barActions { display: flex; align-items: center; gap: 12px; }
+.embedLanguage { display: flex; justify-content: flex-end; margin-bottom: 12px; }

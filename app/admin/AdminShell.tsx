@@ -12,16 +12,12 @@ import { setTheme } from '@/lib/theme'
 import { subscribeToLiveToasts, type ToastMessage } from '@/components/LiveToast'
 import { adminRoutes, demoHref, demoPageForPath, demoSalonName } from './adminRoutes'
 import { hasActiveSubscription } from '@/lib/subscription'
+import { useLanguage } from '@/components/LanguageProvider'
+import { menuLanguage } from './menuLanguage'
 
 type Group = keyof typeof groups;
 type Menu = Group | "all" | "bell" | "workspace";
 const entries = Object.entries(groups) as [Group, readonly Page[]][];
-const labels: Record<Group, string> = {
-  Dashboard: "Werkdag",
-  Salon: "Salon",
-  Online: "Online",
-  Overig: "Beheer",
-};
 export default function AdminShell({
   children, salonName, needsSalon, accountName, email, signOut, billing, preferences, billingPortalEnabled, platformRole,
 }: {
@@ -36,6 +32,8 @@ export default function AdminShell({
   preferences: AccountPreferences
   billingPortalEnabled: boolean
 }) {
+  const { language } = useLanguage()
+  const { groups: labels, pages: pageLabels } = menuLanguage[language]
   const pathname = usePathname()
   const tab = useSearchParams().get('tab')
   const activeHref = pathname === '/admin/instellingen' && (tab === 'schermen' || tab === 'openingstijden')
@@ -143,7 +141,7 @@ export default function AdminShell({
         onClick={close}
       >
         <Icon name={pageIcons[item]} size={16} />
-        {item}
+        {pageLabels[item]}
         {item === page && <span className="menu-current-marker" />}
       </Link>
     );
@@ -292,7 +290,7 @@ export default function AdminShell({
                 aria-current={item === page ? "page" : undefined}
                 onClick={close}
               >
-                {item}
+                {pageLabels[item]}
               </Link>
             ))}
           </div>
@@ -301,7 +299,7 @@ export default function AdminShell({
     </header>
     <div className="main-content" key={pathname}>
       {['Team','Behandelingen','Agenda','Instellingen','Schermen','Openingstijden'].includes(page) &&
-        <div className="page-heading"><h1>{page}</h1></div>}
+        <div className="page-heading"><h1>{pageLabels[page]}</h1></div>}
       {children}
     </div>
     </div>

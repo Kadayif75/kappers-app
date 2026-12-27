@@ -2,20 +2,23 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, ChevronsUpDown, CreditCard, LayoutDashboard, Palette, Settings2, ShieldCheck, Store, UserRound, X } from 'lucide-react'
+import { ArrowUpRight, ChevronsUpDown, CreditCard, Globe, LayoutDashboard, Palette, Settings2, ShieldCheck, Store, UserRound, X } from 'lucide-react'
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { profilePhotoUrl } from '@/lib/profilePhoto'
 import { AppearanceForm, PreferencesForm, ProfileForms, SecurityForms } from './AccountForms'
 import AccountBilling, { type BillingOverview } from './AccountBilling'
 import ProfilePhoto, { AccountAvatar } from './ProfilePhoto'
 import styles from './barbr.module.css'
+import { LanguageSelect, useLanguage } from '@/components/LanguageProvider'
+import { accountLanguage } from './menuLanguage'
 
 const sections = [
-  { id: 'account', label: 'Profiel', icon: UserRound },
-  { id: 'security', label: 'Beveiliging', icon: ShieldCheck },
-  { id: 'subscription', label: 'Facturering', icon: CreditCard },
-  { id: 'appearance', label: 'Weergave', icon: Palette },
-  { id: 'preferences', label: 'Voorkeuren', icon: Settings2 },
+  { id: 'account', icon: UserRound },
+  { id: 'security', icon: ShieldCheck },
+  { id: 'subscription', icon: CreditCard },
+  { id: 'appearance', icon: Palette },
+  { id: 'preferences', icon: Settings2 },
+  { id: 'language', icon: Globe },
 ] as const
 type Section = (typeof sections)[number]['id']
 
@@ -30,6 +33,8 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   signOut?: ReactNode
   onNavigate: () => void
 }) {
+  const { language, error: languageError } = useLanguage()
+  const copy = accountLanguage[language]
   const details = useRef<HTMLDetailsElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -39,7 +44,6 @@ export default function AccountMenu({ name, email, billing, preferences, billing
   const [open, setOpen] = useState(false)
   const titleId = useId()
   const [avatar, setAvatar] = useState<string | null>(profilePhotoUrl)
-  const sectionLabel = sections.find(item => item.id === section)?.label
 
   useEffect(() => {
     function dismiss(event: PointerEvent) {
@@ -111,9 +115,9 @@ export default function AccountMenu({ name, email, billing, preferences, billing
             <strong>{name}</strong>
             {email && <span>{email}</span>}
           </div>
-          {sections.map(({ id, label, icon: Icon }) => (
+          {sections.map(({ id, icon: Icon }) => (
             <button type="button" key={id} className={styles.accountItem} onClick={() => openSection(id)}>
-              <Icon size={16} aria-hidden="true" /> {label}
+              <Icon size={16} aria-hidden="true" /> {copy[id]}
             </button>
           ))}
           {needsSalon && <Link href="/admin/locaties" className={styles.accountItem} onClick={navigate}>
@@ -132,20 +136,25 @@ export default function AccountMenu({ name, email, billing, preferences, billing
           trigger.current?.focus()
         }}>
         <div className={styles.accountDialogHeader}>
-          <h2 id={titleId}>Mijn account</h2>
-          <button type="button" className={styles.iconButton} aria-label="Sluiten" onClick={() => dialog.current?.close()}><X size={17} /></button>
+          <h2 id={titleId}>{copy.heading}</h2>
+          <button type="button" className={styles.iconButton} aria-label={copy.close} onClick={() => dialog.current?.close()}><X size={17} /></button>
         </div>
         <div className={styles.accountDialogBody}>
           <nav aria-label="Accountonderdelen" className={styles.accountDialogNav}>
-            {sections.map(({ id, label, icon: Icon }) => (
+            {sections.map(({ id, icon: Icon }) => (
               <button type="button" key={id} className={styles.accountItem} aria-current={section === id ? 'true' : undefined}
                 onClick={() => setSection(id)}>
-                <Icon size={16} aria-hidden="true" /> {label}
+                <Icon size={16} aria-hidden="true" /> {copy[id]}
               </button>
             ))}
           </nav>
           <section key={section} tabIndex={0} className={styles.accountDialogContent} aria-labelledby={`${titleId}-section`}>
-            <h3 id={`${titleId}-section`} className={styles.accountSectionTitle}>{sectionLabel}</h3>
+            <h3 id={`${titleId}-section`} className={styles.accountSectionTitle}>{copy[section]}</h3>
+            {open && section === 'language' && <div className={styles.accountSettingRow}>
+              <p>{copy.help}</p>
+              <LanguageSelect />
+              {languageError && <p role="alert">{languageError}</p>}
+            </div>}
             {open && section === 'account' && (
               <>
                 <ProfilePhoto name={name} onChange={setAvatar} />

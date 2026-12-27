@@ -3,8 +3,11 @@
 import { LogOut } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import styles from './barbr.module.css'
+import { useLanguage } from '@/components/LanguageProvider'
+import { accountLanguage } from './menuLanguage'
 
 export default function LogoutButton() {
+  const { language } = useLanguage()
   const supabase = createClient()
 
   const handleLogout = async () => {
@@ -21,7 +24,7 @@ export default function LogoutButton() {
       onClick={handleLogout}
       className={`${styles.accountItem} ${styles.signOut}`}
     >
-      <LogOut size={16} aria-hidden="true" /> Uitloggen
+      <LogOut size={16} aria-hidden="true" /> {accountLanguage[language].logout}
     </button>
   )
 }

@@ -16,6 +16,12 @@ Voeg voor e-mailadreswijzigingen de exacte URL van `/account-bevestigen` toe aan
 
 Voor het Stripe-testportaal zijn een gekoppelde Stripe-testklant in `kapper_billing`, een beperkte sandboxsleutel in `STRIPE_RESTRICTED_KEY` en een portalconfiguratie in `STRIPE_PORTAL_CONFIGURATION` nodig. Bewaar die instellingen op de server. Deze route accepteert uitsluitend testmodus. Voor productie zijn Stripe-webhooks nodig die de abonnementsstatus in BARBR bijwerken.
 
+## Taalkeuze
+
+BARBR biedt Nederlands, Engels, Frans en Duits op de openbare boekingspagina en widget, inclusief de e-mails over een afspraak. De inlog- en registratieformulieren en de navigatie in het beheerdashboard gebruiken ook de taalkeuze. **Account → Taal** slaat de keuze op bij het account. Bezoekers bewaren hun eigen keuze in de browser.
+
+Zonder opgeslagen keuze gebruikt BARBR de browsertaal, daarna de beschikbare talen van het land dat Vercel opgeeft en als laatste Engels. In meertalige landen toont de taalkeuze de beschikbare lokale talen en een lijst met alle ondersteunde talen. Pas vóór publicatie de migratie `20261227154529_booking_customer_locale.sql` toe. Daarin bewaart BARBR de taal per afspraak voor bevestigingen, wijzigingen en herinneringen.
+
 ## Validatie voor boekingen
 
 Voer de Supabase-migratie `20261220221944_input_validation.sql` uit vóór je deze appversie deployt. Openbare boekingen gebruiken een eenmalige e-mailcode. Controleer daarom vóór livegang de Resend-instellingen en `NEXT_PUBLIC_BASE_URL` met een proefboeking. In de lokale Docker-testomgeving gaat die e-mail naar Mailpit.

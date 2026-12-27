@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Resend } from 'resend'
 import { isEmail } from './emailValidation'
 import { renderMailLayout } from './mailLayout.mjs'
+import type { Language } from './language'
 export { isEmail, canReceiveEmail } from './emailValidation'
 
 function localStack() {
@@ -29,6 +30,7 @@ export function mailConfig() {
 }
 
 export type Message = {
+  language?: Language
   to: string
   subject: string
   title: string
@@ -54,7 +56,7 @@ function render(message: Message, origin: string) {
     ...details.map(([label, value]) => label + ' — ' + value),
     action && link && action.label + ' ' + link.href, footnote,
   ].filter(Boolean).join('\n\n')
-  const html = renderMailLayout({ title, description, greeting, details, code, footnote,
+  const html = renderMailLayout({ title, description, greeting, details, code, footnote, language: message.language,
     action: action && link ? { label: action.label, href: link.href, secondary: action.secondary } : undefined,
   })
   return { to, subject, text, html }

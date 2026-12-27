@@ -45,3 +45,4 @@
 .error, .notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 6px; background: var(--input); }
 .error { color: light-dark(#9e242c, #ff858a); }
 @media (max-width: 600px) { .top { padding-inline: 20px; } }
+.topActions { display: flex; align-items: center; gap: 8px; }

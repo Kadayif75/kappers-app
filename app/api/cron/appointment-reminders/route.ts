@@ -1,14 +1,13 @@
 import { timingSafeEqual } from 'node:crypto'
 import { setTimeout } from 'node:timers/promises'
-import { reminderCancellationToken } from '@/lib/bookingCancellation'
+import { cancelBookingPath, reminderCancellationToken } from '@/lib/bookingCancellation'
 import { isEmail, mailConfig, sendMail } from '@/lib/mail'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { appointmentMail } from '@/lib/appointmentMailCopy'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { intlLocale, readLanguage } from '@/lib/language'
 
 export const maxDuration = 60
-
-const date = new Intl.DateTimeFormat('nl-NL', {
-  timeZone: 'Europe/Amsterdam', dateStyle: 'full', timeStyle: 'short',
-})
 
 type Claim = { booking_id: string; booking_time: string; lease_id: string }
 
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
       try {
         // Check the current booking and the salon preference again after claiming.
         const { data: booking } = await db.from('due_appointment_reminders')
-          .select('booking_time,customer_name,customer_email,service_names,cancellation_hash,salon_name,address,cancellation_minutes')
+          .select('booking_time,customer_name,customer_email,customer_locale,service_names,cancellation_hash,salon_name,address,cancellation_minutes')
           .eq('booking_id', claim.booking_id).eq('booking_time', claim.booking_time)
           .abortSignal(timeout).maybeSingle().throwOnError()
         if (!booking || !isEmail(booking.customer_email)) {
@@ -49,20 +48,26 @@ export async function POST(request: Request) {
         }
 
         const appointment = new Date(booking.booking_time)
-        const details: [string, string][] = [['Datum en tijd', date.format(appointment)]]
-        if (booking.service_names) details.push(['Behandeling', booking.service_names])
-        if (booking.address) details.push(['Adres', booking.address])
+        const language = readLanguage(booking.customer_locale) ?? 'nl'
+        const copy = appointmentMail[language]
+        const labels = bookingCopy[language]
+        const date = new Intl.DateTimeFormat(intlLocale[language], {
+          timeZone: 'Europe/Amsterdam', dateStyle: 'full', timeStyle: 'short',
+        })
+        const details: [string, string][] = [[labels.dateTime, date.format(appointment)]]
+        if (booking.service_names) details.push([labels.service, booking.service_names])
+        if (booking.address) details.push([copy.address, booking.address])
 
         const canCancel = appointment.getTime() > Date.now() + (booking.cancellation_minutes ?? 1440) * 60_000
         const token = canCancel ? reminderCancellationToken(claim.booking_id, booking) : null
         const sent = await sendMail({
-          to: booking.customer_email, subject: `Herinnering voor je afspraak bij ${booking.salon_name}`,
-          title: 'Je afspraak komt eraan', greeting: `Hallo ${booking.customer_name},`,
-          description: `Je hebt binnenkort een afspraak bij ${booking.salon_name}.`, details,
+          to: booking.customer_email, language, subject: copy.reminderSubject(booking.salon_name),
+          title: copy.reminderTitle, greeting: copy.hello(booking.customer_name),
+          description: copy.reminder(booking.salon_name), details,
           action: token ? {
-            label: 'Afspraak annuleren', path: `/cancel-booking/${claim.booking_id}#${token}`, secondary: true,
+            label: copy.cancelAction, path: cancelBookingPath(claim.booking_id, token, language), secondary: true,
           } : undefined,
-          footnote: token ? undefined : 'Kun je niet komen? Neem contact op met de salon.',
+          footnote: token ? undefined : copy.callSalon,
         }, `appointment-reminder/${claim.booking_id}/${appointment.toISOString()}`)
         if (sent) {
           await db.from('appointment_reminder_deliveries').update({ sent_at: new Date().toISOString() })

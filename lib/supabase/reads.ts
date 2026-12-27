@@ -4,7 +4,7 @@ import type { createClient } from './server'
 
 type Client = Awaited<ReturnType<typeof createClient>>
 
-export const bookingFields = 'id,salon_id,employee_id,booking_time,status,customer_name,customer_email,notes,service_names,service_ids,total_price,total_duration,tip,employees(name)'
+export const bookingFields = 'id,salon_id,employee_id,booking_time,status,customer_name,customer_email,customer_locale,notes,service_names,service_ids,total_price,total_duration,tip,employees(name)'
 const employeeFields = 'id, salon_id, name, specialty, is_active, start_time, end_time, slot_duration, working_days, created_at'
 export const profileFields = `${employeeFields}, email, phone, experience, photo, shown_on_page`
 export const invitationFields = 'id, name, email, status, salon_id'

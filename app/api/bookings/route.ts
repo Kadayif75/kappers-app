@@ -6,7 +6,9 @@ import { otpStore } from '@/lib/otpStore'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
 import { notifyBooking } from '@/app/actions/emailActions'
 import { readSchedule, validChoice } from '@/lib/bookingSchedule'
-import { cancellationHash, validReminderCancellationToken } from '@/lib/bookingCancellation'
+import { cancelBookingPath, cancellationHash, validReminderCancellationToken } from '@/lib/bookingCancellation'
+import { bookingCopy } from '@/lib/bookingCopy'
+import { requestLanguage } from '@/lib/language'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { bookingFields, readBookings } from '@/lib/supabase/reads'
@@ -45,8 +47,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
   const manual = body?.manual === true
+  const language = manual ? 'nl' : requestLanguage(request)
+  const copy = bookingCopy[language]
   if (!validChoice(body, manual) || (manual ? typeof body.time !== 'string' || !/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(body.time) : typeof body.booking_time !== 'string')) {
-    return failure('Kies een geldig tijdstip en behandeling.')
+    return failure(copy.invalidSelection)
   }
   if (manual) {
     const access = await managerFor(body.salon_id)
@@ -58,11 +62,11 @@ export async function POST(request: Request) {
   if (!isName(customerName) || ((!manual || email) && !isContactEmail(email)) ||
     (body.notes != null && !isPlainText(body.notes, 2000, true)) ||
     (body.customer_email != null && typeof body.customer_email !== 'string')) {
-    return failure('Controleer de naam, het e-mailadres en de opmerkingen. Gebruik geen tijdelijk e-mailadres.')
+    return failure(copy.invalidContact)
   }
   if (!manual) {
     if (typeof body.otpCode !== 'string' || !/^\d{6}$/.test(body.otpCode)) {
-      return failure('Vul de zescijferige code uit je e-mail in.')
+      return failure(copy.enterCode)
     }
     const limited = await limitPublicRequest(request, 'booking-confirm', 20, 600)
     if (limited) return limited
@@ -72,10 +76,10 @@ export async function POST(request: Request) {
     const schedule = await readSchedule(body, manual)
     const slot = schedule?.slots.find(slot => manual ? slot.time === body.time : slot.booking_time === body.booking_time)
     if (!schedule || !slot) {
-      return failure('Dit tijdstip is niet meer beschikbaar. Kies een ander tijdstip.', 409)
+      return failure(copy.slotTaken, 409)
     }
     if (!manual && !await otpStore.verify(email, body.otpCode, body.salon_id)) {
-      return failure('De e-mailcode is ongeldig of verlopen. Vraag zo nodig een nieuwe code aan.')
+      return failure(copy.invalidCode)
     }
     if (manual && email && !await canReceiveEmail(email)) return failure('Dit e-mailadres kan geen bevestiging ontvangen.')
 
@@ -91,6 +95,7 @@ export async function POST(request: Request) {
       booking_time: slot.booking_time,
       customer_name: customerName,
       customer_email: email || null,
+      customer_locale: language,
       notes,
       status: 'confirmed',
       cancellation_hash: cancellationHash(token),
@@ -98,24 +103,25 @@ export async function POST(request: Request) {
 
     // Postgres rejects competing requests even if they saw the same free slot.
     if (error?.code === '23P01' || error?.code === '23505') {
-      return failure('Dit tijdstip is zojuist geboekt. Kies een ander tijdstip.', 409)
+      return failure(copy.slotTaken, 409)
     }
-    if (error) return failure('De boeking kon niet worden opgeslagen.', 503)
+    if (error) return failure(copy.bookingError, 503)
 
-    const cancelPath = `/cancel-booking/${data.id}#${token}`
+    const cancelPath = cancelBookingPath(data.id, token, language)
     const emailed = await notifyBooking(data, { event: 'new', cancelPath })
     return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, emailed } },
       { headers: { 'Cache-Control': 'no-store' } })
   } catch {
-    return failure('De boeking kon niet worden verwerkt.', 503)
+    return failure(copy.bookingError, 503)
   }
 }
 
 // A customer can cancel a single confirmed appointment using a private booking link.
 export async function PATCH(request: Request) {
+  const copy = bookingCopy[requestLanguage(request)]
   const body = await request.json().catch(() => null)
   if (!validBookingId(body?.id) || typeof body?.token !== 'string' || !/^(?:reminder-)?[0-9a-f]{64}$/.test(body.token)) {
-    return failure('De annuleringslink is ongeldig.')
+    return failure(copy.invalidCancel)
   }
   const limited = await limitPublicRequest(request, 'booking-cancel', 30, 600)
   if (limited) return limited
@@ -127,24 +133,24 @@ export async function PATCH(request: Request) {
     if (!reminder) lookup = lookup.eq('cancellation_hash', cancellationHash(body.token))
     const { data: booking, error } = await lookup.maybeSingle()
     if (error || !booking || (reminder && !validReminderCancellationToken(body.token, String(body.id), booking))) {
-      return failure('De afspraak is al geannuleerd of de link is ongeldig.', 404)
+      return failure(copy.invalidCancel, 404)
     }
     const { data } = await db.from('salon_preferences').select('rules')
       .eq('salon_id', booking.salon_id).single().throwOnError()
     const notice = data.rules.cancel
     if (Date.parse(booking.booking_time) <= Date.now() + notice * 60_000) {
-      return failure('De annuleringstermijn is verstreken. Neem contact op met de salon.', 409)
+      return failure(copy.cancelExpired, 409)
     }
     let cancellation = db.from('bookings').update({ status: 'cancelled', cancellation_hash: null })
       .eq('id', body.id).eq('booking_time', booking.booking_time).eq('cancellation_hash', booking.cancellation_hash)
       .eq('status', 'confirmed')
     if (reminder) cancellation = cancellation.eq('customer_email', booking.customer_email)
     const result = await cancellation.select(bookingFields).single()
-    if (result.error) return failure('De afspraak is al gewijzigd. Neem contact op met de salon.', 409)
+    if (result.error) return failure(copy.cancelChanged, 409)
     const emailed = await notifyBooking(result.data, { event: 'cancel' })
     return Response.json({ success: true, emailed })
   } catch {
-    return failure('De afspraak kon niet worden geannuleerd.', 503)
+    return failure(copy.cancelError, 503)
   }
 }
 

@@ -5,6 +5,7 @@ import { canReceiveEmail, isContactEmail } from '@/lib/emailValidation'
 import { mailConfig, sendMail } from '@/lib/mail'
 import { otpStore } from '@/lib/otpStore'
 import { isName } from '@/lib/inputValidation'
+import { readLanguagePreference } from '@/lib/language'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
 import { createPasswordClient, deviceLoginEnforced, finishDeviceLogin, loginBrowser } from '@/lib/supabase/deviceLogin'
 
@@ -36,7 +37,8 @@ export async function POST(request: Request) {
     const limited = await limitPublicRequest(request, 'registration', 12, 600)
     if (limited) return limited
 
-    const metadata = { first_name: firstName.trim(), last_name: lastName.trim() }
+    const language = readLanguagePreference(body?.languagePreference)
+    const metadata = { first_name: firstName.trim(), last_name: lastName.trim(), ...(language && { barbr_language: language }) }
     const db = await createClient()
     if (!mailConfig()) {
       if (await deviceLoginEnforced()) {

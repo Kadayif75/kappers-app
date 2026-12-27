@@ -4,7 +4,7 @@ import { Translated } from '@/components/LanguageProvider'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
-import { flexCapacity, flexPlan, flexQuote, hasActiveSubscription, includedPlanFeatures, readPlanPreference } from '@/lib/subscription'
+import { dutchVatCents, flexCapacity, flexPlan, flexQuote, hasActiveSubscription, includedPlanFeatures, readPlanPreference } from '@/lib/subscription'
 import styles from './barbr.module.css'
 
 const statusLabels = {
@@ -26,6 +26,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
   const plan = readPlanPreference(billing?.plan?.toLowerCase())
   const flexible = billing?.plan === flexPlan
   const capacity = flexible ? flexCapacity({ barbers: billing.extra_barbers, locations: billing.extra_locations }) : null
+  const subtotal = capacity ? flexQuote(capacity).total : 0
   const planName = flexible ? 'BARBR' : plan ? plan[0].toUpperCase() + plan.slice(1) : billing?.plan
   const status = billing?.status
   const active = hasActiveSubscription(status)
@@ -33,6 +34,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
     ? statusLabels[status as keyof typeof statusLabels]
     : 'Geen actieve status'
   const cycle = billing?.cycle === 'year' ? 'Jaarlijks' : billing?.cycle === 'month' ? 'Maandelijks' : null
+  const trialing = status === 'trialing'
   const features = flexible ? includedPlanFeatures(flexPlan) : plan ? includedPlanFeatures(plan) : []
 
   async function openPortal() {
@@ -60,7 +62,12 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
         <div>
           <h4>{planName || 'Geen abonnement gekoppeld'}</h4>
           {billing && <p>{cycle ? `${label} · ${cycle}` : label}</p>}
-          {capacity && <p>{euro.format(flexQuote(capacity).total / 100)} <Translated value={"per maand excl. btw"} /> · {capacity.barbers} <Translated value={"medewerkers"} /> · {capacity.locations} <Translated value={"vestigingen"} /></p>}
+          {capacity && <>
+            <p><strong>{euro.format((subtotal + dutchVatCents(subtotal)) / 100)}</strong> <Translated value={trialing
+              ? 'per maand na je proefperiode incl. Nederlandse btw (indicatie)'
+              : 'per maand incl. Nederlandse btw (indicatie)'} /></p>
+            <p>{euro.format(subtotal / 100)} <Translated value="per maand excl. btw" /> · {capacity.barbers} <Translated value="medewerkers" /> · {capacity.locations} <Translated value="vestigingen" /></p>
+          </>}
         </div>
       </div>
       <div className={styles.accountPlanAction}>

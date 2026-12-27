@@ -36,4 +36,4 @@
 @media (max-width: 650px) { .options { grid-template-columns: minmax(0, 1fr); } }
 .priceSummary { display: grid; gap: 7px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .priceSummary > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.priceTotal { padding-top: 8px; border-top: 1px solid var(--line); }
+.priceTotal { padding-top: 8px; border-top: 1px solid var(--line); font-weight: 650; }

@@ -13,6 +13,12 @@ export const flexPlan = 'flex'
 export const flexPricing = {
   base: 500, barber: 100, location: 50, includedBarbers: 3, includedLocations: 2,
 } as const
+export const dutchVatPercent = 21
+
+export function dutchVatCents(subtotalCents: number) {
+  return Math.round(subtotalCents * dutchVatPercent / 100)
+}
+
 export type FlexExtras = { barbers: number; locations: number }
 
 export function flexQuote(needs: PlanNeeds) {

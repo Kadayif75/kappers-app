@@ -2,7 +2,7 @@ import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
 import { management } from '@/lib/supabase/management'
-import { flexCapacity, flexPlan, flexPricing, hasActiveSubscription, includedPlanFeatures } from '@/lib/subscription'
+import { dutchVatCents, flexCapacity, flexPlan, flexPricing, hasActiveSubscription, includedPlanFeatures } from '@/lib/subscription'
 import { readFlexUsage } from '@/lib/supabase/subscription'
 import { platformStripeConfig } from '@/lib/stripeBilling'
 import AccountBilling from '../AccountBilling'
@@ -29,7 +29,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
     {!active && <section className={styles.subscriptionCard} aria-labelledby="included-title">
       <div className={styles.subscriptionCardHeader}>
         <h2 id="included-title"><Translated value={"Alles inbegrepen"} /></h2>
-        <p><strong>{euro(flexPricing.base / 100)}</strong> <Translated value={"per maand excl. btw"} /></p>
+        <p><strong>{euro((flexPricing.base + dutchVatCents(flexPricing.base)) / 100)}</strong> <Translated value="per maand incl. Nederlandse btw" /></p>
       </div>
       <ul className={styles.subscriptionFeatures}>
         <li><Check size={16} aria-hidden="true" /><strong><Translated value={"Jijzelf en"} /> {flexPricing.includedBarbers - 1} <Translated value={"medewerkers"} /></strong></li>
@@ -39,7 +39,7 @@ export default async function SubscriptionPage({ searchParams }: { searchParams:
     </section>}
     {active && <div className={styles.billing}><AccountBilling billing={billing} portalEnabled={Boolean(stripe?.portal)} /></div>}
     {(!active || current) && <CapacityForm key={current ? `${current.barbers}:${current.locations}` : 'checkout'}
-      usage={usage} current={current} setup={start === '1' && !salon} checkoutAvailable={Boolean(stripe?.flex)} testMode={stripe?.livemode === false} />}
+      usage={usage} current={current} setup={start === '1' && !salon} checkoutAvailable={Boolean(stripe?.flex)} testMode={stripe?.livemode === false} trialing={billing?.status === 'trialing'} />}
     <div className={`${styles.actions} ${styles.billing}`}>
       {!salon && <Link href="/admin/locaties" className={shell.accountBillingAction}><Translated value={"Salon koppelen"} /></Link>}
       <Link href="/admin/dashboard" className={styles.skip}>{active ? 'Naar overzicht' : 'Naar demo'}</Link>

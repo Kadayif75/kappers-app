@@ -1,16 +1,17 @@
 'use client'
-import { Translated } from '@/components/LanguageProvider'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import { useState, type FormEvent } from 'react'
-import { flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
+import { dutchVatCents, dutchVatPercent, flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
 import { beginCheckout, updateCapacity } from './actions'
 import styles from '../setup.module.css'
 import controls from '../barbr.module.css'
 import { euro } from '../studioData'
 
-export default function CapacityForm({ usage, current, setup, checkoutAvailable, testMode }: {
-  usage: PlanNeeds; current?: PlanNeeds; setup: boolean; checkoutAvailable: boolean; testMode: boolean
+export default function CapacityForm({ usage, current, setup, checkoutAvailable, testMode, trialing }: {
+  usage: PlanNeeds; current?: PlanNeeds; setup: boolean; checkoutAvailable: boolean; testMode: boolean; trialing: boolean
 }) {
+  const { locale } = useLanguage()
   const minimum = flexQuote(usage)
   const previous = current ? flexQuote(current) : null
   const [barbers, setBarbers] = useState(String(Math.max(previous?.barbers ?? 0, minimum.barbers)))
@@ -23,7 +24,8 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
   const needs = barbers && locations && extras.barbers >= minimum.barbers && extras.locations >= minimum.locations
     ? readFlexNeeds(capacity.barbers, capacity.locations) : null
   const quote = needs ? flexQuote(needs) : null
-  const hasExtras = Boolean(quote && (quote.barbers || quote.locations))
+  const vat = quote ? dutchVatCents(quote.total) : 0
+  const vatRate = new Intl.NumberFormat(locale, { style: 'percent' }).format(dutchVatPercent / 100)
   const unchanged = current && needs?.barbers === current.barbers && needs.locations === current.locations
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,14 +60,19 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
         </label>
       </div>
     </details>
-    <div className={styles.priceSummary} aria-live="polite">
-      {hasExtras && <span><Translated value={"Basisabonnement"} /> <strong>{euro(flexPricing.base / 100)}</strong></span>}
-      {quote && <>
-        {quote.barbers > 0 && <span><Translated value={"Extra medewerkers ("} />{quote.barbers}) <strong>{euro(quote.barbers * flexPricing.barber / 100)}</strong></span>}
-        {quote.locations > 0 && <span><Translated value={"Extra vestigingen ("} />{quote.locations}) <strong>{euro(quote.locations * flexPricing.location / 100)}</strong></span>}
-        <span className={hasExtras ? styles.priceTotal : undefined}><Translated value={"Per maand excl. btw"} /> <strong>{euro(quote.total / 100)}</strong></span>
-      </>}
-    </div>
+    {quote && <div className={styles.priceSummary} aria-live="polite">
+      {(quote.barbers > 0 || quote.locations > 0) && <span><Translated value="Basisabonnement" /> <strong>{euro(flexPricing.base / 100, locale)}</strong></span>}
+      {quote.barbers > 0 && <span><span><Translated value="Extra medewerkers" /> ({quote.barbers})</span> <strong>{euro(quote.barbers * flexPricing.barber / 100, locale)}</strong></span>}
+      {quote.locations > 0 && <span><span><Translated value="Extra vestigingen" /> ({quote.locations})</span> <strong>{euro(quote.locations * flexPricing.location / 100, locale)}</strong></span>}
+      <span><Translated value="Subtotaal excl. btw" /> <strong>{euro(quote.total / 100, locale)}</strong></span>
+      <span><span><Translated value="Nederlandse btw" /> ({vatRate})</span> <strong>{euro(vat / 100, locale)}</strong></span>
+      {(trialing) && <span><Translated value="Tijdens de proefperiode" /> <strong>{euro(0, locale)}</strong></span>}
+      <span className={styles.priceTotal}>
+        {trialing ? <Translated value="Daarna per maand incl. btw" /> : <Translated value="Totaal per maand incl. btw" />}
+        <strong>{euro((quote.total + vat) / 100, locale)}</strong>
+      </span>
+      <small><Translated value="Stripe berekent de definitieve btw op basis van je factuurgegevens." /></small>
+    </div>}
     {current && <small>Bij uitbreiding verrekent Stripe het resterende deel van je betaalperiode. Lagere aantallen verlagen je volgende factuur.</small>}
     {checkoutAvailable ? <button className={controls.accountBillingAction} disabled={!quote || Boolean(unchanged) || busy} type="submit">
       {busy ? 'Even geduld…' : current ? 'Bevestig wijziging' : testMode ? 'Naar Stripe-testbetaling' : 'Abonnement starten'}

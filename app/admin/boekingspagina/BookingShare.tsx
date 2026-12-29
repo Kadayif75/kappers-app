@@ -16,7 +16,8 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
   const path = encodeURIComponent(slug)
   const url = new URL('/' + path, origin).href
   const embedUrl = new URL('/embed/id/' + encodeURIComponent(salonId), origin).href
-  const embed = `<iframe src="${embedUrl}" title="Online afspraak maken" width="100%" height="740" loading="lazy" style="border: 0"></iframe>`
+  const scriptUrl = new URL('/barbr-widget.js', origin).href
+  const embed = `<iframe data-barbr-widget src="${embedUrl}" title="Online afspraak maken" width="100%" height="740" loading="lazy" style="border: 0"></iframe>\n<script src="${scriptUrl}" defer></script>`
 
   async function copy(value: string, label: string) {
     try {
@@ -75,7 +76,7 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
       </div>
       <label id="booking-widget" htmlFor="booking-embed"><Translated value={"Boeken op je eigen website"} /></label>
       <p><Translated value={"Plak deze code in een HTML-blok op je website."} /></p>
-      <textarea id="booking-embed" rows={3} value={embed} readOnly onFocus={event => event.currentTarget.select()} />
+      <textarea id="booking-embed" rows={4} value={embed} readOnly onFocus={event => event.currentTarget.select()} />
       <div>
         <button type="button" className="button" onClick={() => void copy(embed, 'Insluitcode')}><Translated value={"Kopieer insluitcode"} /></button>
         <a className="button" href={embedUrl} target="_blank" rel="noopener noreferrer"><Translated value={"Open widget"} /></a>

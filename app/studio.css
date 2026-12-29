@@ -945,6 +945,18 @@ th {
 .booking-share p { color: var(--muted); }
 .booking-embed-policy { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .booking-embed-policy button { justify-self: start; }
+.widget-appearance { margin-top: 15px; }
+.widget-appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: clamp(20px, 4vw, 36px); margin-top: 16px; }
+.widget-appearance-fields, .widget-preview-panel { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.widget-appearance-fields > label { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.widget-appearance-fields select { padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.widget-appearance-fields p, .widget-preview-panel > p { color: var(--muted); }
+.widget-color-field { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.widget-color-field input[type=color] { width: 40px; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 3px; cursor: pointer; }
+.widget-appearance-fields > .widget-transparent-field { justify-content: flex-start; }
+.widget-appearance-fields > .button { justify-self: start; }
+.widget-preview-panel:has([data-transparent]) { background: repeating-linear-gradient(135deg, transparent 0 12px, var(--line) 12px 13px); }
+.widget-preview-panel [data-transparent] { background: transparent; }
 .booking-hero {
   padding: 26px 17px;
   background:

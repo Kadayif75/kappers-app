@@ -5,13 +5,17 @@ import { hasPlanAccess } from '@/lib/subscription'
 import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import BookingShare from './BookingShare'
+import WidgetAppearanceForm from './WidgetAppearanceForm'
+import { defaultWidgetAppearance, widgetAppearanceColumns, type WidgetAppearance } from '@/lib/widgetAppearance'
 
 export default async function BookingPage() {
   const [salon, { billing, ownedSalonIds }, db] = await Promise.all([activeSalon(), management(), createClient()])
   const isOwner = ownedSalonIds.includes(salon.id)
-  const [{ data }, policy] = await Promise.all([
+  const [{ data }, policy, appearance] = await Promise.all([
     db.from('salon_preferences').select('intro,address').eq('salon_id', salon.id).single(),
     isOwner ? db.from('salon_embed_policies').select('origins').eq('salon_id', salon.id).maybeSingle() : null,
+    isOwner ? db.from('salon_widget_appearance').select(widgetAppearanceColumns).eq('salon_id', salon.id)
+      .maybeSingle<WidgetAppearance>() : null,
   ])
   const url = '/' + encodeURIComponent(salon.slug)
   return <>
@@ -39,5 +43,8 @@ export default async function BookingPage() {
       canDownloadQr={isOwner && hasPlanAccess(billing, 'starter')}
       embedOrigins={policy && !policy.error ? (policy.data ? policy.data.origins : []) : undefined}
       embedPolicyError={Boolean(policy?.error)} />
+    {appearance?.error && <p role="alert"><Translated value="Het widgetthema kon niet worden geladen." /></p>}
+    {appearance && !appearance.error && <WidgetAppearanceForm key={salon.id} salonId={salon.id} salonName={salon.name}
+      initial={appearance.data ?? defaultWidgetAppearance} />}
   </>
 }

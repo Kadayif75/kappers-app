@@ -6,6 +6,7 @@ import { salonDay, salonMinute } from '@/app/admin/agenda/agendaDate'
 import { isClosed } from '@/lib/bookingSchedule'
 import { publicBookingAccess } from '@/lib/publicBookingAccess'
 import { isId } from '@/lib/inputValidation'
+import { widgetAppearanceColumns, type WidgetAppearance } from '@/lib/widgetAppearance'
 
 export async function GET(request: Request) {
   try {
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     }
     if (!salon) return Response.json({ error: 'Salon niet gevonden.' }, { status: 404 })
 
-    const [services, employees, settings, reviews, allowed] = await Promise.all([
+    const [services, employees, settings, reviews, allowed, appearance] = await Promise.all([
       db.from('services').select('id,name,description,duration,price,employee_ids')
         .eq('salon_id', salon.id).eq('active', true).order('name').throwOnError(),
       db.from('employees').select('id,name,specialty,photo,working_days')
@@ -46,6 +47,8 @@ export async function GET(request: Request) {
       db.from('kapper_reviews').select('id,name:author,barber,rating,text:body')
         .eq('salon_id', salon.id).eq('published', true).order('created_at', { ascending: false }).throwOnError(),
       publicBookingAccess(db, salon.id),
+      params.get('widget') === '1' ? db.from('salon_widget_appearance').select(widgetAppearanceColumns)
+        .eq('salon_id', salon.id).maybeSingle<WidgetAppearance>() : null,
     ])
     const now = new Date()
     const date = salonDay(now)
@@ -63,6 +66,7 @@ export async function GET(request: Request) {
       success: true, salon: { ...salon, address: settings.data.address, intro: settings.data.intro },
       services: treatments, employees: employees.data, reviews: reviews.data,
       hours: settings.data.opening_hours, messages, ...allowed,
+      ...(appearance && { widgetAppearance: appearance.data }),
     }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch {
     return Response.json({ error: 'De salongegevens konden niet worden geladen.' }, { status: 503 })

@@ -15,6 +15,7 @@ import { calendarDate, offsetDays, salonDay } from '@/app/admin/agenda/agendaDat
 import { bookingService, type BookingReceipt } from '@/services/bookingService'
 import type { AvailableSlot, BookingChoice } from '@/lib/bookingSchedule'
 import type { OpeningDay } from '@/lib/salonSettings'
+import type { WidgetAppearance } from '@/lib/widgetAppearance'
 
 type Service = { id: string; name: string; price: number; duration: number; description?: string; employees: string[] }
 type Employee = { id: string; name: string; specialty?: string; photo?: string; working_days: number[] }
@@ -27,6 +28,7 @@ type BookingPage = {
   hours: OpeningDay[]
   messages: string[]
   reviews: { id: string; name: string; rating: number; text: string; barber: string }[]
+  widgetAppearance?: WidgetAppearance | null
 }
 
 function BookingCalendar({ hours, workingDays, selected, onSelect }: {
@@ -137,6 +139,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     async function load() {
       try {
         const query = new URLSearchParams(salonId === undefined ? [['slug', slug ?? '']] : [['salonId', salonId]])
+        if (embedded) query.set('widget', '1')
         const response = await apiFetch(`/api/salons?${query}`, { cache: 'no-store', signal: controller.signal })
         const data = await response.json()
         if (!response.ok) {
@@ -150,7 +153,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     }
     void load()
     return () => controller.abort()
-  }, [slug, salonId])
+  }, [slug, salonId, embedded])
 
   if (!page) return (
     <BookingLayout embedded={embedded}>
@@ -227,7 +230,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
 
   const steps = [copy.services, copy.employee, copy.dateTime, copy.details]
   return (
-    <BookingLayout embedded={embedded}>
+    <BookingLayout embedded={embedded} appearance={page.widgetAppearance}>
       <h1>{salon.name}</h1>
       {page.developerPreview && <p className={ui.notice} role="status">{copy.preview}</p>}
       {salon.address && <p>{salon.address}</p>}

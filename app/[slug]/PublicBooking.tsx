@@ -115,7 +115,7 @@ function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: 
 export default function PublicBooking({ embedded = false }: { embedded?: boolean }) {
   const { language, locale } = useLanguage()
   const copy = useLocalizedCopy(bookingCopy)
-  const { slug } = useParams<{ slug: string }>()
+  const { slug, salonId } = useParams<{ slug?: string; salonId?: string }>()
   const [step, setStep] = useState(1)
   const [page, setPage] = useState<BookingPage | null>(null)
   const [loadError, setLoadError] = useState<number | null>(null)
@@ -136,7 +136,8 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     const controller = new AbortController()
     async function load() {
       try {
-        const response = await apiFetch(`/api/salons?slug=${encodeURIComponent(slug)}`, { cache: 'no-store', signal: controller.signal })
+        const query = new URLSearchParams(salonId === undefined ? [['slug', slug ?? '']] : [['salonId', salonId]])
+        const response = await apiFetch(`/api/salons?${query}`, { cache: 'no-store', signal: controller.signal })
         const data = await response.json()
         if (!response.ok) {
           if (!controller.signal.aborted) setLoadError(response.status)
@@ -149,7 +150,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     }
     void load()
     return () => controller.abort()
-  }, [slug])
+  }, [slug, salonId])
 
   if (!page) return (
     <BookingLayout embedded={embedded}>

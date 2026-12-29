@@ -1,8 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
+import { isId } from '@/lib/inputValidation'
 
-export function isId(value: unknown): value is string {
-  return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
-}
+export { isId } from '@/lib/inputValidation'
 
 export async function managerFor(salonId: unknown) {
   if (!isId(salonId)) return Response.json({ error: 'Ongeldige salon.' }, { status: 400 })

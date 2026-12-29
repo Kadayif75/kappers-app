@@ -5,19 +5,26 @@ import type { Closure } from '@/lib/salonSettings'
 import { salonDay, salonMinute } from '@/app/admin/agenda/agendaDate'
 import { isClosed } from '@/lib/bookingSchedule'
 import { publicBookingAccess } from '@/lib/publicBookingAccess'
+import { isId } from '@/lib/inputValidation'
 
 export async function GET(request: Request) {
   try {
-    const slug = new URL(request.url).searchParams.get('slug')
+    const params = new URL(request.url).searchParams
+    const slug = params.get('slug')
+    const salonId = params.get('salonId')
+    if (salonId !== null && !isId(salonId)) {
+      return Response.json({ error: 'Salon niet gevonden.' }, { status: 404 })
+    }
     const db = createAdminClient()
     const salons = db.from('salons').select('id,name,slug')
-    if (!slug) {
+    if (!slug && !salonId) {
       const { data } = await salons.order('name').throwOnError()
       return Response.json({ success: true, salons: data })
     }
 
-    let { data: salon } = await salons.eq('slug', slug).maybeSingle().throwOnError()
-    if (!salon) {
+    let { data: salon } = await (salonId ? salons.eq('id', salonId) : salons.eq('slug', slug))
+      .maybeSingle().throwOnError()
+    if (!salon && !salonId) {
       const { data: previousUrl, error } = await db.from('salon_urls')
         .select('salon_id').eq('slug', slug).maybeSingle()
       if (error && error.code !== 'PGRST205') throw error

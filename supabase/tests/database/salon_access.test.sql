@@ -42,8 +42,8 @@ select is((select count(*) from salons),1::bigint,'One salon visible to its owne
 with renamed as (
   update salons set name='Salón A Centrum' where id=current_setting('qa.a')::uuid returning name, slug
 )
-select is((select array[name, slug] from renamed),array['Salón A Centrum','salon-a-centrum'],
-  'An owner can rename their salon and update its URL');
+select is((select array[name, slug] from renamed),array['Salón A Centrum','qa-salon-a'],
+  'An owner can rename their salon while keeping its booking and embed URL');
 with renamed as (
   update salons set name='Andere salon' where id=current_setting('qa.b')::uuid returning id
 )
@@ -72,15 +72,15 @@ with renamed as (
 )
 select is((select count(*) from renamed),0::bigint,'An employee cannot rename a salon they can see');
 set local role service_role;
-select is((select salon_id from salon_urls where slug='qa-salon-a'),current_setting('qa.a')::uuid,
-  'The old URL still belongs to the original salon');
+update salons set slug='qa-salon-b-current' where id=current_setting('qa.b')::uuid;
 update salons set name='Salón A Centrum' where id=current_setting('qa.b')::uuid;
-select is((select slug from salons where id=current_setting('qa.b')::uuid),'salon-a-centrum-2',
-  'A duplicate name receives a distinct URL');
-select throws_ok($$insert into salons(name,slug) values ('Nieuwe salon','qa-salon-a')$$,
-  '23505','Deze boekingslink is al in gebruik.','A new salon cannot claim an old URL');
-update salons set name='QA Salon A' where id=current_setting('qa.a')::uuid;
-select is((select slug from salons where id=current_setting('qa.a')::uuid),'qa-salon-a',
-  'A salon can reclaim its own URL');
+select is((select slug from salons where id=current_setting('qa.b')::uuid),'qa-salon-b-current',
+  'Even a duplicate salon name leaves the current URL in place');
+select is((select salon_id from salon_urls where slug='qa-salon-b'),current_setting('qa.b')::uuid,
+  'An earlier URL still belongs to the original salon');
+select throws_ok($$insert into salons(name,slug) values ('Nieuwe salon','qa-salon-b')$$,
+  '23505','Deze boekingslink is al in gebruik.','A new salon cannot claim an earlier URL');
+select is((select salon_id from salon_urls where slug='qa-salon-b-current'),current_setting('qa.b')::uuid,
+  'The current URL is still reserved for the same salon');
 select * from finish();
 rollback;

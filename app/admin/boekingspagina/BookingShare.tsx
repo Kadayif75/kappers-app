@@ -15,7 +15,7 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
   const [sitesStatus, setSitesStatus] = useState('')
   const path = encodeURIComponent(slug)
   const url = new URL('/' + path, origin).href
-  const embedUrl = new URL('/embed/' + path, origin).href
+  const embedUrl = new URL('/embed/id/' + encodeURIComponent(salonId), origin).href
   const embed = `<iframe src="${embedUrl}" title="Online afspraak maken" width="100%" height="740" loading="lazy" style="border: 0"></iframe>`
 
   async function copy(value: string, label: string) {

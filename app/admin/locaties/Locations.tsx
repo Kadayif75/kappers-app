@@ -152,7 +152,7 @@ export default function Locations({ locations, active }: {
           onClose={() => setEditing(null)} onCancel={event => { if (savingName) event.preventDefault() }}>
           {editing && <form onSubmit={rename}>
             <h2 id="rename-location-title"><Translated value={"Salonnaam wijzigen"} /></h2>
-            <p><Translated value={"De boekingslink en insluitlink volgen de nieuwe naam. Eerder gedeelde links blijven werken."} /></p>
+            <p><Translated value={"Je boekingslink en insluitcode blijven hetzelfde."} /></p>
             <label className={form.field}><Translated value={"Salonnaam"} />
               <input className={form.input} name="name" autoComplete="organization" defaultValue={editing.name}
                 maxLength={100} required autoFocus disabled={savingName} />

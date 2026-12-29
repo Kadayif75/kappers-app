@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       { source: "/admin/platform/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
-      { source: "/((?!embed/[^/]+$).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/((?!embed/(?:id/)?[^/]+$).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
     ];
   },
   ...(process.env.BARBR_LOCAL_TEST === "1" && { distDir: ".next/local-test" }),

@@ -1,3 +1,7 @@
+export function isId(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+}
+
 export function isPlainText(value: unknown, maxLength: number, multiline = false): value is string {
   if (typeof value !== 'string' || value.length > maxLength) return false
   const text = multiline ? value.replace(/[\n\r\t]/g, '') : value

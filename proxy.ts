@@ -3,14 +3,19 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { embedFrameAncestors } from '@/lib/embedPolicy'
 import { checkApiRequest } from '@/lib/apiRequestPolicy'
+import { isId } from '@/lib/inputValidation'
 
-async function embedResponse(segment: string) {
+async function embedResponse(segment: string, byId: boolean) {
   let origins: string[] | null | undefined
   try {
-    const slug = decodeURIComponent(segment)
-    const { data } = await createAdminClient().rpc('barbr_embed_origins', { p_slug: slug })
-      .maybeSingle<{ origins: string[] | null }>().throwOnError()
-    origins = data?.origins
+    const key = decodeURIComponent(segment)
+    if (!byId || isId(key)) {
+      const db = createAdminClient()
+      const policy = byId ? db.from('salon_embed_policies').select('origins').eq('salon_id', key)
+        : db.rpc('barbr_embed_origins', { p_slug: key })
+      const { data } = await policy.maybeSingle<{ origins: string[] | null }>().throwOnError()
+      origins = data?.origins
+    }
   } catch {
     // Keep framing closed while the policy is unavailable.
   }
@@ -26,8 +31,8 @@ export async function proxy(request: NextRequest) {
   const rejected = checkApiRequest(request, path, process.env.NEXT_PUBLIC_BASE_URL)
   if (rejected) return NextResponse.json({ error: rejected.error }, { status: rejected.status, headers: { 'Cache-Control': 'no-store' } })
   if (path === '/api/cron/appointment-reminders') return NextResponse.next()
-  const embed = path.match(/^\/embed\/([^/]+)$/)
-  if (embed) return embedResponse(embed[1])
+  const embed = path.match(/^\/embed\/(id\/)?([^/]+)$/)
+  if (embed) return embedResponse(embed[2], Boolean(embed[1]))
   const dashboard = path.startsWith('/admin') || path.startsWith('/employee')
   if (path === '/api/login' || path === '/api/register' || path === '/api/password-recovery') return NextResponse.next()
   let response = NextResponse.next({
@@ -81,5 +86,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/employee/:path*', '/api/:path*', '/embed/:slug'],
+  matcher: ['/admin/:path*', '/employee/:path*', '/api/:path*', '/embed/:slug', '/embed/id/:salonId'],
 }

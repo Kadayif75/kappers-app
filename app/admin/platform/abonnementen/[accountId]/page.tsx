@@ -96,7 +96,7 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
           secondary={{ text: 'Maak en mail betaallink', operation: 'send' }}>
           <label><Translated value={"Medewerkers inclusief eigenaar"} /> <input type="number" name="barbers" required min={minimum.barbers} defaultValue={minimum.barbers} /></label>
           <label><Translated value={"Vestigingen"} /> <input type="number" name="locations" required min={minimum.locations} defaultValue={minimum.locations} /></label>
-          <p><Translated value={"€ 5,00 per maand. Extra medewerkers € 1,00 en extra vestigingen € 0,50 per maand, exclusief btw."} /></p>
+          <p><Translated value={"€ 5,00 per maand inclusief btw. Extra medewerkers € 1,00 en extra vestigingen € 0,50 per maand, exclusief btw."} /></p>
         </ManagementForm> : <p><Translated value={"Stel eerst de BARBR-tarieven in Stripe in."} /></p> : <>
           {current && stripe.flex && (entry.status === 'active' || entry.status === 'trialing') && !entry.cancel_at_period_end &&
             <details className={styles.confirm}>

@@ -8,7 +8,9 @@ import { flexCapacity, flexPlan, flexPricing, flexQuote, hasActiveSubscription, 
 
 export type BillingCycle = 'month' | 'year'
 type StripePrices = Record<PlanPreference, Record<BillingCycle, string>>
-type FlexPrices = Record<'base' | 'barber' | 'location', string>
+const flexPriceItems = ['base', 'barber', 'location'] as const
+type FlexPriceItem = (typeof flexPriceItems)[number]
+type FlexPrices = Record<FlexPriceItem, string> & { legacyBase?: string }
 type StripeBillingConfig = { key: string; secret: string; origin: string; livemode: boolean; prices: Partial<StripePrices>; flex?: FlexPrices; portal?: string }
 
 const testPrices: StripePrices = {
@@ -27,10 +29,10 @@ const sandboxFlexPrices: FlexPrices = {
 function parseFlexPrices(value: string | undefined) {
   try {
     const raw = JSON.parse(value ?? '{}')
-    const { base, barber, location } = raw as Partial<FlexPrices>
-    const ids = [base, barber, location]
-    if (new Set(ids).size !== 3 || ids.some(id => typeof id !== 'string' || !/^price_[A-Za-z0-9]+$/.test(id))) return undefined
-    return { base, barber, location } as FlexPrices
+    const { base, barber, location, legacyBase } = raw as Partial<FlexPrices>
+    const ids = [base, barber, location, ...(legacyBase === undefined ? [] : [legacyBase])]
+    if (new Set(ids).size !== ids.length || ids.some(id => typeof id !== 'string' || !/^price_[A-Za-z0-9]+$/.test(id))) return undefined
+    return { base, barber, location, ...(legacyBase && { legacyBase }) } as FlexPrices
   } catch { return undefined }
 }
 
@@ -117,7 +119,9 @@ export async function startStripeCheckout(config: StripeBillingConfig,
   if (!prices) return { error: 'Het BARBR-abonnement is nog niet ingericht in Stripe.' }
   const stripe = stripeClient(config.key)
   const db = createAdminClient()
-  if (!await validFlexPrices(stripe, config, prices)) return { error: 'Controleer de drie maandtarieven in Stripe.' }
+  if (!await validFlexPrices(stripe, config, prices, flexPriceItems)) {
+    return { error: 'Controleer de Stripe-tarieven: € 5 inclusief btw voor het basisabonnement en losse prijzen exclusief btw voor extra’s.' }
+  }
   if (config.livemode) {
     const [tax, registrations, portal] = await Promise.all([
       stripe.tax.settings.retrieve(), stripe.tax.registrations.list({ status: 'active', limit: 1 }),
@@ -176,25 +180,27 @@ export function usableBillingPortal(portal: Stripe.BillingPortal.Configuration, 
     portal.features.subscription_cancel.enabled && portal.features.subscription_cancel.mode === 'at_period_end'
 }
 
-async function validFlexPrices(stripe: Stripe, config: StripeBillingConfig, prices: FlexPrices) {
-  const terms = await Promise.all((['base', 'barber', 'location'] as const).map(async item => {
+async function validFlexPrices(stripe: Stripe, config: StripeBillingConfig, prices: FlexPrices, items: readonly FlexPriceItem[]) {
+  const terms = await Promise.all(items.map(async item => {
     const price = await stripe.prices.retrieve(prices[item])
     return isStripePrice(price, config, 'month') && price.unit_amount === flexPricing[item] &&
-      price.tax_behavior === 'exclusive' && price.recurring?.usage_type === 'licensed' && !price.transform_quantity && !price.custom_unit_amount
+      price.tax_behavior === (item === 'base' ? 'inclusive' : 'exclusive') && price.recurring?.usage_type === 'licensed' &&
+      !price.transform_quantity && !price.custom_unit_amount
   }))
   return terms.every(Boolean)
 }
 
 function flexibleItems(items: Stripe.ApiList<Stripe.SubscriptionItem>, prices: FlexPrices | undefined) {
   if (!prices || items.has_more) return null
-  const [base, barber, location] = [prices.base, prices.barber, prices.location].map(price => items.data.filter(item => item.price.id === price))
+  const base = items.data.filter(item => item.price.id === prices.base || item.price.id === prices.legacyBase)
+  const [barber, location] = [prices.barber, prices.location].map(price => items.data.filter(item => item.price.id === price))
   if (base.length !== 1 || base[0].quantity !== 1 || barber.length > 1 || location.length > 1 ||
     items.data.length !== 1 + barber.length + location.length) return null
   const barbers = barber[0]?.quantity ?? 0
   const locations = location[0]?.quantity ?? 0
   if (!readFlexNeeds(barbers + flexPricing.includedBarbers, locations + flexPricing.includedLocations) || barbers < 0 || locations < 0 ||
     (barber.length && barbers === 0) || (location.length && locations === 0)) return null
-  return { barbers, locations, barber: barber[0], location: location[0] }
+  return { barbers, locations, barber: barber[0], location: location[0], baseTaxInclusive: base[0].price.tax_behavior === 'inclusive' }
 }
 
 function isStripePrice(price: Stripe.Price, config: StripeBillingConfig, cycle: BillingCycle) {
@@ -268,6 +274,7 @@ async function syncStripeSubscription(config: StripeBillingConfig, stripe: Strip
     stripe_subscription: subscription.id, plan: plan ?? null,
     cycle: flex || (legacy && config.prices[legacy]?.month === price) ? 'month' : legacy ? 'year' : null, status,
     extra_barbers: flex?.barbers ?? 0, extra_locations: flex?.locations ?? 0,
+    base_tax_inclusive: flex?.baseTaxInclusive ?? false,
     cancel_at_period_end: subscription.cancel_at_period_end,
     trial_ends_at: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
     sync_version: data.sync_version + 1,
@@ -301,7 +308,7 @@ export async function changeFlexCapacity(config: StripeBillingConfig, ownerId: s
     return { error: 'Verklein eerst je actieve team of aantal vestigingen tot het gekozen aantal.' }
   }
   if (current.barbers === next.barbers && current.locations === next.locations) return { message: 'Deze aantallen zijn al ingesteld.' }
-  if (!await validFlexPrices(stripe, config, prices)) return { error: 'Controleer de maandtarieven in Stripe.' }
+  if (!await validFlexPrices(stripe, config, prices, ['barber', 'location'])) return { error: 'Controleer de maandtarieven voor extra’s in Stripe.' }
 
   const items: Stripe.SubscriptionUpdateParams.Item[] = []
   for (const [item, quantity, previous, price] of [

@@ -65,7 +65,7 @@ export async function managePlatformBilling(accountId: string, _: PlatformAction
       to: email, subject: 'Bevestig je BARBR-abonnement', title: 'Bevestig je abonnement',
       description: 'Open de betaallink om je aantallen en het maandbedrag te controleren en je abonnement te bevestigen.',
       details: [['Medewerkers', String(capacity.barbers)], ['Vestigingen', String(capacity.locations)],
-        ['Maandbedrag excl. btw', new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(quote.total / 100)]],
+        ['Maandbedrag incl. Nederlandse btw (indicatie)', new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' }).format(quote.total / 100)]],
       action: { label: 'Bekijk en betaal in Stripe', stripeCheckoutUrl: result.url },
       footnote: 'Je abonnement wordt actief nadat Stripe je betaling heeft bevestigd.',
     }, 'platform-checkout/' + id)

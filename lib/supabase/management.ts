@@ -26,7 +26,7 @@ export const management = cache(async () => {
     db.auth.getUser(token),
     db.from('salon_managers').select('role,salons(id,name,slug)').eq('user_id', userId).order('created_at')
       .returns<{ role: string; salons: Salon | null }[]>(),
-    db.from('kapper_billing').select('plan,status,cycle,extra_barbers,extra_locations').eq('owner_id', userId).maybeSingle(),
+    db.from('kapper_billing').select('plan,status,cycle,extra_barbers,extra_locations,base_tax_inclusive').eq('owner_id', userId).maybeSingle(),
   ])
   const { user } = auth.data
   if (auth.error || user?.id !== userId) redirect('/login')

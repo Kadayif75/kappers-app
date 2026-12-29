@@ -3,14 +3,15 @@ import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import { useState, type FormEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { dutchVatCents, dutchVatPercent, flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
+import { dutchVatPercent, flexCapacity, flexPricing, flexQuote, readFlexNeeds, type PlanNeeds } from '@/lib/subscription'
 import { beginCheckout, updateCapacity } from './actions'
 import styles from '../setup.module.css'
 import controls from '../barbr.module.css'
 import { euro } from '../studioData'
 
-export default function CapacityForm({ usage, current, setup, checkoutAvailable, testMode, trialing }: {
-  usage: PlanNeeds; current?: PlanNeeds; setup: boolean; checkoutAvailable: boolean; testMode: boolean; trialing: boolean
+export default function CapacityForm({ usage, current, setup, checkoutAvailable, baseTaxInclusive, testMode, trialing }: {
+  usage: PlanNeeds; current?: PlanNeeds; setup: boolean; checkoutAvailable: boolean; testMode: boolean
+  baseTaxInclusive: boolean; trialing: boolean
 }) {
   const { locale } = useLanguage()
   const minimum = flexQuote(usage)
@@ -24,8 +25,7 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
   const capacity = flexCapacity(extras)
   const needs = barbers && locations && extras.barbers >= minimum.barbers && extras.locations >= minimum.locations
     ? readFlexNeeds(capacity.barbers, capacity.locations) : null
-  const quote = needs ? flexQuote(needs) : null
-  const vat = quote ? dutchVatCents(quote.total) : 0
+  const quote = needs ? flexQuote(needs, baseTaxInclusive) : null
   const vatRate = new Intl.NumberFormat(locale, { style: 'percent' }).format(dutchVatPercent / 100)
   const unchanged = current && needs?.barbers === current.barbers && needs.locations === current.locations
 
@@ -76,7 +76,7 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
             </h2>
             <p><Translated value="Inclusief Nederlandse btw" /> ({vatRate})</p>
           </div>
-          <strong>{euro((quote.total + vat) / 100, locale)}</strong>
+          <strong>{euro(quote.total / 100, locale)}</strong>
         </div>
       </div>
       <details className={styles.priceDetails}>
@@ -85,11 +85,10 @@ export default function CapacityForm({ usage, current, setup, checkoutAvailable,
           <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <dl className={styles.priceBreakdown}>
-          {(quote.barbers > 0 || quote.locations > 0) && <div><dt><Translated value="Basisabonnement" /></dt><dd>{euro(flexPricing.base / 100, locale)}</dd></div>}
-          {quote.barbers > 0 && <div><dt><Translated value="Extra medewerkers" /> ({quote.barbers})</dt><dd>{euro(quote.barbers * flexPricing.barber / 100, locale)}</dd></div>}
-          {quote.locations > 0 && <div><dt><Translated value="Extra vestigingen" /> ({quote.locations})</dt><dd>{euro(quote.locations * flexPricing.location / 100, locale)}</dd></div>}
-          <div><dt><Translated value="Subtotaal excl. btw" /></dt><dd>{euro(quote.total / 100, locale)}</dd></div>
-          <div><dt><Translated value="Nederlandse btw" /> ({vatRate})</dt><dd>{euro(vat / 100, locale)}</dd></div>
+          <div><dt><Translated value={baseTaxInclusive ? 'Basisabonnement incl. btw' : 'Basisabonnement excl. btw'} /></dt><dd>{euro(flexPricing.base / 100, locale)}</dd></div>
+          {quote.barbers > 0 && <div><dt><Translated value="Extra medewerkers" /> ({quote.barbers})</dt><dd>{euro(quote.barbers * flexPricing.barber / 100, locale)} <Translated value="excl. btw" /></dd></div>}
+          {quote.locations > 0 && <div><dt><Translated value="Extra vestigingen" /> ({quote.locations})</dt><dd>{euro(quote.locations * flexPricing.location / 100, locale)} <Translated value="excl. btw" /></dd></div>}
+          <div><dt><Translated value={baseTaxInclusive ? 'Waarvan Nederlandse btw' : 'Nederlandse btw'} /> ({vatRate})</dt><dd>{euro(quote.vat / 100, locale)}</dd></div>
         </dl>
       </details>
       <p className={styles.taxNote}><Translated value="Stripe berekent de definitieve btw op basis van je factuurgegevens." /></p>

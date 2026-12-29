@@ -70,7 +70,9 @@ Draai `npm run test:db` met de lokale stack actief. De databaseproeven draaien i
 
 ### Stripe-sandbox
 
-Het BARBR-abonnement gebruikt drie terugkerende EUR-prijzen per maand, exclusief btw. `base` is € 5,00 voor de eigenaar, twee medewerkers en twee vestigingen. `barber` is € 1,00 per extra medewerker en `location` is € 0,50 per extra vestiging. De bestaande BARBR-sandbox heeft standaard de juiste prijs-ID's. Voor een andere sandbox stel je `STRIPE_FLEX_PRICES` in als JSON met de sleutels `base`, `barber` en `location`. Gebruik vaste eenheidsprijzen (`per_unit`, `licensed`).
+Het BARBR-abonnement gebruikt drie terugkerende EUR-prijzen per maand. `base` is € 5,00 inclusief btw (`inclusive`) voor de eigenaar, twee medewerkers en twee vestigingen. `barber` is € 1,00 per extra medewerker en `location` is € 0,50 per extra vestiging, beide exclusief btw (`exclusive`). Gebruik vaste eenheidsprijzen (`per_unit`, `licensed`). Configureer de prijs-ID’s in `STRIPE_FLEX_PRICES` voor de sandbox en `STRIPE_LIVE_FLEX_PRICES` voor productie.
+
+Maak in Stripe een nieuwe maandprijs van € 5,00 met `tax_behavior=inclusive` op het bestaande BARBR-basisproduct. Stripe laat de btw-instelling van een bestaande exclusieve prijs niet wijzigen. Zet het nieuwe prijs-ID in `base` en houd de ID’s voor `barber` en `location` aan. Vul bij `legacyBase` het oude prijs-ID in als er nog abonnementen op dat tarief staan. BARBR herkent die abonnementen via de webhook en laat hun basisprijs intact. [Prijzen en belastinggedrag in Stripe](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior).
 
 Bewaar een beperkte sandbox-sleutel als `STRIPE_RESTRICTED_KEY` in `.env.local`. Checkout gebruikt Customers, Checkout Sessions, Subscriptions en Prices. Gebruik voor het portaal `STRIPE_PORTAL_CONFIGURATION`. Zet toegang tot facturen, aanpassen van de betaalmethode en opzeggen aan het einde van de periode aan. Laat wijzigen van producten en aantallen in het portaal uitstaan. Die wijzigingen lopen via BARBR.
 

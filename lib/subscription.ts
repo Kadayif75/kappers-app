@@ -21,10 +21,14 @@ export function dutchVatCents(subtotalCents: number) {
 
 export type FlexExtras = { barbers: number; locations: number }
 
-export function flexQuote(needs: PlanNeeds) {
+export function flexQuote(needs: PlanNeeds, baseTaxInclusive = true) {
   const barbers = Math.max(0, needs.barbers - flexPricing.includedBarbers)
   const locations = Math.max(0, needs.locations - flexPricing.includedLocations)
-  return { barbers, locations, total: flexPricing.base + barbers * flexPricing.barber + locations * flexPricing.location }
+  const extrasSubtotal = barbers * flexPricing.barber + locations * flexPricing.location
+  const baseSubtotal = baseTaxInclusive ? Math.round(flexPricing.base * 100 / (100 + dutchVatPercent)) : flexPricing.base
+  const subtotal = baseSubtotal + extrasSubtotal
+  const vat = baseTaxInclusive ? flexPricing.base - baseSubtotal + dutchVatCents(extrasSubtotal) : dutchVatCents(subtotal)
+  return { barbers, locations, subtotal, vat, total: subtotal + vat }
 }
 
 export function flexCapacity(extras: FlexExtras) {

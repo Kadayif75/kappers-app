@@ -46,6 +46,7 @@ export default function AdminShell({
   const page = demoPage ?? pages.find(item => adminRoutes[item] === activeHref) ?? 'Overzicht'
   const workspaceName = demoPage ? demoSalonName : salonName
   function pageHref(item: Page) {
+    if (item === 'Boekingspagina' && !needsSalon) return adminRoutes.Boekingspagina
     if (demoNavigation) return demoHref(item)
     if (!subscribed && !needsSalon && item === 'Overzicht') return '/admin/dashboard?eigen=1'
     return adminRoutes[item]

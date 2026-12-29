@@ -21,6 +21,7 @@ export default async function DemoPage({ params, searchParams }: {
   const [{ section }, { date }, { billing, name, salon }] = await Promise.all([params, searchParams, management()])
   const page = demoPageForPath(section?.length ? `${demoHome}/${section.join('/')}` : demoHome)
   if (!page) notFound()
+  if (page === 'Boekingspagina' && salon) redirect(adminRoutes.Boekingspagina)
   if (hasActiveSubscription(billing?.status)) redirect(salon ? adminRoutes[page] : '/admin/dashboard')
 
   const now = new Date()

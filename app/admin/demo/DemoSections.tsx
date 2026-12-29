@@ -1,7 +1,8 @@
 'use client'
 
-import { useLanguage } from '@/components/LanguageProvider'
-import { demoSalonName } from '../adminRoutes'
+import Link from 'next/link'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
+import { adminRoutes, demoSalonName } from '../adminRoutes'
 import { offsetDays, salonDay } from '../agenda/agendaDate'
 import { euro, type Page } from '../studioData'
 import { demoEmployees, demoReviews, demoServices, type DemoBooking } from './data'
@@ -56,6 +57,13 @@ export default function DemoSections({ section, bookings, today }: { section: Se
   return <div className={styles.sample}>
     {!['Team', 'Behandelingen', 'Schermen', 'Openingstijden', 'Instellingen'].includes(section) &&
       <header className="page-heading"><h1>{translate(section)}</h1></header>}
+    {section === 'Boekingspagina' && <section className="panel">
+      <div className="record-body booking-share">
+        <h2><Translated value="Boeken op je eigen website" /></h2>
+        <p><Translated value="Koppel je salon om de insluitcode voor je website te krijgen." /></p>
+        <div><Link className="button button-primary" href={adminRoutes.Locaties}><Translated value="Salon koppelen" /></Link></div>
+      </div>
+    </section>}
     <section className="panel record-body">
       <h2>{translate(heading)}</h2>
       <ul className={styles.entries}>{entries.map(entry => <li key={entry.id ?? entry.title}>

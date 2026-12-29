@@ -73,7 +73,7 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
           {generatingQr ? 'QR-code maken…' : 'Download QR-code'}
         </button>}
       </div>
-      <label htmlFor="booking-embed"><Translated value={"Boeken op je eigen website"} /></label>
+      <label id="booking-widget" htmlFor="booking-embed"><Translated value={"Boeken op je eigen website"} /></label>
       <p><Translated value={"Plak deze code in een HTML-blok op je website."} /></p>
       <textarea id="booking-embed" rows={3} value={embed} readOnly onFocus={event => event.currentTarget.select()} />
       <div>
@@ -84,6 +84,7 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
       {embedOrigins !== undefined && <form className="booking-embed-policy" onSubmit={saveSites}>
         <label htmlFor="booking-origins"><Translated value={"Toegestane websites"} /></label>
         {embedOrigins === null && <p><Translated value={"Deze widget is momenteel beschikbaar op alle HTTPS-websites. Sla een lijst op om de toegang te beperken."} /></p>}
+        {embedOrigins?.length === 0 && <p><Translated value="Voeg een website toe en sla die op om insluiten aan te zetten." /></p>}
         <p id="booking-origins-hint"><Translated value={"Vul één website per regel in. Voeg ieder subdomein apart toe. Een lege lijst schakelt insluiten uit."} /></p>
         <textarea id="booking-origins" name="origins" rows={3} maxLength={3000} placeholder="https://www.jesalon.nl"
           aria-describedby="booking-origins-hint" defaultValue={embedOrigins?.join('\n') ?? ''} disabled={savingSites} />
@@ -91,6 +92,7 @@ export default function BookingShare({ salonId, slug, origin, canDownloadQr, emb
         {sitesError && <p role="alert">{sitesError}</p>}
         {sitesStatus && <p role="status">{sitesStatus}</p>}
       </form>}
+      {embedOrigins === undefined && !embedPolicyError && <p><Translated value="De saloneigenaar beheert welke websites de widget mogen insluiten." /></p>}
       {embedPolicyError && <p role="alert"><Translated value={"De toegestane websites konden niet worden geladen."} /></p>}
     </div>
   </section>

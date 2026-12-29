@@ -1,19 +1,5 @@
-import { createClient } from './supabase/client'
-
-export type SoundPreference = { sound: string; destination: 'dashboard' | 'off' }
-
 const notes: Record<string, number[]> = { '1': [880, 1108.73], '2': [660, 880], '3': [784, 988, 1174.66] }
 let audioContext: AudioContext | undefined
-
-export async function readSoundPreference(salonId: string): Promise<SoundPreference> {
-  const { data, error } = await createClient()
-    .from('salon_preferences')
-    .select('sound')
-    .eq('salon_id', salonId)
-    .single()
-  if (error) throw error
-  return data.sound as SoundPreference
-}
 
 export async function playNotificationSound(sound = '1') {
   const Audio = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext

@@ -21,6 +21,7 @@ const dateLabel = new Intl.DateTimeFormat('nl-NL', { timeZone, weekday: 'long', 
 
 export function summarize(bookings: Booking[], employees: Employee[], now: Date, waitlist = 0): OverviewData {
   const todayKey = day.format(now)
+  const staffById = new Map(employees.map(employee => [employee.id, employee.name]))
   const counts = new Map<string, number>()
   const todayCounts = new Map<string, number>()
   const todaysBookings = []
@@ -55,7 +56,7 @@ export function summarize(bookings: Booking[], employees: Employee[], now: Date,
       service: booking.service_names,
       confirmed: booking.status === 'confirmed',
       start: Date.parse(booking.booking_time),
-      barber: employees.find(person => person.id === booking.employee_id)?.name ?? 'Onbekend',
+      barber: (booking.employee_id ? staffById.get(booking.employee_id) : undefined) ?? 'Onbekend',
       duration: booking.total_duration ?? 30,
       status: booking.status === 'completed' ? 'Afgerond' : booking.status === 'no_show' ? 'No-show' : 'Bevestigd',
     })),

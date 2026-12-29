@@ -95,7 +95,3 @@ export function readPlanNeeds(barbers: unknown, locations: unknown): PlanNeeds |
       barbers < 1 || locations < 1) return null
   return { barbers, locations }
 }
-
-export function planFits(plan: SubscriptionPlan, needs: PlanNeeds) {
-  return plan.max_barbers >= needs.barbers && plan.max_locations >= needs.locations
-}

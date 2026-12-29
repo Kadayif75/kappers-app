@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
@@ -6,31 +7,15 @@ import LoadingStatus from '@/components/LoadingStatus'
 import { useSearchParams } from 'next/navigation'
 import { CalendarCheck, ChevronDown, Info, Play, Plus, Trash2, Volume2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { playNotificationSound, type SoundPreference } from '@/lib/notificationSound'
-import type { Closure, EmailPreference, OpeningDay, SalonRules } from '@/lib/salonSettings'
+import { loadScreens, saveSalonSettings } from '@/services/workspace'
+import { playNotificationSound } from '@/lib/notificationSound'
+import type { SoundPreference } from '@/services/contracts'
+import type { Closure, OpeningDay, ReminderPreferences, SalonPreferences, SalonRules } from '@/lib/salonSettings'
 import { useAdminSalon } from '../AdminSalonProvider'
 import { sections, settingsSection, type Section } from './sections'
 import styles from './settings.module.css'
 
-type Preferences = {
-  address: string
-  intro: string
-  booking_enabled: boolean
-  cancellation_hours: number
-  rules: SalonRules
-  opening_hours: OpeningDay[]
-  closures: Closure[]
-  email: EmailPreference
-  sound: SoundPreference
-} & ReminderPreferences
-
-type ReminderPreferences = {
-  appointment_reminders: boolean
-  appointment_reminder_minutes_before: number
-  appointment_reminder_time: string | null
-  appointment_reminder_days_before: number
-}
+type Preferences = SalonPreferences
 
 type Settings = Preferences & { google_connected: boolean; updated_at?: string }
 
@@ -109,21 +94,12 @@ function SettingsForm({ section, salonId, initialSettings }: {
     setSaving(true)
     setStatus(undefined)
     try {
-      const table = createClient().from('kapper_salon_settings')
-      let mutation
-      if (settings.updated_at === undefined) {
-        mutation = table.insert({ salon_id: salonId, ...changes })
-      } else {
-        const update = table.update(changes).eq('salon_id', salonId)
-        mutation = update.eq('updated_at', settings.updated_at)
-      }
-      const { data, error } = await mutation.select('updated_at').maybeSingle()
-      if (error && error.code !== '23505') throw error
-      if (!data) {
+      const updatedAt = await saveSalonSettings(salonId, changes, settings.updated_at)
+      if (!updatedAt) {
         setStatus({ section, message: 'De instellingen zijn intussen gewijzigd. Vernieuw de pagina en probeer opnieuw.' })
         return false
       }
-      setSettings({ ...settings, ...changes, updated_at: data.updated_at })
+      setSettings({ ...settings, ...changes, updated_at: updatedAt })
       setStatus({ section, message: 'Opgeslagen.' })
       return true
     } catch {
@@ -514,16 +490,11 @@ function Screens({ salonId }: { salonId: string }) {
   const [error, setError] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    void createClient().from('screens')
-      .select('id,name')
-      .eq('salon_id', salonId)
-      .order('created_at')
-      .abortSignal(controller.signal)
-      .then(({ data, error }) => {
-        if (controller.signal.aborted) return
-        if (error) setError(true)
-        else setScreens(data)
-      })
+    void loadScreens(salonId, controller.signal).then(({ screens, ok }) => {
+      if (controller.signal.aborted) return
+      if (!ok) setError(true)
+      else setScreens(screens ?? [])
+    })
     return () => controller.abort()
   }, [salonId])
 
@@ -553,7 +524,7 @@ function DangerZone() {
     setError('')
     setDeleting(true)
     try {
-      const response = await fetch(`/api/salons?salon_id=${encodeURIComponent(salonId)}`, {
+      const response = await apiFetch(`/api/salons?salon_id=${encodeURIComponent(salonId)}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),

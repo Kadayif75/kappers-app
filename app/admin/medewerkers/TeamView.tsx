@@ -1,8 +1,9 @@
 'use client'
 
+import { apiFetch, type ApiPath } from '@/services/http'
 import { useEffect } from 'react'
 import useSWR from 'swr'
-import { createClient } from '@/lib/supabase/client'
+import { subscribeToWorkspace } from '@/services/realtime'
 import { showLiveToast } from '@/components/LiveToast'
 import { bookingService } from '@/services/bookingService'
 import TeamWorkspace from './TeamWorkspace'
@@ -10,8 +11,8 @@ import type { Employee, Invitation, TeamBooking } from './teamTypes'
 
 type Team = { employees: Employee[]; invitations: Invitation[] }
 
-async function teamRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: object): Promise<T> {
-  const response = await fetch(url, {
+async function teamRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: ApiPath, body?: object): Promise<T> {
+  const response = await apiFetch(url, {
     method,
     cache: 'no-store',
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
@@ -37,29 +38,18 @@ export default function TeamView({ salonId, initialTeam, initialBookings }: {
   )
 
   useEffect(() => {
-    const supabase = createClient()
-    let connected = false
-    const channel = supabase
-      .channel(`team-changes-${salonId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, event => {
-        if (event.eventType !== 'DELETE' && event.new.salon_id !== salonId) return
-        if (event.eventType === 'INSERT') showLiveToast('Medewerker toegevoegd', 'Een medewerker is toegevoegd aan het team', '👥')
+    const scope = { salonId }
+    return subscribeToWorkspace('team-changes-' + salonId, [
+      { collection: 'staff', scope, onChange: event => {
+        if (event.kind === 'created') showLiveToast('Medewerker toegevoegd', 'Een medewerker is toegevoegd aan het team', '👥')
         void loadTeam()
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'salon_invitations' }, event => {
-        if (event.eventType !== 'DELETE' && event.new.salon_id !== salonId) return
-        void loadTeam()
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `salon_id=eq.${salonId}` }, () => { void loadBookings() })
-      .subscribe(state => {
-        if (state !== 'SUBSCRIBED') return
-        if (connected) {
-          void loadTeam()
-          void loadBookings()
-        }
-        connected = true
-      })
-    return () => { void supabase.removeChannel(channel) }
+      } },
+      { collection: 'invitations', scope, onChange: () => { void loadTeam() } },
+      { collection: 'appointments', scope, onChange: () => { void loadBookings() } },
+    ], () => {
+      void loadTeam()
+      void loadBookings()
+    })
   }, [salonId, loadTeam, loadBookings])
 
   function updateTeam(update: (current: Team) => Team) {

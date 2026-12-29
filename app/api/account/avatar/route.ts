@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
+import { appRequestOrigin } from '@/lib/apiRequestPolicy'
 import { profilePhotoLimit, profilePhotoTypes } from '@/lib/profilePhoto'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -19,12 +20,6 @@ async function avatar() {
   return { files: createAdminClient().storage.from('profile-avatars'), key: `${user.id}/avatar.webp` }
 }
 
-function fromApp(request: Request) {
-  const origin = request.headers.get('origin')
-  const base = process.env.NEXT_PUBLIC_BASE_URL || ''
-  return origin === new URL(request.url).origin || (URL.canParse(base) && origin === new URL(base).origin)
-}
-
 export async function GET() {
   const account = await avatar()
   if (!account) return problem('Log opnieuw in.', 401)
@@ -35,7 +30,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  if (!fromApp(request)) return problem('Ongeldige aanvraag.', 403)
+  if (!appRequestOrigin(request, process.env.NEXT_PUBLIC_BASE_URL)) return problem('Ongeldige aanvraag.', 403)
   const account = await avatar()
   if (!account) return problem('Log opnieuw in.', 401)
   const type = request.headers.get('content-type') || ''
@@ -69,7 +64,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  if (!fromApp(request)) return problem('Ongeldige aanvraag.', 403)
+  if (!appRequestOrigin(request, process.env.NEXT_PUBLIC_BASE_URL)) return problem('Ongeldige aanvraag.', 403)
   const account = await avatar()
   if (!account) return problem('Log opnieuw in.', 401)
   const { error } = await account.files.remove([account.key])

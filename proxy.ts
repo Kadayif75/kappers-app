@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { embedFrameAncestors } from '@/lib/embedPolicy'
+import { checkApiRequest } from '@/lib/apiRequestPolicy'
 
 async function embedResponse(segment: string) {
   let origins: string[] | null | undefined
@@ -22,6 +23,8 @@ async function embedResponse(segment: string) {
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
+  const rejected = checkApiRequest(request, path, process.env.NEXT_PUBLIC_BASE_URL)
+  if (rejected) return NextResponse.json({ error: rejected.error }, { status: rejected.status, headers: { 'Cache-Control': 'no-store' } })
   if (path === '/api/cron/appointment-reminders') return NextResponse.next()
   const embed = path.match(/^\/embed\/([^/]+)$/)
   if (embed) return embedResponse(embed[1])

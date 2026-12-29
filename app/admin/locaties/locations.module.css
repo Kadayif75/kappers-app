@@ -14,8 +14,8 @@
 .rename:hover, .rename:focus-visible { color: var(--accent); }
 .cardFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cardFooter > span { min-height: 36px; display: flex; align-items: center; padding-inline: 16px; border-radius: 6px; background: light-dark(#ece6df, #242220); color: var(--muted); font-size: 13px; }
-.cardFooter a, .booking { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; cursor: pointer; }
-.cardFooter a:hover, .booking:hover { color: light-dark(#272019, #fff); }
+.cardFooter a { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.cardFooter a:hover { color: light-dark(#272019, #fff); }
 .add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px dashed #232323; cursor: pointer; }
 .add svg { color: var(--muted); }
 .add strong { font-weight: 600; }

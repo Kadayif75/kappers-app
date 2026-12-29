@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import type { Closure } from '@/lib/salonSettings'
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
 
 export async function DELETE(request: Request) {
   const id = new URL(request.url).searchParams.get('salon_id')
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   if (!id || typeof body?.name !== 'string' || !body.name.trim()) {
     return Response.json({ error: 'Bevestig de naam van de salon.' }, { status: 400 })
   }

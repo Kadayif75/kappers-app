@@ -1,4 +1,5 @@
 import 'server-only'
+import { reportOperationFailure } from './operationalLog'
 import Stripe from 'stripe'
 import { isLocalTest } from '@/lib/localTest'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -89,6 +90,7 @@ export async function handleStripeWebhook(request: Request, config: StripeBillin
     await syncStripeEvent(config, stripe, event)
     return new Response(null, { status: 204 })
   } catch {
+    reportOperationFailure('stripe.sync')
     return new Response(null, { status: 503 })
   }
 }

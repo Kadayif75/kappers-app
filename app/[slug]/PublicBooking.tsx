@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import BookingLayout from '@/components/BookingLayout'
 import LoadingStatus from '@/components/LoadingStatus'
 import ui from '@/components/booking.module.css'
@@ -78,7 +79,7 @@ function DailyTimes({ requestBody, onSelect }: { requestBody: string; onSelect: 
     const controller = new AbortController()
     async function load() {
       try {
-        const response = await fetch('/api/bookings/availability', {
+        const response = await apiFetch('/api/bookings/availability', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', [languageHeader]: language },
           body: requestBody,
@@ -135,7 +136,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     const controller = new AbortController()
     async function load() {
       try {
-        const response = await fetch(`/api/salons?slug=${encodeURIComponent(slug)}`, { cache: 'no-store', signal: controller.signal })
+        const response = await apiFetch(`/api/salons?slug=${encodeURIComponent(slug)}`, { cache: 'no-store', signal: controller.signal })
         const data = await response.json()
         if (!response.ok) {
           if (!controller.signal.aborted) setLoadError(response.status)
@@ -186,7 +187,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
     setPending(true)
     setError('')
     try {
-      const response = await fetch('/api/send-otp', {
+      const response = await apiFetch('/api/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [languageHeader]: language },
         body: JSON.stringify({ email: customerEmail, booking: { ...choice, booking_time: selectedSlot.booking_time } }),

@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { hasActiveSubscription } from '@/lib/subscription'
+import { countWaitingCustomers } from '@/lib/supabase/workspaceReads'
 import { readBookings, readTeam } from '@/lib/supabase/reads'
 import { day, summarize } from './overviewData'
 import { management } from '@/lib/supabase/management'
@@ -28,9 +29,8 @@ export default async function DashboardPage({ searchParams }: {
   const initialData = await Promise.all([
     readBookings(db, { salonId: salon.id }),
     readTeam(db, salon.id, false),
-    db.from('waitlist').select('id', { count: 'exact', head: true })
-      .eq('salon_id', salon.id).eq('day', day.format(date)).is('served_at', null).throwOnError(),
-  ]).then(([bookings, team, waiting]) => summarize(bookings, team.employees, date, waiting.count ?? 0))
+    countWaitingCustomers(db, salon.id, day.format(date)),
+  ]).then(([bookings, team, waiting]) => summarize(bookings, team.employees, date, waiting))
     .catch(() => null)
   return <LiveOverview accountName={name} salonName={salon.name} key={salon.id} salonId={salon.id} initialData={initialData} initialDate={date.toISOString()} />
 }

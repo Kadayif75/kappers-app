@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { reportOperationFailure } from '@/lib/operationalLog'
 import { setTimeout } from 'node:timers/promises'
 import { cancelBookingPath, reminderCancellationToken } from '@/lib/bookingCancellation'
 import { isEmail, mailConfig, sendMail } from '@/lib/mail'
@@ -82,10 +83,10 @@ export async function POST(request: Request) {
         stats.failed++
       }
     }
-    if (stats.failed) console.error('BARBR afspraakherinneringen: verzending of registratie mislukt.', stats.failed)
+    if (stats.failed) reportOperationFailure('reminders.delivery', { failedCount: stats.failed })
     return Response.json(stats, { headers: { 'Cache-Control': 'no-store' }, status: stats.failed ? 503 : 200 })
   } catch {
-    console.error('BARBR afspraakherinneringen: ophalen mislukt.')
+    reportOperationFailure('reminders.load')
     return Response.json({ error: 'Afspraakherinneringen ophalen mislukt.' }, { status: 503 })
   }
 }

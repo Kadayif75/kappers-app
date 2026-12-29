@@ -1,9 +1,10 @@
 'use client'
-import { Translated } from '@/components/LanguageProvider'
+import { Translated, useLanguage } from '@/components/LanguageProvider'
 
 import { useEffect, useState, useRef } from 'react'
 import type { Calendar } from '@fullcalendar/core'
-import { createClient } from '@/lib/supabase/client'
+import { loadEmployeeCalendar } from '@/services/workspace'
+import { subscribeToWorkspace } from '@/services/realtime'
 import { showLiveToast } from '@/components/LiveToast'
 import { clock, salonDay, salonMinute } from '@/app/admin/agenda/agendaDate'
 
@@ -19,44 +20,32 @@ function salonTime(instant: Date) {
 }
 
 export default function CalendarView({ employeeId, slotDuration, startTime, endTime }: CalendarViewProps) {
+  const { translate } = useLanguage()
   const containerRef = useRef<HTMLDivElement>(null)
   const localRef = useRef<Calendar | null>(null)
   const [currentTitle, setCurrentTitle] = useState('')
   const [activeView, setActiveView] = useState('timeGridWeek')
   const [loadError, setLoadError] = useState(false)
-  const supabase = createClient()
 
   // Realtime subscription voor de specifieke medewerker
   useEffect(() => {
     if (!employeeId) return
 
-    const channel = supabase
-      .channel(`db-changes-employee-${employeeId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'bookings',
-          filter: `employee_id=eq.${employeeId}`
-        },
-        payload => {
-          if (payload.eventType === 'INSERT') {
-            showLiveToast('Nieuwe afspraak!', payload.new?.customer_name ? `${payload.new.customer_name} staat nu in je agenda` : 'Er is een nieuwe afspraak ingepland', '📅')
-          } else if (payload.eventType === 'DELETE' || payload.new.status === 'cancelled') {
-            showLiveToast('Afspraak geannuleerd', 'Een afspraak is uit je agenda verwijderd', '🗑️')
-          } else {
-            showLiveToast('Agenda bijgewerkt', 'Een afspraak is gewijzigd', '✏️')
-          }
-          localRef.current?.refetchEvents()
+    return subscribeToWorkspace('db-changes-employee-' + employeeId, [{
+      collection: 'appointments', scope: { employeeId },
+      onChange: change => {
+        if (change.kind === 'created') {
+          const name = change.customerName
+          showLiveToast('Nieuwe afspraak!', name ? name + ' staat nu in je agenda' : 'Er is een nieuwe afspraak ingepland', '📅')
+        } else if (change.kind === 'deleted' || change.status === 'cancelled') {
+          showLiveToast('Afspraak geannuleerd', 'Een afspraak is uit je agenda verwijderd', '🗑️')
+        } else {
+          showLiveToast('Agenda bijgewerkt', 'Een afspraak is gewijzigd', '✏️')
         }
-      )
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [employeeId, supabase])
+        localRef.current?.refetchEvents()
+      },
+    }])
+  }, [employeeId])
 
   // State voor de custom modal
   const [modalData, setModalData] = useState<{ 
@@ -86,15 +75,10 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
           // Fetch only the visible dates. The range is padded for the Amsterdam UTC offset.
           const from = Date.parse(startStr.slice(0, 10)) - 86_400_000
           const to = Date.parse(endStr.slice(0, 10)) + 86_400_000
-          const { data, error } = await supabase.from('bookings')
-            .select('id,booking_time,customer_name,notes,service_names,total_price,total_duration')
-            .eq('employee_id', employeeId).neq('status', 'cancelled')
-            .gte('booking_time', new Date(from).toISOString()).lt('booking_time', new Date(to).toISOString())
-            .order('booking_time')
+          const { bookings, ok } = await loadEmployeeCalendar(employeeId, new Date(from).toISOString(), new Date(to).toISOString())
           if (disposed) return []
-          setLoadError(Boolean(error))
-          if (error) return []
-          return data.map(booking => {
+          setLoadError(!ok)
+          return bookings.map(booking => {
             const start = new Date(booking.booking_time)
             const duration = booking.total_duration || slotDuration
             return {
@@ -169,6 +153,8 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
       calendar.render()
       localRef.current = calendar
 
+    }).catch(() => {
+      if (!disposed) setLoadError(true)
     })
 
     return () => {
@@ -176,7 +162,7 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
       localRef.current?.destroy()
       localRef.current = null
     }
-  }, [employeeId, startTime, endTime, slotDuration, supabase])
+  }, [employeeId, startTime, endTime, slotDuration])
 
   const handlePrev = () => localRef.current?.prev()
   const handleNext = () => localRef.current?.next()
@@ -192,16 +178,16 @@ export default function CalendarView({ employeeId, slotDuration, startTime, endT
       {/* Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[var(--surface)] px-6 py-4 rounded-lg border border-[var(--line)] shadow-[0_4px_30px_rgba(0,0,0,0.02)]">
         <div className="flex items-center gap-2">
-          <button onClick={handlePrev} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">‹</button>
+          <button aria-label={translate('Vorige periode')} onClick={handlePrev} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">‹</button>
           <button onClick={handleToday} className="px-4 h-9 flex items-center justify-center bg-[var(--accent)] hover:bg-[#f1dabf] rounded-md text-[var(--accent-ink)] text-xs font-semibold transition shadow-sm"><Translated value={"Vandaag"} /></button>
-          <button onClick={handleNext} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">›</button>
+          <button aria-label={translate('Volgende periode')} onClick={handleNext} className="w-9 h-9 flex items-center justify-center hover:bg-[var(--raised)] border border-[var(--line)] rounded-lg text-[var(--text)] font-bold transition">›</button>
           <span className="text-sm font-semibold text-[var(--text)] ml-3">{currentTitle}</span>
         </div>
         
         <div className="flex bg-[var(--raised)] p-1 rounded-lg border border-[var(--line)]">
-          <button onClick={() => handleViewChange('timeGridDay')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridDay' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Dag"} /></button>
-          <button onClick={() => handleViewChange('timeGridWeek')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridWeek' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Week"} /></button>
-          <button onClick={() => handleViewChange('dayGridMonth')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'dayGridMonth' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Maand"} /></button>
+          <button aria-pressed={activeView === 'timeGridDay'} onClick={() => handleViewChange('timeGridDay')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridDay' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Dag"} /></button>
+          <button aria-pressed={activeView === 'timeGridWeek'} onClick={() => handleViewChange('timeGridWeek')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'timeGridWeek' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Week"} /></button>
+          <button aria-pressed={activeView === 'dayGridMonth'} onClick={() => handleViewChange('dayGridMonth')} className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeView === 'dayGridMonth' ? 'bg-[var(--raised)] text-[var(--text)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}><Translated value={"Maand"} /></button>
         </div>
       </div>
 

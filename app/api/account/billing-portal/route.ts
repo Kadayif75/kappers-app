@@ -1,3 +1,4 @@
+import { appRequestOrigin } from '@/lib/apiRequestPolicy'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { platformStripeConfig, stripeClient, usableBillingPortal } from '@/lib/stripeBilling'
@@ -5,10 +6,7 @@ import { platformStripeConfig, stripeClient, usableBillingPortal } from '@/lib/s
 export async function POST(request: Request) {
   const headers = { 'Cache-Control': 'no-store' }
   const fail = (error: string, status: number) => Response.json({ error }, { status, headers })
-  const origin = request.headers.get('origin')
-  const configuredOrigin = process.env.NEXT_PUBLIC_BASE_URL || ''
-  if (!origin || !URL.canParse(origin) || (origin !== new URL(request.url).origin &&
-    (!URL.canParse(configuredOrigin) || origin !== new URL(configuredOrigin).origin))) {
+  if (!appRequestOrigin(request, process.env.NEXT_PUBLIC_BASE_URL)) {
     return fail('Ongeldige aanvraag.', 403)
   }
 

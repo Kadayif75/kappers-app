@@ -37,19 +37,6 @@
 .button:disabled { background: light-dark(#fffdfa, #1a1918); color: #858585; cursor: default; }
 .button svg { flex: none; }
 .appointments { position: relative; border-radius: 999px; }
-.badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ff6269;
-  color: #211012;
-  font-size: 10px;
-}
 
 .body { padding: 32px 32px 48px; }
 .metrics dd { margin-block: 6px 8px; overflow-wrap: anywhere; }

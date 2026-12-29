@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { invitationFields, profileFields, readTeam } from '@/lib/supabase/reads'
 import { isId, managerFor } from './manager'
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   const { salonId } = access
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   const { id, name, email, phone, specialty, experience, photo, shown_on_page,
@@ -99,7 +100,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   if (!isId(body.id) || !['invitation', 'employee'].includes(body.type)) {

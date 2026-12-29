@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { createClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isId } from '../employees/manager'
@@ -15,7 +16,7 @@ function invalidInvitation() {
 }
 
 export async function POST(request: Request) {
-  const { token, password, preview } = await request.json().catch(() => null) ?? {}
+  const { token, password, preview } = await readApiJson(request) ?? {}
   if (typeof token !== 'string' || (!isId(token) && !/^[0-9a-f]{64}$/i.test(token))) return invalidInvitation()
   const limited = await limitPublicRequest(request, 'accept-invite', 30, 600)
   if (limited) return limited

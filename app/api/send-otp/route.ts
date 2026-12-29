@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { randomInt } from 'node:crypto'
 import { canReceiveEmail, mailConfig, sendMail } from '@/lib/mail'
 import { otpStore } from '@/lib/otpStore'
@@ -8,7 +9,7 @@ import { bookingCopy } from '@/lib/bookingCopy'
 import { appointmentMail } from '@/lib/appointmentMailCopy'
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const booking = body?.booking
   const language = booking ? requestLanguage(request) : 'nl'
   const copy = bookingCopy[language]

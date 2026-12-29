@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import useSWR from 'swr'
 import { serviceService, type Catalog } from '@/services/serviceService'
 import type { ServicePayload } from '@/lib/types'
-import { createClient } from '@/lib/supabase/client'
+import { subscribeToWorkspace } from '@/services/realtime'
 import { showLiveToast } from '@/components/LiveToast'
 
 export function useServices(salonId: string, initialCatalog: Catalog | null) {
@@ -12,25 +12,15 @@ export function useServices(salonId: string, initialCatalog: Catalog | null) {
   )
 
   useEffect(() => {
-    const supabase = createClient()
-    let connected = false
-    const channel = supabase
-      .channel(`services-changes-${salonId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, payload => {
-        if (payload.eventType === 'DELETE' || payload.new.salon_id === salonId) void mutate()
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'services' }, payload => {
-        if (payload.eventType !== 'DELETE' && payload.new.salon_id !== salonId) return
-        if (payload.eventType === 'INSERT') showLiveToast('Nieuwe dienst', 'Een behandeling is toegevoegd', '✂️')
-        if (payload.eventType === 'UPDATE') showLiveToast('Dienst bijgewerkt', 'Het behandelaanbod is gewijzigd', '✏️')
+    const scope = { salonId }
+    return subscribeToWorkspace('services-changes-' + salonId, [
+      { collection: 'staff', scope, onChange: () => { void mutate() } },
+      { collection: 'treatments', scope, onChange: change => {
+        if (change.kind === 'created') showLiveToast('Nieuwe dienst', 'Een behandeling is toegevoegd', '✂️')
+        if (change.kind === 'updated') showLiveToast('Dienst bijgewerkt', 'Het behandelaanbod is gewijzigd', '✏️')
         void mutate()
-      })
-      .subscribe(state => {
-        if (state !== 'SUBSCRIBED') return
-        if (connected) void mutate()
-        connected = true
-      })
-    return () => { void supabase.removeChannel(channel) }
+      } },
+    ], () => { void mutate() })
   }, [salonId, mutate])
 
   function updateCatalog(update: (value: Catalog) => Catalog) {

@@ -1,8 +1,8 @@
 'use client'
 
+import { apiFetch } from '@/services/http'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { createClient as createRecoveryClient } from '@supabase/supabase-js'
+import { accountAuthConfigured as configured, requestPasswordReset, setRecoveredPassword, watchAccount } from '@/services/accountAuth'
 import Link from 'next/link'
 import { Eye, EyeOff, Moon, Sun } from 'lucide-react'
 import shell from '../../admin/barbr.module.css'
@@ -11,8 +11,6 @@ import { setTheme, useLightTheme } from '@/lib/theme'
 import { LanguageSelect, useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { authCopy } from '../authCopy'
-
-const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
 
 export default function LoginForm({ recovery = false, invitation = false, registered = false, mailWarning, accountNotice }: {
   mailWarning?: string; recovery?: boolean; invitation?: boolean; registered?: boolean; accountNotice?: string
@@ -37,16 +35,14 @@ export default function LoginForm({ recovery = false, invitation = false, regist
 
   useEffect(() => {
     if (!recovery || !configured) return
-    const supabase = createClient()
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(event => {
-      if (event === 'PASSWORD_RECOVERY') setRecoveryState('ready')
-      if (event === 'INITIAL_SESSION') {
+    return watchAccount(event => {
+      if (event === 'recovery') setRecoveryState('ready')
+      if (event === 'ready') {
         // Only consume the recovery token when the user submits a new password.
         const token = new URLSearchParams(window.location.hash.slice(1)).get('herstel')
         setRecoveryState(current => token ? 'token' : current === 'waiting' ? 'invalid' : current)
       }
     })
-    return () => subscription.unsubscribe()
   }, [recovery])
 
   function changeMode(next: 'login' | 'request') {
@@ -72,19 +68,16 @@ export default function LoginForm({ recovery = false, invitation = false, regist
         throw new Error('Inloggen is niet beschikbaar zolang de Supabase-instellingen ontbreken.')
       }
 
-      const supabase = createClient()
       if (mode === 'request') {
-        const response = await fetch('/api/password-recovery', {
+        const response = await apiFetch('/api/password-recovery', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: address }),
         })
         const result = await response.json()
         if (!response.ok) throw new Error(result.error || 'De herstellink kon niet worden aangevraagd.')
         if (result.useSupabase) {
-          const { error } = await supabase.auth.resetPasswordForEmail(address, {
-            redirectTo: new URL('/login?herstel=1', window.location.origin).href,
-          })
-          if (error) throw new Error('De herstellink kon niet worden aangevraagd. Probeer het opnieuw.')
+          const { ok } = await requestPasswordReset(address, new URL('/login?herstel=1', window.location.origin).href)
+          if (!ok) throw new Error('De herstellink kon niet worden aangevraagd. Probeer het opnieuw.')
         }
         setNotice('Als er een account met dit e-mailadres bestaat, ontvang je een herstellink.')
         return
@@ -98,20 +91,12 @@ export default function LoginForm({ recovery = false, invitation = false, regist
           setRecoveryState('invalid')
           return
         }
-        const auth = token ? createRecoveryClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-          { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
-        ).auth : supabase.auth
-        if (token) {
-          const { error, data } = await auth.verifyOtp({ type: invitation ? 'invite' : 'recovery', token_hash: token })
-          if (error || !data.session) {
-            setRecoveryState('invalid')
-            return
-          }
+        const result = await setRecoveredPassword(password, token, invitation)
+        if (result === 'invalid-link') {
+          setRecoveryState('invalid')
+          return
         }
-        const { error } = await auth.updateUser({ password })
-        await auth.signOut({ scope: 'local' })
-        if (error) {
+        if (result === 'save-failed') {
           setRecoveryState('invalid')
           throw new Error('Het wachtwoord kon niet worden gewijzigd. Vraag een nieuwe link aan en kies een sterker wachtwoord.')
         }
@@ -122,7 +107,7 @@ export default function LoginForm({ recovery = false, invitation = false, regist
         return
       }
 
-      const response = await fetch('/api/login', {
+      const response = await apiFetch('/api/login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: address, password: mode === 'code' ? challengePassword.current : password,

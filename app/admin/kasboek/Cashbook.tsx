@@ -7,20 +7,11 @@ import Link from 'next/link'
 import { ArrowDownUp, ChevronDown, Download, LockOpen, Plus, ReceiptText, Wallet, X } from 'lucide-react'
 import { downloadCsv } from '@/lib/downloadCsv'
 import MonthCalendar from '../MonthCalendar'
-import { createClient } from '@/lib/supabase/client'
+import { loadCashLedger, saveCashDay } from '@/services/workspace'
+import type { CashCommand, CashLedger as Ledger, CashTransaction as Transaction } from '@/services/contracts'
 import { useAdminSalon } from '../AdminSalonProvider'
 import shell from '../barbr.module.css'
 import styles from './cashbook.module.css'
-
-type Transaction = {
-  id: string
-  time: string
-  type: 'Ontvangst' | 'Uitgave'
-  description: string
-  amount: number
-  vat: string
-  author: string
-}
 
 const columns = [
   { key: 'time', label: 'Tijd', sortable: true },
@@ -41,8 +32,6 @@ const signedAmount = (row: Transaction) => row.type === 'Uitgave' ? -row.amount 
 const amountLabel = (row: Transaction) => formatCash(signedAmount(row))
 const pageSize = 10
 
-type Ledger = { day: string; closed: boolean; opening: number | null; balance: number; transactions: Transaction[] }
-
 export default function Cashbook({ today, initialLedger }: { today: string; initialLedger: Ledger | null }) {
   const { salonId } = useAdminSalon()
   const [selected, setSelected] = useState(today)
@@ -57,10 +46,7 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
   const dialog = useRef<HTMLDialogElement>(null)
   const { data: ledger, error: ledgerError, mutate } = useSWR<Ledger>(
     ['cashbook', salonId, selected],
-    async () => {
-      const { data } = await createClient().rpc('cashbook_day', { p_salon: salonId, p_day: selected }).throwOnError()
-      return data
-    },
+    () => loadCashLedger(salonId, selected),
     { fallbackData: selected === today ? initialLedger ?? undefined : undefined },
   )
 
@@ -112,18 +98,13 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
         || amount < (action === 'Transactie' ? 1 : 0)) return setFormError('Vul een geldig bedrag in.')
 
     setSaving(true)
-    const db = createClient()
-    const { error } = action === 'Transactie'
-      ? await db.from('kapper_cash_entries').insert({
-          id: entryId.current, salon_id: salonId, occurred_on: selected,
-          kind: form.get('type') === 'Uitgave' ? 'expense' : 'income',
-          payment_method: 'cash', amount_cents: amount, vat: Number(form.get('vat')), description,
-        })
-      : await db.from('cash_days').upsert({
-          salon_id: salonId, day: selected,
-          ...(action === 'Startsaldo' ? { opening: amount } : { closed: true }),
-        }, { onConflict: 'salon_id,day' })
-    if (error && !(action === 'Transactie' && error.code === '23505')) {
+    const command: CashCommand = action === 'Transactie'
+      ? { kind: 'entry', day: selected, id: entryId.current,
+          direction: form.get('type') === 'Uitgave' ? 'expense' : 'income',
+          amount, vat: Number(form.get('vat')), description }
+      : action === 'Startsaldo' ? { kind: 'opening', day: selected, amount } : { kind: 'close', day: selected }
+    const { ok } = await saveCashDay(salonId, command)
+    if (!ok) {
       setSaving(false)
       setFormError('Opslaan mislukt. Controleer of de kasdag nog open is.')
       void mutate()

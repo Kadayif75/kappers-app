@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { playNotificationSound, readSoundPreference } from '@/lib/notificationSound'
+import { playNotificationSound } from '@/lib/notificationSound'
+import { loadSoundPreference } from '@/services/workspace'
 
 export interface ToastMessage {
   id: string
@@ -32,10 +33,12 @@ export default function LiveToast({ salonId }: { salonId?: string }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([])
 
   useEffect(() => {
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    let active = true
     const handleNewToast = (newToast: ToastMessage) => {
       if (salonId && (newToast.title === 'Nieuwe afspraak' || newToast.title === 'Nieuwe afspraak!')) {
-        void readSoundPreference(salonId).then(preference => {
-          if (preference.destination === 'dashboard') return playNotificationSound(preference.sound)
+        void loadSoundPreference(salonId).then(preference => {
+          if (active && preference.destination === 'dashboard') return playNotificationSound(preference.sound)
         }).catch(() => undefined)
       } else {
         void playNotificationSound().catch(() => undefined)
@@ -44,12 +47,19 @@ export default function LiveToast({ salonId }: { salonId?: string }) {
       setToasts(prev => [newToast, ...prev].slice(0, 3)) // Max 3 tegelijk
 
       // Verdwijn na 4 seconden
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        timers.delete(timer)
         setToasts(prev => prev.filter(t => t.id !== newToast.id))
       }, 4000)
+      timers.add(timer)
     }
 
-    return subscribeToLiveToasts(handleNewToast)
+    const unsubscribe = subscribeToLiveToasts(handleNewToast)
+    return () => {
+      active = false
+      unsubscribe()
+      timers.forEach(timer => clearTimeout(timer))
+    }
   }, [salonId])
 
   if (toasts.length === 0) return null

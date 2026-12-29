@@ -256,6 +256,7 @@ export default function PhoneInput({
       <div className="relative flex-shrink-0" ref={dropdownRef}>
         <button
           type="button"
+          aria-expanded={isOpen}
           onClick={() => { setIsOpen(!isOpen); setSearchQuery('') }}
           className={`flex items-center gap-2 bg-slate-50/50 border ${
             error ? 'border-rose-400' : 'border-slate-200'
@@ -307,7 +308,9 @@ export default function PhoneInput({
                     <div className="flex items-center gap-2.5">
                       <img
                         src={`https://flagcdn.com/w40/${c.code.toLowerCase()}.png`}
-                        alt={c.name}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
                         width={20}
                         height={14}
                         className="object-cover rounded-[2px] shadow-sm flex-shrink-0"

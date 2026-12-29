@@ -1,3 +1,5 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
+import { reportOperationFailure } from '@/lib/operationalLog'
 import { createHmac } from 'node:crypto'
 import { after } from 'next/server'
 import { isEmail, mailConfig, sendMail } from '@/lib/mail'
@@ -5,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { limitPublicRequest } from '@/lib/publicRequestLimit'
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
   if (!isEmail(email)) return Response.json({ error: 'Controleer je e-mailadres.' }, { status: 400 })
   const limited = await limitPublicRequest(request, 'password-recovery', 10, 600)
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
         footnote: 'Heb je dit niet aangevraagd? Negeer deze e-mail. Deel de link met niemand.',
       })
     } catch {
-      console.error('De aanvraag voor wachtwoordherstel kon niet worden verwerkt.')
+      reportOperationFailure('account.password-recovery')
     }
   })
   return Response.json({ success: true })

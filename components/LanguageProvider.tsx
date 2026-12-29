@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { saveAccountPreferences } from '@/services/accountAuth'
 import { availableCatalogs, availableLocales, languageCookie, localeName, nativeLanguage, readLanguagePreference,
   textDirection, type Language, type LanguagePreference, type ResolvedLanguage } from '@/lib/language'
 import styles from './language.module.css'
@@ -134,8 +134,8 @@ export function LanguageProvider({ children, initial, account = false, root = fa
     if (account) {
       setSaving(true)
       try {
-        const { error } = await createClient().auth.updateUser({ data: { barbr_language: next } })
-        if (error) throw error
+        const { ok } = await saveAccountPreferences({ language: next })
+        if (!ok) throw Error()
         rememberLanguage(next)
         setChanged(next)
         router.refresh()

@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { randomBytes } from 'node:crypto'
 import { agendaWeekRange, isAgendaWeek } from '@/app/admin/agenda/agendaDate'
 import { canReceiveEmail, isContactEmail } from '@/lib/emailValidation'
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const manual = body?.manual === true
   const language = manual ? 'nl' : requestLanguage(request)
   const copy = bookingCopy[language]
@@ -119,7 +120,7 @@ export async function POST(request: Request) {
 // A customer can cancel a single confirmed appointment using a private booking link.
 export async function PATCH(request: Request) {
   const copy = bookingCopy[requestLanguage(request)]
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   if (!validBookingId(body?.id) || typeof body?.token !== 'string' || !/^(?:reminder-)?[0-9a-f]{64}$/.test(body.token)) {
     return failure(copy.invalidCancel)
   }
@@ -155,7 +156,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   if (!validBookingId(body?.id)) return failure('Geen geldige boeking opgegeven.')
   const fields = ['booking_time', 'status', 'customer_name', 'customer_email', 'notes', 'total_price', 'total_duration', 'tip']
   const changes = Object.fromEntries(Object.entries(body).filter(([field]) => fields.includes(field)))
@@ -204,7 +205,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   if (!validBookingId(body?.id)) return failure('Geen geldige boeking opgegeven.')
   const db = await createClient()
   const { data: { user } } = await db.auth.getUser()

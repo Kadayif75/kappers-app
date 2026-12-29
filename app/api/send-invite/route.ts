@@ -1,10 +1,11 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { canReceiveEmail, invitationMessage, mailConfig, sendMail } from '@/lib/mail'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isId, managerFor } from '../employees/manager'
 import { limitEmailRequest } from '@/lib/publicRequestLimit'
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   if (!isId(body.id)) return Response.json({ error: 'Ongeldige uitnodiging.' }, { status: 400 })

@@ -1,9 +1,11 @@
 'use client'
 
+import { apiFetch } from '@/services/http'
 import { useEffect, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { showLiveToast } from '@/components/LiveToast'
-import { createClient } from '@/lib/supabase/client'
+import { loadOpeningHours } from '@/services/workspace'
+import { subscribeToWorkspace } from '@/services/realtime'
 import type { Closure, OpeningDay } from '@/lib/salonSettings'
 import { bookingService } from '@/services/bookingService'
 import NewAppointment, { type AppointmentSlot } from './NewAppointment'
@@ -11,7 +13,7 @@ import { offsetDays, startOfAgendaWeek } from './agendaDate'
 import AgendaBoard, { type AgendaBooking, type AgendaEmployee } from './AgendaBoard'
 
 async function fetchStaff(salonId: string): Promise<AgendaEmployee[]> {
-  const response = await fetch('/api/employees?salon_id=' + encodeURIComponent(salonId), { cache: 'no-store' })
+  const response = await apiFetch(`/api/employees?salon_id=${encodeURIComponent(salonId)}`, { cache: 'no-store' })
   if (!response.ok) throw new Error('Medewerkers konden niet worden geladen')
   return (await response.json()).employees
 }
@@ -44,11 +46,9 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
   const { data: employees, error: staffError, mutate: refreshStaff } = useSWR(
     ['staff', salonId] as const, () => fetchStaff(salonId), { fallbackData: initialEmployees ?? undefined },
   )
-  const { data: preferences } = useSWR(['agenda-hours', salonId] as const, async () => {
-    const { data } = await createClient().from('salon_preferences').select('opening_hours,closures')
-      .eq('salon_id', salonId).single().throwOnError()
-    return data as { opening_hours: OpeningDay[]; closures: Closure[] }
-  }, { fallbackData: { opening_hours: openingHours, closures } })
+  const { data: preferences } = useSWR(['agenda-hours', salonId] as const, () => loadOpeningHours(salonId),
+    { fallbackData: { opening_hours: openingHours, closures } },
+  )
 
   useEffect(() => {
     const timer = setTimeout(() => setPreload(true), 500)
@@ -59,38 +59,28 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
   useSWR(preload ? ['agenda', salonId, offsetDays(week, 7)] as const : null, fetchWeek, neighborOptions)
 
   useEffect(() => {
-    const supabase = createClient()
-    let lastCreatedId: unknown
-    let connected = false
+    let lastCreatedId: string | undefined
+    const scope = { salonId }
 
     function refreshWeeks() {
       void refreshCache(key => Array.isArray(key) && key[0] === 'agenda' && key[1] === salonId)
     }
 
-    const channel = supabase
-      .channel(`agenda-${salonId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: `salon_id=eq.${salonId}` }, change => {
-        if (change.eventType === 'INSERT' && change.new.id !== lastCreatedId) {
-          lastCreatedId = change.new.id
-          const name = change.new.customer_name
-          showLiveToast('Nieuwe afspraak', typeof name === 'string' && name ? `${name} heeft geboekt` : 'Een klant heeft een afspraak gemaakt', '📅')
+    return subscribeToWorkspace('agenda-' + salonId, [
+      { collection: 'appointments', scope, onChange: change => {
+        if (change.kind === 'created' && change.id !== lastCreatedId) {
+          lastCreatedId = change.id
+          const name = change.customerName
+          showLiveToast('Nieuwe afspraak', name ? name + ' heeft geboekt' : 'Een klant heeft een afspraak gemaakt', '📅')
         }
-        if (change.eventType === 'UPDATE') showLiveToast('Agenda bijgewerkt', 'Een boeking is gewijzigd', '📅')
+        if (change.kind === 'updated') showLiveToast('Agenda bijgewerkt', 'Een boeking is gewijzigd', '📅')
         refreshWeeks()
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, change => {
-        if (change.eventType === 'DELETE' || change.new.salon_id === salonId) void refreshStaff()
-      })
-      .subscribe(state => {
-        if (state !== 'SUBSCRIBED') return
-        if (connected) {
-          refreshWeeks()
-          void refreshStaff()
-        }
-        connected = true
-      })
-
-    return () => { void supabase.removeChannel(channel) }
+      } },
+      { collection: 'staff', scope, onChange: () => { void refreshStaff() } },
+    ], () => {
+      refreshWeeks()
+      void refreshStaff()
+    })
   }, [salonId, refreshCache, refreshStaff])
 
   const status = bookingError || staffError ? 'De agenda kon niet volledig worden bijgewerkt.'
@@ -108,7 +98,7 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
         closures={preferences?.closures ?? closures}
         onSave={async (id, status, tip) => {
           try {
-            const response = await fetch('/api/bookings', {
+            const response = await apiFetch('/api/bookings', {
               method: 'PUT', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ id, salon_id: salonId, status, tip }),
             })

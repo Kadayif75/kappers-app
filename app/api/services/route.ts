@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { readCatalog, serviceFields as columns } from '@/lib/supabase/reads'
 import { isId, managerFor } from '../employees/manager'
 import { isMoney, isServiceName, isPlainText } from '@/lib/inputValidation'
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
 }
 
 async function save(request: Request, creating: boolean) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   const { db, salonId } = access
@@ -56,7 +57,7 @@ export function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const access = await managerFor(body?.salon_id)
   if (access instanceof Response) return access
   if (!isId(body.id)) return Response.json({ error: 'Ongeldige behandeling.' }, { status: 400 })

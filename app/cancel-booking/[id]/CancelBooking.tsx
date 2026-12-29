@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import BookingLayout from '@/components/BookingLayout'
 import ui from '@/components/booking.module.css'
 import { bookingCopy } from '@/lib/bookingCopy'
@@ -18,7 +19,7 @@ export default function CancelBooking() {
   const handleCancel = async () => {
     setStatus('loading')
     try {
-      const response = await fetch('/api/bookings', {
+      const response = await apiFetch('/api/bookings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', [languageHeader]: language },
         body: JSON.stringify({ id, token: window.location.hash.slice(1) }),

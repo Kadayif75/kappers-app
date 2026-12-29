@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated } from '@/components/LanguageProvider'
 
 import { useEffect, useRef, useState } from 'react'
@@ -32,7 +33,7 @@ export default function NewAppointment({ salonId, slot, onClose, onCreated }: {
     const controller = new AbortController()
     async function loadServices() {
       try {
-        const response = await fetch('/api/services?salon_id=' + encodeURIComponent(salonId), { signal: controller.signal })
+        const response = await apiFetch(`/api/services?salon_id=${encodeURIComponent(salonId)}`, { signal: controller.signal })
         if (!response.ok) throw new Error()
         const { services }: { services: Treatment[] } = await response.json()
         setServices(services.filter(service => service.active &&
@@ -64,7 +65,7 @@ export default function NewAppointment({ salonId, slot, onClose, onCreated }: {
         setSaving(true)
         setError('')
         try {
-          const response = await fetch('/api/bookings', {
+          const response = await apiFetch('/api/bookings', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               manual: true, salon_id: salonId, employee_id: slot.employeeId,

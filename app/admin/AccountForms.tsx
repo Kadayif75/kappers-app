@@ -1,15 +1,15 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated } from '@/components/LanguageProvider'
 import { setTheme, useTheme } from '@/lib/theme'
 
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { createClient as createIsolatedClient } from '@supabase/supabase-js'
 import { useRouter } from 'next/navigation'
 import { ChevronRight, Monitor, Moon, Sun } from 'lucide-react'
 import useSWR from 'swr'
 import type { AccountPreferences } from '@/lib/accountPreferences'
 import { isName } from '@/lib/inputValidation'
-import { createClient } from '@/lib/supabase/client'
+import { changeAccountPassword, saveAccountPreferences, signOutAccount } from '@/services/accountAuth'
 import styles from './barbr.module.css'
 
 function AccountForm({ title, children, submitLabel, onSave }: {
@@ -67,8 +67,8 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
       <AccountForm title="Naam wijzigen" submitLabel="Naam opslaan" onSave={async form => {
         const fullName = String(form.get('name') ?? '').trim()
         if (!isName(fullName, 100)) throw Error('Vul een geldige naam van maximaal 100 tekens in.')
-        const { error } = await createClient().auth.updateUser({ data: { full_name: fullName } })
-        if (error) throw Error('Je naam kon niet worden opgeslagen.')
+        const { ok } = await saveAccountPreferences({ fullName })
+        if (!ok) throw Error('Je naam kon niet worden opgeslagen.')
         router.refresh()
         return 'Je naam is opgeslagen.'
       }}>
@@ -79,7 +79,7 @@ export function ProfileForms({ name, email }: { name: string; email?: string }) 
       <AccountForm title="E-mailadres wijzigen" submitLabel="Wijziging aanvragen" onSave={async form => {
         const address = String(form.get('email') ?? '').trim()
         if (!address || address.toLowerCase() === email?.toLowerCase()) throw Error('Vul een nieuw e-mailadres in.')
-        const response = await fetch('/api/account/email', {
+        const response = await apiFetch('/api/account/email', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: address }),
         })
         if (!response.ok) {
@@ -105,15 +105,10 @@ export function SecurityForms({ email }: { email?: string }) {
         if (password === current || password.length < 8 || new TextEncoder().encode(password).length > 72) {
           throw Error('Kies een ander wachtwoord van minimaal 8 tekens dat niet te lang is.')
         }
-        const auth = createIsolatedClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'barbr-password-check' },
-        }).auth
-        const { error: checkError } = await auth.signInWithPassword({ email, password: current })
-        if (checkError) throw Error('Je huidige wachtwoord kon niet worden gecontroleerd.')
-        const { error: signOutError } = await auth.signOut({ scope: 'local' })
-        if (signOutError) throw Error('De controle kon niet worden afgerond. Probeer het opnieuw.')
-        const { error } = await createClient().auth.updateUser({ password, current_password: current })
-        if (error) throw Error('Je wachtwoord kon niet worden gewijzigd. Log opnieuw in en probeer het nog eens.')
+        const result = await changeAccountPassword(email, current, password)
+        if (result === 'check-failed') throw Error('Je huidige wachtwoord kon niet worden gecontroleerd.')
+        if (result === 'session-failed') throw Error('De controle kon niet worden afgerond. Probeer het opnieuw.')
+        if (result === 'save-failed') throw Error('Je wachtwoord kon niet worden gewijzigd. Log opnieuw in en probeer het nog eens.')
         return 'Je wachtwoord is gewijzigd.'
       }}>
         <label><Translated value={"Huidig wachtwoord"} /> <input name="current" type="password" autoComplete="current-password" required /></label>
@@ -123,8 +118,8 @@ export function SecurityForms({ email }: { email?: string }) {
     </AccountDisclosure>}
     <AccountDisclosure label="Overal uitloggen">
       <AccountForm title="Uitloggen bevestigen" submitLabel="Overal uitloggen" onSave={async () => {
-        const { error } = await createClient().auth.signOut({ scope: 'global' })
-        if (error) throw Error('Uitloggen op alle apparaten is mislukt.')
+        const { ok } = await signOutAccount('global')
+        if (!ok) throw Error('Uitloggen op alle apparaten is mislukt.')
         window.location.replace('/login')
         return 'Je bent uitgelogd.'
       }}>
@@ -144,8 +139,8 @@ type SessionListData = {
 const sessionDate = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Amsterdam' })
 
 function SessionList() {
-  const { data, error } = useSWR<SessionListData>('/api/account/sessions', async (url: string) => {
-    const response = await fetch(url, { cache: 'no-store' })
+  const { data, error } = useSWR<SessionListData>('/api/account/sessions', async () => {
+    const response = await apiFetch('/api/account/sessions', { cache: 'no-store' })
     if (!response.ok) throw Error('Sessies ophalen is niet gelukt.')
     return response.json()
   })
@@ -188,8 +183,8 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
     setProblem('')
     setTheme(value)
     try {
-      const { error } = await createClient().auth.updateUser({ data: { barbr_theme: value } })
-      if (error) throw error
+      const { ok } = await saveAccountPreferences({ theme: value })
+      if (!ok) throw Error()
       router.refresh()
     } catch {
       setTheme(active)
@@ -218,11 +213,11 @@ export function AppearanceForm({ theme }: { theme: AccountPreferences['theme'] }
 export function PreferencesForm({ preferences }: { preferences: AccountPreferences }) {
   const router = useRouter()
   return <AccountForm title="Dashboardvoorkeuren" submitLabel="Voorkeuren opslaan" onSave={async form => {
-    const { error } = await createClient().auth.updateUser({ data: {
-      barbr_start_page: form.get('startPage') === 'agenda' ? 'agenda' : 'dashboard',
-      barbr_dashboard_notifications: form.has('notifications'),
-    } })
-    if (error) throw Error('Je voorkeuren konden niet worden opgeslagen.')
+    const { ok } = await saveAccountPreferences({
+      startPage: form.get('startPage') === 'agenda' ? 'agenda' : 'dashboard',
+      notifications: form.has('notifications'),
+    })
+    if (!ok) throw Error('Je voorkeuren konden niet worden opgeslagen.')
     router.refresh()
     return 'Je voorkeuren zijn opgeslagen.'
   }}>

@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated } from '@/components/LanguageProvider'
 
 import { useState } from 'react'
@@ -41,7 +42,7 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
     setError('')
     setPending(true)
     try {
-      const response = await fetch('/api/account/billing-portal', { method: 'POST' })
+      const response = await apiFetch('/api/account/billing-portal', { method: 'POST' })
       const data = await response.json()
       if (!response.ok || !data.url) {
         setError(data.error || 'Het betaalportaal kon niet worden geopend.')

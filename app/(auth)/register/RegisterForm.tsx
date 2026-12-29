@@ -1,5 +1,6 @@
 'use client'
 
+import { apiFetch } from '@/services/http'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, Mail } from 'lucide-react'
@@ -51,7 +52,7 @@ export default function RegisterForm({ viaLink }: { viaLink: boolean }) {
       if (new TextEncoder().encode(details.password).length > 72) {
         throw new Error('Gebruik een korter wachtwoord.')
       }
-      const response = await fetch(sendingCode ? '/api/send-otp' : '/api/register', {
+      const response = await apiFetch(sendingCode ? '/api/send-otp' : '/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sendingCode ? { email } : { ...details, email, otpCode: code, languagePreference: preference }),

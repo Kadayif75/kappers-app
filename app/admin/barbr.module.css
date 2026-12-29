@@ -54,7 +54,6 @@
 }
 
 .iconButton:hover { background: var(--raised); color: var(--text); }
-.popover { position: relative; }
 .accountMenu {
   position: absolute;
   bottom: 0;
@@ -276,7 +275,6 @@
   .accountForm label { grid-template-columns: minmax(0, 1fr); }
   .accountForm .accountLink { justify-self: start; }
 }
-.scrim, .mobileOpen, .mobileClose { display: none; }
 
 
 .overview { width: 100%; }

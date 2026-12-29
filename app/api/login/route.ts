@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { randomInt } from 'node:crypto'
 import { isIP } from 'node:net'
 import { after } from 'next/server'
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
     return loginResponse('Verstuur je inloggegevens als JSON.', 415)
   }
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
   const password = body?.password
   const code = body?.code

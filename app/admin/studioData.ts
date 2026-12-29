@@ -7,7 +7,6 @@ export const groups = {
 
 export type Page = (typeof groups)[keyof typeof groups][number];
 export const pages = Object.values(groups).flat();
-export const slug = (page: Page) => page.toLowerCase();
 
 export const atDate = (key: string) => new Date(`${key}T12:00:00`);
 export const dateKey = (date: Date) =>

@@ -1,12 +1,11 @@
+import { appRequestOrigin, readApiJson } from '@/lib/apiRequestPolicy'
 import { canReceiveEmail } from '@/lib/emailValidation'
 import { limitEmailRequest, limitPublicRequest } from '@/lib/publicRequestLimit'
 import { createClient } from '@/lib/supabase/server'
 
 export async function POST(request: Request) {
-  const origin = request.headers.get('origin')
-  const appUrl = process.env.NEXT_PUBLIC_BASE_URL || ''
-  if (!origin || (origin !== new URL(request.url).origin &&
-    (!URL.canParse(appUrl) || origin !== new URL(appUrl).origin))) {
+  const origin = appRequestOrigin(request, process.env.NEXT_PUBLIC_BASE_URL)
+  if (!origin) {
     return Response.json({ error: 'Ongeldige aanvraag.' }, { status: 403 })
   }
   const db = await createClient()
@@ -15,7 +14,7 @@ export async function POST(request: Request) {
 
   const limited = await limitPublicRequest(request, 'account-email', 6, 600)
   if (limited) return limited
-  const body = await request.json().catch(() => null)
+  const body = await readApiJson(request)
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
   if (!email || email === user.email?.toLowerCase() || !await canReceiveEmail(email)) {
     return Response.json({ error: 'Vul een nieuw, geldig e-mailadres zonder tijdelijke inbox in.' }, { status: 400 })

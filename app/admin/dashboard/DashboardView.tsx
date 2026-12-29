@@ -1,11 +1,13 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated } from '@/components/LanguageProvider'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import type { AgendaBooking, AgendaEmployee } from '../agenda/AgendaBoard'
 import { salonDay } from '../agenda/agendaDate'
 import { bookingService } from '@/services/bookingService'
-import { createClient } from '@/lib/supabase/client'
+import { loadDashboardSettings, saveDashboardSettings } from '@/services/workspace'
+import { subscribeToWorkspace } from '@/services/realtime'
 import { WidgetConfig, DEFAULT_WIDGET_LAYOUT, AVAILABLE_WIDGETS } from '@/lib/widgetsConfig'
 import { showLiveToast } from '@/components/LiveToast'
 
@@ -24,7 +26,6 @@ export default function DashboardView({ salonId }: { salonId: string }) {
   const writes = useRef(Promise.resolve())
 
   useEffect(() => {
-    const db = createClient()
     const controller = new AbortController()
     let version = 0
 
@@ -32,7 +33,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
       const current = ++version
       const [bookings, response] = await Promise.all([
         bookingService.getAllBookings(salonId) as Promise<AgendaBooking[]>,
-        fetch('/api/employees?salon_id=' + encodeURIComponent(salonId), { signal: controller.signal, cache: 'no-store' }),
+        apiFetch(`/api/employees?salon_id=${encodeURIComponent(salonId)}`, { signal: controller.signal, cache: 'no-store' }),
       ])
       const team = await response.json()
       if (!response.ok || !team.success) throw new Error('Team laden mislukt.')
@@ -52,9 +53,7 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     }
 
     async function preferences() {
-      const { data, error } = await db.from('dashboard_preferences')
-        .select('widgets,note').eq('salon_id', salonId).maybeSingle()
-      if (error) throw error
+      const data = await loadDashboardSettings(salonId)
       if (controller.signal.aborted) return
       if (Array.isArray(data?.widgets)) setWidgets(data.widgets)
       setNoteText(data?.note ?? '')
@@ -64,23 +63,24 @@ export default function DashboardView({ salonId }: { salonId: string }) {
     Promise.all([preferences(), refresh()]).catch(onError).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
     })
-    const channel = db.channel('widgets-' + salonId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings', filter: 'salon_id=eq.' + salonId }, change => {
-        if (change.eventType === 'INSERT') showLiveToast('Nieuwe afspraak', 'Een klant heeft een afspraak gemaakt', '📅')
+    const unsubscribe = subscribeToWorkspace('widgets-' + salonId, [{
+      collection: 'appointments', scope: { salonId },
+      onChange: change => {
+        if (change.kind === 'created') showLiveToast('Nieuwe afspraak', 'Een klant heeft een afspraak gemaakt', '📅')
         refresh().catch(onError)
-      }).subscribe()
+      },
+    }])
     return () => {
       controller.abort()
-      void db.removeChannel(channel)
+      unsubscribe()
     }
   }, [salonId])
 
   function persist(patch: { widgets: WidgetConfig[] } | { note: string }) {
     setSaveMessage('Opslaan…')
     writes.current = writes.current.then(async () => {
-      const { error } = await createClient().from('dashboard_preferences')
-        .upsert({ salon_id: salonId, ...patch }, { onConflict: 'salon_id,user_id' })
-      setSaveMessage(error ? 'Opslaan mislukt.' : 'Opgeslagen')
+      const { ok } = await saveDashboardSettings(salonId, patch)
+      setSaveMessage(ok ? 'Opgeslagen' : 'Opslaan mislukt.')
     })
   }
 

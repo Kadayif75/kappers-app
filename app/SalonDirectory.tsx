@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import BookingLayout from '@/components/BookingLayout'
 import LoadingStatus from '@/components/LoadingStatus'
 import { useLocalizedCopy } from '@/components/LanguageProvider'
@@ -16,7 +17,7 @@ export default function SalonDirectory() {
   useEffect(() => {
     const fetchSalons = async () => {
       try {
-        const res = await fetch('/api/salons', { cache: 'no-store' })
+        const res = await apiFetch('/api/salons', { cache: 'no-store' })
         const data = await res.json()
         if (!res.ok || !data.success) throw new Error()
         setSalons(data.salons)

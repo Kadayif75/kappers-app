@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated, useLanguage } from '@/components/LanguageProvider'
 import BookingLayout from '@/components/BookingLayout'
 import ui from '@/components/booking.module.css'
@@ -29,7 +30,7 @@ function InviteContent() {
       }
 
       try {
-        const res = await fetch('/api/accept-invite', {
+        const res = await apiFetch('/api/accept-invite', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: code, preview: true }),
         })
@@ -62,7 +63,7 @@ function InviteContent() {
     setErrorMsg(null)
 
     try {
-      const res = await fetch('/api/accept-invite', {
+      const res = await apiFetch('/api/accept-invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

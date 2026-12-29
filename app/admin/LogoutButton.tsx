@@ -1,20 +1,18 @@
 'use client'
 
 import { LogOut } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { signOutAccount } from '@/services/accountAuth'
 import styles from './barbr.module.css'
 import { useLanguage } from '@/components/LanguageProvider'
 import { accountLanguage } from './menuLanguage'
 
 export default function LogoutButton() {
   const { language } = useLanguage()
-  const supabase = createClient()
 
   const handleLogout = async () => {
-    // 1. Meld de gebruiker af bij Supabase
-    await supabase.auth.signOut()
+    await signOutAccount()
 
-    // 2. Forceer een harde redirect naar de loginpagina om caches te wissen
+    // A hard redirect clears the cached account and salon state.
     window.location.href = '/login'
   }
 

@@ -288,6 +288,8 @@ const rows: [string, string, string, string][] = [
   ['Voorkeuren opslaan', 'Save preferences', 'Enregistrer les préférences', 'Einstellungen speichern'],
   ['Vorige', 'Previous', 'Précédent', 'Zurück'],
   ['Vorige maand', 'Previous month', 'Mois précédent', 'Vorheriger Monat'],
+  ['Vorige periode', 'Previous period', 'Période précédente', 'Vorheriger Zeitraum'],
+  ['Volgende periode', 'Next period', 'Période suivante', 'Nächster Zeitraum'],
   ['Waar je bent ingelogd', 'Where you’re signed in', 'Vos connexions actives', 'Wo Sie angemeldet sind'],
   ['Wachtwoord wijzigen', 'Change password', 'Modifier le mot de passe', 'Passwort ändern'],
   ['Week', 'Week', 'Semaine', 'Woche'],

@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/services/http'
 import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
@@ -35,7 +36,7 @@ export default function ProfilePhoto({ name, onChange }: { name: string; onChang
     }
     setBusy(true)
     try {
-      const response = await fetch(profilePhotoUrl, { method: file ? 'PUT' : 'DELETE', body: file })
+      const response = await apiFetch(profilePhotoUrl, { method: file ? 'PUT' : 'DELETE', body: file })
       if (!response.ok) {
         const result = await response.json().catch(() => null)
         throw new Error(result?.error || 'Je profielfoto kon niet worden bijgewerkt.')

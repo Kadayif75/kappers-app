@@ -8,7 +8,7 @@ import { isName } from '@/lib/inputValidation'
 import { isLocalTest } from '@/lib/localTest'
 import { platformAvailable } from '@/lib/platform'
 
-export type Salon = { id: string; name: string; slug: string }
+import type { Salon } from '@/services/contracts'
 
 export const management = cache(async () => {
   const [db, cookieStore] = await Promise.all([createClient(), cookies()])

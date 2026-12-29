@@ -4,31 +4,24 @@ import { Translated } from '@/components/LanguageProvider'
 import { Check, Star } from 'lucide-react'
 import { useState } from 'react'
 import useSWR from 'swr'
-import { createClient } from '@/lib/supabase/client'
+import { loadSalonReviews, saveReviewVisibility } from '@/services/workspace'
+import type { Review } from '@/services/contracts'
 import { useAdminSalon } from '../AdminSalonProvider'
 import shell from '../barbr.module.css'
 import styles from './reviews.module.css'
 
-export type Review = { id: string; featured: boolean; name: string; barber: string | null; rating: number; text: string }
-
 export default function Reviews({ initial }: { initial: Review[] }) {
   const { salonId } = useAdminSalon()
-  const { data: reviews, mutate } = useSWR(['reviews', salonId], async () => {
-    const { data } = await createClient().from('kapper_reviews')
-      .select('id,name:author,barber,rating,text:body,featured:published')
-      .eq('salon_id', salonId).order('created_at', { ascending: false }).throwOnError()
-    return data as Review[]
-  }, { fallbackData: initial })
+  const { data: reviews, mutate } = useSWR(['reviews', salonId], () => loadSalonReviews(salonId), { fallbackData: initial })
   const [saving, setSaving] = useState('')
   const [failed, setFailed] = useState(false)
 
   async function toggle(id: string, featured: boolean) {
     setSaving(id)
-    const { error } = await createClient().from('kapper_reviews').update({ published: featured })
-      .eq('id', id).eq('salon_id', salonId).select('id').single()
+    const { ok } = await saveReviewVisibility(salonId, id, featured)
     setSaving('')
-    setFailed(!!error)
-    if (!error) void mutate(rows => (rows ?? reviews ?? initial).map(row => row.id === id ? { ...row, featured } : row),
+    setFailed(!ok)
+    if (ok) void mutate(rows => (rows ?? reviews ?? initial).map(row => row.id === id ? { ...row, featured } : row),
       { revalidate: false })
   }
 

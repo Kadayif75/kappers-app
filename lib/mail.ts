@@ -1,4 +1,5 @@
 import 'server-only'
+import { reportOperationFailure } from './operationalLog'
 import { randomUUID } from 'node:crypto'
 import { Resend } from 'resend'
 import { isEmail } from './emailValidation'
@@ -87,13 +88,13 @@ export async function sendMail(message: Message | Message[], idempotencyKey: str
       ? await resend.emails.send(payload[0], options)
       : await resend.batch.send(payload, options)
     if (result.error) {
-      console.error('Resend kon het bericht niet accepteren.', result.error.name, result.error.statusCode)
+      reportOperationFailure('mail.provider', { status: result.error.statusCode })
       return false
     }
     return true
   } catch {
     // Never log addresses, codes, invitation tokens or cancellation links.
-    console.error('E-mail verzenden is mislukt.')
+    reportOperationFailure('mail.send')
     return false
   }
 }

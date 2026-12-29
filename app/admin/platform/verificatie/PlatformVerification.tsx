@@ -3,7 +3,7 @@ import { Translated } from '@/components/LanguageProvider'
 
 import Image from 'next/image'
 import { useState, type FormEvent } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { prepareVerification, verifyAccount } from '@/services/accountAuth'
 import styles from '../../setup.module.css'
 
 export default function PlatformVerification() {
@@ -15,23 +15,7 @@ export default function PlatformVerification() {
     setBusy(true)
     setError('')
     try {
-      const { mfa } = createClient().auth
-      const { data, error } = await mfa.listFactors()
-      if (error) throw error
-      const verified = data.totp[0]
-      if (verified) {
-        setFactor({ id: verified.id })
-        return
-      }
-      for (const candidate of data.all) {
-        if (candidate.factor_type === 'totp' && candidate.status === 'unverified') {
-          const removed = await mfa.unenroll({ factorId: candidate.id })
-          if (removed.error) throw removed.error
-        }
-      }
-      const enrolled = await mfa.enroll({ factorType: 'totp', issuer: 'BARBR' })
-      if (enrolled.error) throw enrolled.error
-      setFactor({ id: enrolled.data.id, qr: enrolled.data.totp.qr_code })
+      setFactor(await prepareVerification())
     } catch {
       setError('Tweestapsverificatie kon niet worden voorbereid. Probeer het opnieuw.')
     } finally {
@@ -47,8 +31,8 @@ export default function PlatformVerification() {
     setBusy(true)
     setError('')
     try {
-      const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: factor.id, code })
-      if (error) throw error
+      const { ok } = await verifyAccount(factor.id, code)
+      if (!ok) throw Error()
       window.location.replace('/admin/platform')
     } catch {
       setError('Gebruik de huidige code uit je authenticator-app en probeer opnieuw.')

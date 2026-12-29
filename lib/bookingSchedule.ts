@@ -3,7 +3,8 @@ import { closedPeriods, minutes, type Closure, type OpeningDay, type SalonRules 
 import { createAdminClient } from './supabase/admin'
 import { publicBookingAccess } from './publicBookingAccess'
 
-export type BookingChoice = { salon_id: string; employee_id: string; service_ids: string[]; date: string }
+import type { BookingChoice } from '@/services/contracts'
+export type { BookingChoice } from '@/services/contracts'
 export type AvailableSlot = { time: string; booking_time: string }
 
 const minute = 60_000

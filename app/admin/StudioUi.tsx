@@ -1,7 +1,7 @@
 'use client'
 import { useLanguage } from '@/components/LanguageProvider'
 import { salonDay } from './agenda/agendaDate'
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { atDate, dateKey, formatDate, type Page } from "./studioData";
 
 const paths = {
@@ -126,57 +126,6 @@ export function PageHeading({
   );
 }
 
-export function PanelHeading({
-  title,
-  description,
-  icon,
-  action,
-}: {
-  title: string;
-  description?: string;
-  icon?: IconName;
-  action?: ReactNode;
-}) {
-  const { translate } = useLanguage()
-  return (
-    <div className="panel-heading">
-      <div className="panel-heading-title">
-        {icon && (
-          <span className="panel-icon">
-            <Icon name={icon} />
-          </span>
-        )}
-        <div>
-          <h2>{translate(title)}</h2>
-          {description && <p>{translate(description)}</p>}
-        </div>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-export type Metric = { title: string; value: string; note: string; icon: IconName };
-export function Metrics({ items }: { items: Metric[] }) {
-  const { translate } = useLanguage()
-  return (
-    <div className={`metric-grid ${items.length === 6 ? "metric-triple" : ""}`}>
-      {items.map(({ title, value, note, icon }) => (
-        <article className="metric" key={title}>
-          <div className="metric-label">
-            <span>{translate(title)}</span>
-            <span className="metric-icon">
-              <Icon name={icon} size={17} />
-            </span>
-          </div>
-          <strong>{value}</strong>
-          <p>{translate(note)}</p>
-        </article>
-      ))}
-    </div>
-  );
-}
-
 export function Empty({
   icon,
   title,
@@ -198,29 +147,6 @@ export function Empty({
       <p>{translate(text)}</p>
       {action}
     </div>
-  );
-}
-
-export function Search({
-  value,
-  setValue,
-  placeholder,
-}: {
-  value: string;
-  setValue: (value: string) => void;
-  placeholder: string;
-}) {
-  const { translate } = useLanguage()
-  return (
-    <label className="search-field">
-      <Icon name="search" size={16} />
-      <input
-        aria-label={translate(placeholder)}
-        placeholder={translate(placeholder)}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-      />
-    </label>
   );
 }
 
@@ -279,44 +205,5 @@ export function Calendar({
         })}
       </div>
     </div>
-  );
-}
-
-export function MoveDate({
-  selected,
-  onSelect,
-  offset,
-}: {
-  selected: string;
-  onSelect: (date: string) => void;
-  offset: -1 | 1;
-}) {
-  return (
-    <button
-      className="icon-button button-outline"
-      aria-label={offset < 0 ? "Vorige dag" : "Volgende dag"}
-      onClick={() => {
-        const date = atDate(selected);
-        date.setDate(date.getDate() + offset);
-        onSelect(dateKey(date));
-      }}
-    >
-      <Icon name={offset < 0 ? "left" : "right"} size={16} />
-    </button>
-  );
-}
-
-export function Stars({ rating }: { rating: number }) {
-  return (
-    <span className="stars" aria-label={`${rating} van 5 sterren`} role="img">
-      {Array.from({ length: 5 }, (_, i) => (
-        <span
-          key={i}
-          style={{ "--star-fill": i < rating ? "currentColor" : "none" } as CSSProperties}
-        >
-          <Icon name="star" size={14} />
-        </span>
-      ))}
-    </span>
   );
 }

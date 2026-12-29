@@ -1,3 +1,4 @@
+import { readApiJson } from '@/lib/apiRequestPolicy'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -27,7 +28,7 @@ async function signInAfterRegistration(email: string, password: string) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => null)
+    const body = await readApiJson(request)
     const { email, password, firstName, lastName, otpCode } = body ?? {}
     const address = typeof email === 'string' ? email.trim().toLowerCase() : ''
     if (!isName(firstName, 100) || !isName(lastName, 100) || !isContactEmail(address) ||

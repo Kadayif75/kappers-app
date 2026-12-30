@@ -33,13 +33,16 @@ const amountLabel = (row: Transaction) => formatCash(signedAmount(row))
 const pageSize = 10
 
 export default function Cashbook({ today, initialLedger }: { today: string; initialLedger: Ledger | null }) {
-  const { salonId } = useAdminSalon()
+  const { salon, salonId } = useAdminSalon()
   const [selected, setSelected] = useState(today)
   const [query, setQuery] = useState('')
   const [hidden, setHidden] = useState<Column[]>([])
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState<{ key: SortColumn; ascending: boolean }>({ key: 'time', ascending: false })
   const [saving, setSaving] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState(false)
+  const exportMenu = useRef<HTMLDetailsElement>(null)
   const entryId = useRef('')
   const [action, setAction] = useState<Action | null>(null)
   const [formError, setFormError] = useState('')
@@ -121,11 +124,35 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
     dialog.current?.close()
   }
 
-  function exportRows() {
+  function exportCsv() {
+    if (!ready) return
+    if (exportMenu.current) exportMenu.current.open = false
+    setExportError(false)
     downloadCsv(`kasboek-${selected}.csv`, [
       columns.map(column => column.label),
       ...dailyRows.map(row => columns.map(column => column.key === 'amount' ? amountLabel(row) : row[column.key])),
     ])
+  }
+
+  async function exportExcel() {
+    if (!ready || exporting) return
+    if (exportMenu.current) exportMenu.current.open = false
+    setExportError(false)
+    setExporting(true)
+    try {
+      const { createCashLedgerWorkbook } = await import('@/lib/cashLedgerExport')
+      const file = await createCashLedgerWorkbook(ledger, salon.name)
+      const url = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `kasboek-${ledger.day}.xlsx`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setExportError(true)
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -143,13 +170,29 @@ export default function Cashbook({ today, initialLedger }: { today: string; init
             <Link href="/admin/agenda" className={`${styles.button} ${styles.appointments}`}>
               <ReceiptText size={14} /> <Translated value={"Afspraken"} />
             </Link>
-            <button type="button" className={styles.button} disabled={!ready} onClick={exportRows}><Download size={14} /> <Translated value={"Exporteren"} /></button>
+            <details className={styles.exportMenu} ref={exportMenu} onKeyDown={event => {
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.currentTarget.open = false
+                event.currentTarget.querySelector('summary')?.focus()
+              }
+            }}>
+              <summary className={styles.button} aria-disabled={!ready || exporting} onClick={event => {
+                if (!ready || exporting) event.preventDefault()
+              }}>
+                <Download size={14} aria-hidden="true" /> <Translated value={exporting ? 'Excel voorbereiden…' : 'Exporteren'} />
+              </summary>
+              <div className={styles.menu}>
+                <button type="button" onClick={() => void exportExcel()} disabled={!ready || exporting}>Excel (.xlsx)</button>
+                <button type="button" onClick={exportCsv} disabled={!ready}>CSV (.csv)</button>
+              </div>
+            </details>
             <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Startsaldo')}><Wallet size={14} /> <Translated value={"Startsaldo"} /></button>
             <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Transactie')}><Plus size={14} /> <Translated value={"Transactie"} /></button>
             <button type="button" className={styles.button} disabled={!ready || closed} onClick={() => openAction('Dag afsluiten')}><LockOpen size={14} /> {closed ? 'Dag afgesloten' : 'Dag afsluiten'}</button>
           </div>
         </header>
         <div className={styles.body}>
+          {exportError && <p className={styles.exportError} role="alert"><Translated value="Het Excel-bestand kon niet worden gemaakt. Probeer het opnieuw." /></p>}
           <dl className={`${shell.metrics} ${styles.metrics}`} aria-label="Kasoverzicht">
             {metrics.map(({ title, value, hint }) => (
               <div className={shell.metric} key={title}>

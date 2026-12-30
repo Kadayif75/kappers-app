@@ -129,6 +129,8 @@ const rows: [string, string, string, string][] = [
   ['Eindtijd', 'End time', 'Heure de fin', 'Endzeit'],
   ['Er zijn nog geen reviews.', 'There are no reviews yet.', 'Il n’y a pas encore d’avis.', 'Es gibt noch keine Bewertungen.'],
   ['Exporteren', 'Export', 'Exporter', 'Exportieren'],
+  ['Excel voorbereiden…', 'Preparing Excel…', 'Préparation du fichier Excel…', 'Excel wird vorbereitet…'],
+  ['Het Excel-bestand kon niet worden gemaakt. Probeer het opnieuw.', 'Could not create the Excel file. Try again.', 'Impossible de créer le fichier Excel. Réessayez.', 'Die Excel-Datei konnte nicht erstellt werden. Versuche es erneut.'],
   ['Facturen', 'Invoices', 'Factures', 'Rechnungen'],
   ['Formaat wijzigen', 'Resize', 'Redimensionner', 'Größe ändern'],
   ['Geannuleerd', 'Cancelled', 'Annulé', 'Storniert'],

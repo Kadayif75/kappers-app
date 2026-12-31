@@ -214,7 +214,7 @@ export async function syncStripeEvent(config: StripeBillingConfig, stripe: Strip
 
   let subscriptionId: string | undefined
   let customer: string | undefined
-  let paidCheckout = false
+  let completedCheckout = false
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
@@ -222,7 +222,7 @@ export async function syncStripeEvent(config: StripeBillingConfig, stripe: Strip
       if (session.mode !== 'subscription' || session.payment_status === 'unpaid') return
       customer = stripeId(session.customer)
       subscriptionId = stripeId(session.subscription)
-      paidCheckout = true
+      completedCheckout = true
       break
     }
     case 'customer.subscription.created':
@@ -248,38 +248,119 @@ export async function syncStripeEvent(config: StripeBillingConfig, stripe: Strip
       return
   }
   if (!customer || !subscriptionId) return
-  await syncStripeSubscription(config, stripe, customer, subscriptionId, paidCheckout)
+  await syncStripeSubscription(config, stripe, customer, subscriptionId, completedCheckout)
 }
 
-async function syncStripeSubscription(config: StripeBillingConfig, stripe: Stripe, customer: string, subscriptionId: string, paidCheckout: boolean) {
+async function syncStripeSubscription(config: StripeBillingConfig, stripe: Stripe, customer: string,
+  subscriptionId: string, completedCheckout: boolean) {
   const db = createAdminClient()
-  const { data } = await db.from('kapper_billing').select('stripe_subscription,sync_version')
+  const { data } = await db.from('kapper_billing').select('stripe_subscription,sync_version,trial_used')
     .eq('stripe_customer', customer).maybeSingle().throwOnError()
-  if (!data || (!paidCheckout && data.stripe_subscription !== subscriptionId)) return
+  if (!data || (!completedCheckout && data.stripe_subscription !== subscriptionId)) return
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId)
   if (subscription.livemode !== config.livemode || stripeId(subscription.customer) !== customer) return
-  if (paidCheckout && data.stripe_subscription !== subscriptionId) {
+  if (completedCheckout && data.stripe_subscription !== subscriptionId) {
+    if (subscriptionEnded(subscription.status)) return
     const latest = await stripe.subscriptions.list({ customer, status: 'all', limit: 1 })
     if (latest.data[0]?.id !== subscriptionId) return
   }
 
-  const price = subscription.items.data.length === 1 && !subscription.items.has_more
-    ? subscription.items.data[0].price.id : null
+  const result = await db.from('kapper_billing').update({
+    ...stripeSubscriptionDetails(config, subscription, data.trial_used), sync_version: data.sync_version + 1,
+  }).eq('stripe_customer', customer).eq('sync_version', data.sync_version).select('stripe_customer').maybeSingle().throwOnError()
+  if (!result.data) throw new Error('Stripe billing changed concurrently. Retry the event.')
+}
+
+function stripeSubscriptionDetails(config: StripeBillingConfig, subscription: Stripe.Subscription, trialUsed: boolean) {
+  const price = subscription.items.data.length === 1 && !subscription.items.has_more ? subscription.items.data[0].price.id : null
   const flex = flexibleItems(subscription.items, config.flex)
   const legacy = (Object.keys(config.prices) as PlanPreference[]).find(id => config.prices[id]?.month === price || config.prices[id]?.year === price)
   const plan = flex ? flexPlan : legacy
-  const status = plan ? subscription.status : 'unpaid'
-  const result = await db.from('kapper_billing').update({
+  return {
     stripe_subscription: subscription.id, plan: plan ?? null,
-    cycle: flex || (legacy && config.prices[legacy]?.month === price) ? 'month' : legacy ? 'year' : null, status,
+    cycle: flex || (legacy && config.prices[legacy]?.month === price) ? 'month' : legacy ? 'year' : null,
+    status: plan || subscriptionEnded(subscription.status) ? subscription.status : 'unpaid',
     extra_barbers: flex?.barbers ?? 0, extra_locations: flex?.locations ?? 0,
     base_tax_inclusive: flex?.baseTaxInclusive ?? false,
     cancel_at_period_end: subscription.cancel_at_period_end,
     trial_ends_at: subscription.trial_end ? new Date(subscription.trial_end * 1000).toISOString() : null,
-    sync_version: data.sync_version + 1,
-  }).eq('stripe_customer', customer).eq('sync_version', data.sync_version).select('stripe_customer').maybeSingle().throwOnError()
-  if (!result.data) throw new Error('Stripe billing changed concurrently. Retry the event.')
+    trial_used: trialUsed || Boolean(plan && subscription.trial_start && subscription.trial_end),
+  }
+}
+
+export async function linkExistingStripeSubscription(config: StripeBillingConfig,
+  owner: { id: string; email: string }, subscriptionId: string) {
+  const stripe = stripeClient(config.key)
+  const db = createAdminClient()
+  const [subscription, { data: billing }] = await Promise.all([
+    stripe.subscriptions.retrieve(subscriptionId),
+    db.from('kapper_billing').select('stripe_customer,stripe_subscription,status,sync_version,trial_used')
+      .eq('owner_id', owner.id).maybeSingle().throwOnError(),
+  ])
+  const customerId = stripeId(subscription.customer)
+  if (!customerId || subscription.livemode !== config.livemode || subscriptionEnded(subscription.status)) {
+    return { error: 'Dit Stripe-abonnement is beëindigd of hoort bij een andere omgeving.' }
+  }
+  if (billing?.stripe_customer && billing.stripe_customer !== customerId) {
+    return { error: 'Dit account heeft een andere Stripe-klantreferentie.' }
+  }
+  if (!billing?.stripe_customer) {
+    const customer = await stripe.customers.retrieve(customerId)
+    if (customer.deleted || customer.livemode !== config.livemode || customer.email?.trim().toLowerCase() !== owner.email.trim().toLowerCase()) {
+      return { error: 'Het bevestigde BARBR-adres komt niet overeen met het Stripe-klantadres.' }
+    }
+  }
+  if (billing?.stripe_subscription && billing.stripe_subscription !== subscription.id) {
+    const previous = await stripe.subscriptions.retrieve(billing.stripe_subscription)
+    if (previous.livemode !== config.livemode || stripeId(previous.customer) !== customerId || !subscriptionEnded(previous.status)) {
+      return { error: 'Rond het bestaande gekoppelde abonnement eerst af.' }
+    }
+  }
+  const details = stripeSubscriptionDetails(config, subscription, billing?.trial_used ?? false)
+  if (!details.plan) return { error: 'De Stripe-prijzen horen niet bij een geconfigureerd BARBR-pakket.' }
+  const result = billing
+    ? await db.from('kapper_billing').update({ ...details, stripe_customer: customerId, sync_version: billing.sync_version + 1 })
+      .eq('owner_id', owner.id).eq('sync_version', billing.sync_version).select('owner_id').maybeSingle()
+    : await db.from('kapper_billing').insert({ ...details, stripe_customer: customerId, owner_id: owner.id })
+      .select('owner_id').maybeSingle()
+  if (result.error?.code === '23505') return { error: 'Deze Stripe-klant of dit abonnement is al gekoppeld.' }
+  if (result.error) throw result.error
+  if (!result.data) return { error: 'De koppeling is intussen gewijzigd. Vernieuw de pagina.' }
+  return { message: 'Het bestaande Stripe-abonnement is gekoppeld en de status is overgenomen.' }
+}
+
+export async function endStripeSubscription(config: StripeBillingConfig, ownerId: string,
+  expectedSubscription: string, operationId: string, unlink: boolean) {
+  const db = createAdminClient()
+  const { data: billing } = await db.from('kapper_billing').select('stripe_customer,stripe_subscription,sync_version,trial_used')
+    .eq('owner_id', ownerId).maybeSingle().throwOnError()
+  if (!billing?.stripe_customer || billing.stripe_subscription !== expectedSubscription) {
+    return { error: 'De Stripe-koppeling is intussen gewijzigd. Vernieuw de pagina.' }
+  }
+  const stripe = stripeClient(config.key)
+  const subscription = await stripe.subscriptions.retrieve(expectedSubscription)
+  if (subscription.livemode !== config.livemode || stripeId(subscription.customer) !== billing.stripe_customer) {
+    return { error: 'Deze Stripe-koppeling hoort niet bij dit account.' }
+  }
+  const ended = subscriptionEnded(subscription.status)
+  if (unlink) {
+    if (!ended) return { error: 'Beëindig het abonnement in Stripe voordat je het ontkoppelt.' }
+    const { data } = await db.from('kapper_billing').update({
+      stripe_subscription: null, plan: null, cycle: null, status: null, cancel_at_period_end: false,
+      extra_barbers: 0, extra_locations: 0, trial_ends_at: null, base_tax_inclusive: false,
+      trial_used: billing.trial_used || Boolean(subscription.trial_start), sync_version: billing.sync_version + 1,
+    }).eq('owner_id', ownerId).eq('stripe_subscription', expectedSubscription).eq('sync_version', billing.sync_version)
+      .select('owner_id').maybeSingle().throwOnError()
+    return data ? { message: 'Het beëindigde abonnement is ontkoppeld. De factuurhistorie blijft beschikbaar bij Stripe.' }
+      : { error: 'De koppeling is intussen gewijzigd. Vernieuw de pagina.' }
+  }
+  if (!ended) {
+    await stripe.subscriptions.cancel(subscription.id, { invoice_now: false, prorate: false },
+      { idempotencyKey: 'barbr-platform-cancel-' + operationId })
+  }
+  await syncStripeSubscription(config, stripe, billing.stripe_customer, subscription.id, false)
+  return { message: 'Het abonnement is beëindigd in Stripe.' }
 }
 
 export async function changeFlexCapacity(config: StripeBillingConfig, ownerId: string, needs: PlanNeeds, expected: FlexExtras) {

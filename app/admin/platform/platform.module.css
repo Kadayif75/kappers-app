@@ -1,4 +1,6 @@
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.dangerButton { color: light-dark(#a22626, #ffaaaa); border-color: light-dark(#c78581, #854545); }
+.dangerButton:hover { background: light-dark(#fbe9e6, #442727); }
 .totals { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .totals > div, .workspace > section, .subscriptionSection, .detailGrid > section { padding: clamp(14px, 2vw, 22px); }
 .totals dt, .table th { color: var(--muted); font-weight: 500; }

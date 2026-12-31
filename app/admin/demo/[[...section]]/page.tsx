@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
-import { hasActiveSubscription } from '@/lib/subscription'
+import { hasSubscriptionAccess } from '@/lib/subscription'
 import { management } from '@/lib/supabase/management'
 import { adminRoutes, demoHome, demoPageForPath } from '../../adminRoutes'
 import { calendarDate, dayKey, salonDay } from '../../agenda/agendaDate'
@@ -22,7 +22,7 @@ export default async function DemoPage({ params, searchParams }: {
   const page = demoPageForPath(section?.length ? `${demoHome}/${section.join('/')}` : demoHome)
   if (!page) notFound()
   if (page === 'Boekingspagina' && salon) redirect(adminRoutes.Boekingspagina)
-  if (hasActiveSubscription(billing?.status)) redirect(salon ? adminRoutes[page] : '/admin/dashboard')
+  if (hasSubscriptionAccess(billing)) redirect(salon ? adminRoutes[page] : '/admin/dashboard')
 
   const now = new Date()
   const today = salonDay(now)

@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       const { data: previousUrl, error } = await db.from('salon_urls')
         .select('salon_id').eq('slug', slug).maybeSingle()
       if (error && error.code !== 'PGRST205') throw error
-      if (previousUrl) {
+      if (previousUrl?.salon_id) {
         const result = await db.from('salons').select('id,name,slug')
           .eq('id', previousUrl.salon_id).maybeSingle().throwOnError()
         salon = result.data

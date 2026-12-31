@@ -2,12 +2,13 @@ import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { readFlexUsage, readPlanOptions } from '@/lib/supabase/subscription'
-import { flexCapacity, flexPlan } from '@/lib/subscription'
+import { activeAccessGrant, flexCapacity, flexPlan, type AccessGrant } from '@/lib/subscription'
 import { platformStripeConfig } from '@/lib/stripeBilling'
 import { PageHeading } from '../../../StudioUi'
 import { billingCycle, billingPlan, billingStatus, platformDate } from '../../billing'
 import { isPlatformId, platformAccount, platformAdminDatabase } from '../../platformData'
 import { managePlatformBilling } from '../../stripeActions'
+import { managePlatformAccess } from '../../accessActions'
 import ManagementForm from '../../ManagementForm'
 import styles from '../../platform.module.css'
 
@@ -24,13 +25,15 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
   if (!account.data.user) notFound()
   const user = platformAccount(account.data.user)
 
-  const [billing, salons, options] = await Promise.all([
+  const [billing, salons, options, access] = await Promise.all([
     db.from('kapper_billing')
       .select('plan,cycle,status,cancel_at_period_end,trial_ends_at,stripe_customer,stripe_subscription,extra_barbers,extra_locations')
       .eq('owner_id', user.id).maybeSingle().throwOnError(),
     db.from('salon_managers').select('salons(id,name,slug)').eq('user_id', user.id).eq('role', 'owner')
       .returns<{ salons: { id: string; name: string; slug: string } | null }[]>().throwOnError(),
     readPlanOptions(user.id),
+    db.from('barbr_account_access_grants').select('expires_at,barbers,locations,reason').eq('owner_id', user.id)
+      .maybeSingle<AccessGrant & { reason: string }>().throwOnError(),
   ])
   const entry = billing.data
   const planId = entry?.plan?.toLowerCase()
@@ -44,7 +47,11 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
   const locations = salons.data.flatMap(row => row.salons ? [row.salons] : [])
   const stripe = platformStripeConfig()
   const canStart = !entry?.stripe_subscription || entry.status === 'canceled' || entry.status === 'incomplete_expired'
+  const grant = access.data
+  const grantActive = Boolean(activeAccessGrant({ status: null, accessGrant: grant }))
+  const canGrant = canStart && entry?.status !== 'active' && entry?.status !== 'trialing'
   const manage = managePlatformBilling.bind(null, user.id)
+  const manageAccess = managePlatformAccess.bind(null, user.id)
 
   return <div className={styles.workspace}>
     <Link href="/admin/platform" className={styles.back}><Translated value={"← Terug naar abonnementen"} /></Link>
@@ -68,7 +75,7 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
           <div><dt><Translated value={"Vestigingen in gebruik"} /></dt><dd>{usage.locations}{current ? ` van ${current.locations}` : plan ? ` van ${plan.max_locations}` : ''}</dd></div>
         </dl>
         {locations.length ? <ul className={styles.locationLinks}>
-          {locations.map(salon => <li key={salon.id}><Link href={'/' + encodeURIComponent(salon.slug)}>{salon.name}</Link></li>)}
+          {locations.map(salon => <li key={salon.id}><Link href={'/admin/platform/salons/' + salon.id}>{salon.name}</Link></li>)}
         </ul> : <p className={styles.empty}><Translated value={"Dit account heeft nog geen eigen salon."} /></p>}
       </section>
       <section className="panel" aria-labelledby="account-reference">
@@ -88,6 +95,34 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
         <Link className="button" href={'/admin/platform/accounts/' + user.id}><Translated value={"Account beheren"} /></Link>
       </section>
     </div>
+    <section className="panel" aria-labelledby="access-grant">
+      <h2 id="access-grant"><Translated value="Tijdelijke gratis toegang" /></h2>
+      <p className={styles.secondaryText}>Geef toegang tot BARBR met een einddatum en eigen limieten. Er wordt geen betaling gestart.</p>
+      {grant && <dl className={styles.fields}>
+        <div><dt>Status</dt><dd>{grantActive ? 'Actief' : 'Verlopen'}</dd></div>
+        <div><dt>Einddatum</dt><dd>{platformDate(grant.expires_at)}</dd></div>
+        <div><dt>Medewerkers inclusief eigenaar</dt><dd>{grant.barbers}</dd></div>
+        <div><dt>Vestigingen</dt><dd>{grant.locations}</dd></div>
+        <div><dt>Reden</dt><dd>{grant.reason}</dd></div>
+      </dl>}
+      {canGrant ? <details className={styles.confirm}>
+        <summary>{grantActive ? 'Gratis toegang aanpassen of verlengen' : 'Gratis toegang toewijzen'}</summary>
+        <ManagementForm action={manageAccess} operation="grant" label={grantActive ? 'Toegang opslaan' : 'Gratis toegang toewijzen'}>
+          <label>Dagen vanaf vandaag <input name="days" type="number" step={1} min={1} max={730} defaultValue={30} required /></label>
+          <label>Medewerkers inclusief eigenaar <input name="barbers" type="number" min={minimum.barbers}
+            defaultValue={Math.max(minimum.barbers, grant?.barbers ?? 0)} required /></label>
+          <label>Vestigingen <input name="locations" type="number" min={minimum.locations}
+            defaultValue={Math.max(minimum.locations, grant?.locations ?? 0)} required /></label>
+          <label>Reden voor het logboek <input name="reason" maxLength={200} defaultValue={grant?.reason ?? ''} required /></label>
+        </ManagementForm>
+      </details> : <p className={styles.secondaryText}>Rond het lopende abonnement af voordat je gratis toegang toewijst.</p>}
+      {grant && <details className={styles.confirm}>
+        <summary>{grantActive ? 'Gratis toegang intrekken' : 'Verlopen toegang opruimen'}</summary>
+        <ManagementForm action={manageAccess} operation="revoke" label="Toegang verwijderen" destructive>
+          <label><input type="checkbox" name="confirmed" required /> Ik bevestig dat deze tijdelijke toegang wordt verwijderd.</label>
+        </ManagementForm>
+      </details>}
+    </section>
     <section className="panel">
       <h2><Translated value={"Stripe-abonnement beheren"} /></h2>
       {!stripe ? <p><Translated value={"Stripe is nog niet ingericht voor deze omgeving."} /></p> : <>
@@ -119,6 +154,27 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
             </ManagementForm>
           </details>
         </>}
+        {canStart && <details className={styles.confirm}>
+          <summary>Bestaand Stripe-abonnement koppelen</summary>
+          <ManagementForm action={manage} operation="link" label="Abonnement koppelen">
+            <label>Stripe-abonnement-ID <input name="subscriptionId" placeholder="sub_…" maxLength={124} required /></label>
+            <label><input type="checkbox" name="confirmed" required /> Ik bevestig dat dit Stripe-abonnement bij dit account hoort.</label>
+          </ManagementForm>
+        </details>}
+        {entry?.stripe_subscription && <details className={styles.confirm}>
+          <summary>{canStart ? 'Beëindigd abonnement ontkoppelen' : 'Stripe-abonnement direct beëindigen'}</summary>
+          {canStart
+            ? <ManagementForm action={manage} operation="unlink" label="Koppeling verwijderen" destructive>
+              <input type="hidden" name="subscriptionId" value={entry.stripe_subscription} />
+              <p>BARBR verwijdert de koppeling. Facturen blijven beschikbaar in Stripe.</p>
+              <label><input type="checkbox" name="confirmed" required /> Ik bevestig het ontkoppelen.</label>
+            </ManagementForm>
+            : <ManagementForm action={manage} operation="cancel_now" label="Abonnement direct beëindigen" destructive>
+              <input type="hidden" name="subscriptionId" value={entry.stripe_subscription} />
+              <p>Stripe stopt het abonnement direct. Deze actie maakt geen eindfactuur of terugbetaling aan.</p>
+              <label>Typ <strong>STOPPEN</strong> ter bevestiging <input name="confirmation" autoComplete="off" maxLength={7} required /></label>
+            </ManagementForm>}
+        </details>}
       </>}
     </section>
   </div>

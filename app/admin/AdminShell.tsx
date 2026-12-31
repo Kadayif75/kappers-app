@@ -11,7 +11,7 @@ import type { AccountPreferences } from '@/lib/accountPreferences'
 import { setTheme } from '@/lib/theme'
 import { subscribeToLiveToasts, type ToastMessage } from '@/components/LiveToast'
 import { adminRoutes, demoHref, demoPageForPath, demoSalonName } from './adminRoutes'
-import { hasActiveSubscription } from '@/lib/subscription'
+import { hasSubscriptionAccess } from '@/lib/subscription'
 import { useLanguage } from '@/components/LanguageProvider'
 import { menuLanguage } from './menuLanguage'
 
@@ -41,7 +41,7 @@ export default function AdminShell({
   const activeHref = pathname === '/admin/instellingen' && (tab === 'schermen' || tab === 'openingstijden')
     ? `${pathname}?tab=${tab}` : pathname
   const demoPage = demoPageForPath(pathname)
-  const subscribed = hasActiveSubscription(billing?.status)
+  const subscribed = hasSubscriptionAccess(billing)
   const demoNavigation = Boolean(demoPage) || (needsSalon && !subscribed)
   const page = demoPage ?? pages.find(item => adminRoutes[item] === activeHref) ?? 'Overzicht'
   const workspaceName = demoPage ? demoSalonName : salonName

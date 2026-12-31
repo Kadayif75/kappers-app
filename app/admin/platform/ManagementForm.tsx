@@ -5,12 +5,13 @@ import { useActionState, useState, type ReactNode } from 'react'
 import type { PlatformActionResult } from './activity'
 import styles from './platform.module.css'
 
-export default function ManagementForm({ action, children, label, secondary, operation }: {
+export default function ManagementForm({ action, children, label, secondary, operation, destructive = false }: {
   action: (previous: PlatformActionResult, form: FormData) => Promise<PlatformActionResult>
   children?: ReactNode
   label: string
   secondary?: { text: string; operation: string }
   operation?: string
+  destructive?: boolean
 }) {
   const [result, submit, pending] = useActionState(action, {})
   const [copyStatus, setCopyStatus] = useState('')
@@ -28,7 +29,8 @@ export default function ManagementForm({ action, children, label, secondary, ope
     <fieldset disabled={pending}>
       {children}
       <div className={styles.manageActions}>
-        <button type="submit" className="button button-primary" name={operation ? 'operation' : undefined} value={operation}>
+        <button type="submit" className={destructive ? `button ${styles.dangerButton}` : 'button button-primary'}
+          name={operation ? 'operation' : undefined} value={operation}>
           {pending ? 'Bezig…' : label}
         </button>
         {secondary && <button type="submit" className="button" name="operation" value={secondary.operation}>{secondary.text}</button>}

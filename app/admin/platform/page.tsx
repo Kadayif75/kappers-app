@@ -34,9 +34,10 @@ async function allRows<T>(read: (first: number, last: number) => PromiseLike<{ d
   }
 }
 
-export default async function PlatformPage() {
+export default async function PlatformPage({ searchParams }: { searchParams: Promise<{ tab?: string; result?: string }> }) {
   const db = await platformAdminDatabase()
-  const [users, salons, billingRows, plans] = await Promise.all([
+  const [{ tab, result }, users, salons, billingRows, plans, grants] = await Promise.all([
+    searchParams,
     accounts(db),
     allRows((first, last) => db.from('salons')
       .select('id,name,slug,owner_id,kapper_salon_settings(platform_booking_paused),salon_managers(user_id)')
@@ -48,6 +49,9 @@ export default async function PlatformPage() {
       .returns<(Omit<PlatformBilling, 'linked'> & { stripe_subscription: string | null })[]>()),
     db.from('barbr_subscription_plans').select('id,name').order('sort_order')
       .returns<Pick<SubscriptionPlan, 'id' | 'name'>[]>().throwOnError(),
+    allRows((first, last) => db.from('barbr_account_access_grants').select('owner_id,expires_at')
+      .gt('expires_at', new Date().toISOString()).order('owner_id').range(first, last)
+      .returns<{ owner_id: string; expires_at: string }[]>()),
   ])
   const billing = billingRows.map(({ stripe_subscription, ...row }) => ({ ...row, linked: Boolean(stripe_subscription) }))
   return <div className={styles.workspace}>
@@ -56,13 +60,16 @@ export default async function PlatformPage() {
         <Link className="button" href="/admin/platform/logboek"><Translated value={"Logboek"} /></Link>
         <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen"><Translated value={"Account uitnodigen"} /></Link>
       </div>} />
+    {result === 'salon-deleted' && <p role="status"><Translated value="De salon is definitief verwijderd." /></p>}
     <dl className={styles.totals}>
       <div className="panel"><dt><Translated value={"Actieve abonnementen"} /></dt><dd>{billing.filter(row => row.status === 'active').length}</dd></div>
       <div className="panel"><dt><Translated value={"Proefperiodes"} /></dt><dd>{billing.filter(row => row.status === 'trialing').length}</dd></div>
+      <div className="panel"><dt><Translated value="Gratis toegang" /></dt><dd>{grants.length}</dd></div>
       <div className="panel"><dt><Translated value={"Betalingsproblemen"} /></dt><dd>{billing.filter(row => row.status === 'past_due' || row.status === 'unpaid').length}</dd></div>
       <div className="panel"><dt><Translated value={"Salons"} /></dt><dd>{salons.length}</dd></div>
       <div className="panel"><dt><Translated value={"Accounts"} /></dt><dd>{users.length}</dd></div>
     </dl>
-    <PlatformTables users={users} salons={salons} billing={billing} plans={plans.data} />
+    <PlatformTables users={users} salons={salons} billing={billing} plans={plans.data}
+      initialTab={tab === 'salons' ? 'Salons' : 'Abonnementen'} grants={grants} />
   </div>
 }

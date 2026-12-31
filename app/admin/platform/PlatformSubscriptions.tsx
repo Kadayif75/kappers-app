@@ -4,7 +4,7 @@ import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { useState } from 'react'
 import type { SubscriptionPlan } from '@/lib/subscription'
-import { billingCycle, billingPlan, billingStatus, statusLabels, type PlatformBilling } from './billing'
+import { billingCycle, billingPlan, billingStatus, platformDate, statusLabels, type PlatformBilling } from './billing'
 import type { PlatformAccount } from './PlatformTables'
 import styles from './platform.module.css'
 
@@ -12,6 +12,7 @@ export type SubscriptionAccount = {
   user: PlatformAccount
   billing?: PlatformBilling
   salons: string[]
+  freeUntil?: string
 }
 
 const pageSize = 12
@@ -27,11 +28,12 @@ export default function PlatformSubscriptions({ rows, plans }: {
   const [page, setPage] = useState(1)
   const names = new Map(plans.map(plan => [plan.id, plan.name]))
   const needle = query.trim().toLowerCase()
-  const visible = rows.filter(({ user, billing, salons }) => {
+  const visible = rows.filter(({ user, billing, salons, freeUntil }) => {
     if (needle && ![user.email, user.name, ...salons].some(value => value?.toLowerCase().includes(needle))) return false
-    if (plan && billing?.plan?.toLowerCase() !== plan) return false
+    if (plan && (billing?.plan || (freeUntil ? 'flex' : null))?.toLowerCase() !== plan) return false
     if (cycle && billing?.cycle !== cycle) return false
-    if (status === 'none') return !billing?.linked && !billing?.status && !billing?.plan
+    if (status === 'free') return Boolean(freeUntil)
+    if (status === 'none') return !freeUntil && !billing?.linked && !billing?.status && !billing?.plan
     if (status === 'canceling') return billing?.cancel_at_period_end === true && billing.status !== 'canceled'
     return !status || billing?.status === status
   })
@@ -63,6 +65,7 @@ export default function PlatformSubscriptions({ rows, plans }: {
         <select id="subscription-status" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}>
           <option value=""><Translated value={"Alle statussen"} /></option>
           {Object.entries(statusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          <option value="free"><Translated value="Gratis toegang" /></option>
           <option value="canceling"><Translated value={"Opzegging ingepland"} /></option>
           <option value="none"><Translated value={"Zonder abonnement"} /></option>
         </select>
@@ -92,15 +95,18 @@ export default function PlatformSubscriptions({ rows, plans }: {
             <th scope="col"><Translated value={"Account"} /></th><th scope="col"><Translated value={"Salons"} /></th><th scope="col"><Translated value={"Pakket"} /></th>
             <th scope="col"><Translated value={"Facturatie"} /></th><th scope="col"><Translated value={"Status"} /></th><th scope="col"><Translated value={"Details"} /></th>
           </tr></thead>
-          <tbody>{visible.slice(start, start + pageSize).map(({ user, billing, salons }) => <tr key={user.id}>
+          <tbody>{visible.slice(start, start + pageSize).map(({ user, billing, salons, freeUntil }) => <tr key={user.id}>
             <td><strong>{user.name || user.email || 'Account'}</strong>
               {user.name && user.email && <small className={styles.secondaryText}>{user.email}</small>}
             </td>
             <td>{salons.length ? salons[0] : '—'}{salons.length > 1 && <small className={styles.secondaryText}>+{salons.length - 1} {salons.length === 2 ? 'vestiging' : 'vestigingen'}</small>}</td>
-            <td>{billingPlan(billing?.plan, names)}</td>
+            <td>{billingPlan(billing?.plan || (freeUntil ? 'flex' : null), names)}</td>
             <td>{billingCycle(billing?.cycle)}</td>
             <td>
-              <span className={styles.badge} data-status={billing?.status ?? undefined}>{billingStatus(billing)}</span>
+              <span className={styles.badge} data-status={freeUntil ? 'active' : billing?.status ?? undefined}>
+                {freeUntil ? <Translated value="Gratis toegang" /> : billingStatus(billing)}
+              </span>
+              {freeUntil && <small className={styles.secondaryText}><Translated value="Gratis tot" /> {platformDate(freeUntil)}</small>}
               {billing?.cancel_at_period_end && billing.status !== 'canceled' && <small className={styles.secondaryText}><Translated value={"Opzegging ingepland"} /></small>}
             </td>
             <td><Link href={'/admin/platform/abonnementen/' + user.id} prefetch={false}

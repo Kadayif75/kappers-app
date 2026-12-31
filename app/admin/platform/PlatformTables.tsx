@@ -17,14 +17,17 @@ export type PlatformAccount = { id: string; name: string; email?: string; create
 
 const tabs = ['Abonnementen', 'Salons', 'Accounts'] as const
 
-export default function PlatformTables({ users, salons, billing, plans }: {
+export default function PlatformTables({ users, salons, billing, plans, grants, initialTab }: {
   users: PlatformAccount[]; salons: Salon[]; billing: PlatformBilling[]; plans: Pick<SubscriptionPlan, 'id' | 'name'>[]
+  grants: { owner_id: string; expires_at: string }[]
+  initialTab: (typeof tabs)[number]
 }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]>('Abonnementen')
+  const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const search = query.trim().toLowerCase()
   const usersById = new Map(users.map(user => [user.id, user]))
   const billingByOwner = new Map(billing.map(entry => [entry.owner_id, entry]))
+  const grantByOwner = new Map(grants.map(entry => [entry.owner_id, entry.expires_at]))
   const visibleSalons = salons.filter(salon => !search ||
     [salon.name, salon.slug, usersById.get(salon.owner_id ?? '')?.email].some(value => value?.toLowerCase().includes(search)))
   const owners = new Set(visibleSalons.map(salon => salon.owner_id))
@@ -37,8 +40,9 @@ export default function PlatformTables({ users, salons, billing, plans }: {
       else salonsByOwner.set(manager.user_id, [salon.name])
     }
   }
-  const subscriptions = users.map(user => ({ user, billing: billingByOwner.get(user.id), salons: salonsByOwner.get(user.id) ?? [] }))
-    .sort((a, b) => Number(Boolean(b.billing?.linked)) - Number(Boolean(a.billing?.linked)) ||
+  const subscriptions = users.map(user => ({ user, billing: billingByOwner.get(user.id),
+    salons: salonsByOwner.get(user.id) ?? [], freeUntil: grantByOwner.get(user.id) }))
+    .sort((a, b) => Number(Boolean(b.billing?.linked || b.freeUntil)) - Number(Boolean(a.billing?.linked || a.freeUntil)) ||
       b.user.created_at.localeCompare(a.user.created_at))
 
   return <>

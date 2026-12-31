@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { hasActiveSubscription } from '@/lib/subscription'
+import { hasSubscriptionAccess } from '@/lib/subscription'
 import { countWaitingCustomers } from '@/lib/supabase/workspaceReads'
 import { readBookings, readTeam } from '@/lib/supabase/reads'
 import { day, summarize } from './overviewData'
@@ -19,7 +19,7 @@ export default async function DashboardPage({ searchParams }: {
   searchParams: Promise<{ weergave?: string; eigen?: string }>
 }) {
   const [{ salon, name, billing }, { weergave, eigen }] = await Promise.all([management(), searchParams])
-  if (!hasActiveSubscription(billing?.status) && (!salon || eigen !== '1')) redirect(demoHome)
+  if (!hasSubscriptionAccess(billing) && (!salon || eigen !== '1')) redirect(demoHome)
   if (!salon) return <SetupOptions />
   if (weergave === 'widgets') {
     return <div className="bg-[var(--bg)] text-[var(--text)]"><DashboardView salonId={salon.id} /></div>

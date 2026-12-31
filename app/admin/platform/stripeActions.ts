@@ -5,7 +5,8 @@ import { isContactEmail } from '@/lib/emailValidation'
 import { mailConfig, sendMail } from '@/lib/mail'
 import { readFlexUsage } from '@/lib/supabase/subscription'
 import { flexCapacity, flexQuote, readFlexNeeds } from '@/lib/subscription'
-import { changeFlexCapacity, platformStripeConfig, scheduleStripeCancellation, startStripeCheckout } from '@/lib/stripeBilling'
+import { changeFlexCapacity, endStripeSubscription, linkExistingStripeSubscription, platformStripeConfig,
+  scheduleStripeCancellation, startStripeCheckout } from '@/lib/stripeBilling'
 import { accountAccess, isPlatformId, platformAdminContext } from './platformData'
 import { recordPlatformAction, type PlatformActionResult } from './activity'
 
@@ -15,7 +16,9 @@ export async function managePlatformBilling(accountId: string, _: PlatformAction
   if (!config) return { error: 'Stripe-beheer is nog niet ingericht voor deze omgeving.' }
   const operation = form.get('operation')
   if (!isPlatformId(accountId) || (operation !== 'checkout' && operation !== 'send' && operation !== 'change' &&
-    operation !== 'cancel' && operation !== 'resume')) return { error: 'Ongeldige abonnementsactie.' }
+    operation !== 'cancel' && operation !== 'resume' && operation !== 'cancel_now' && operation !== 'unlink' && operation !== 'link')) {
+    return { error: 'Ongeldige abonnementsactie.' }
+  }
   const { data: account, error } = await db.auth.admin.getUserById(accountId)
   const user = account?.user
   if (error || !user) return { error: 'Het account kon niet worden gevonden.' }
@@ -25,6 +28,32 @@ export async function managePlatformBilling(accountId: string, _: PlatformAction
     revalidatePath('/admin/platform')
     revalidatePath('/admin/platform/abonnementen/' + user.id)
     revalidatePath('/admin/abonnement')
+  }
+
+  if (operation === 'link' || operation === 'cancel_now' || operation === 'unlink') {
+    const subscriptionId = form.get('subscriptionId')
+    if (typeof subscriptionId !== 'string' || !/^sub_[A-Za-z0-9]{1,120}$/.test(subscriptionId.trim())) {
+      return { error: 'Vul een geldig Stripe-abonnement-ID in.' }
+    }
+    if (operation === 'link') {
+      if (form.get('confirmed') !== 'on' || accountAccess(user) !== 'Actief' || !isContactEmail(email)) {
+        return { error: 'Bevestig de koppeling voor een actief account met een bevestigd e-mailadres.' }
+      }
+      return recordPlatformAction(db, { ...target, action: 'stripe_subscription_linked' }, async () => {
+        const result = await linkExistingStripeSubscription(config, { id: user.id, email }, subscriptionId.trim())
+        refresh()
+        return result
+      })
+    }
+    if ((operation === 'cancel_now' && form.get('confirmation') !== 'STOPPEN') ||
+      (operation === 'unlink' && form.get('confirmed') !== 'on')) return { error: 'Bevestig de actie.' }
+    return recordPlatformAction(db, {
+      ...target, action: operation === 'cancel_now' ? 'stripe_canceled_now' : 'stripe_subscription_unlinked',
+    }, async id => {
+      const result = await endStripeSubscription(config, user.id, subscriptionId.trim(), id, operation === 'unlink')
+      refresh()
+      return result
+    })
   }
 
   if (operation === 'cancel' || operation === 'resume') {

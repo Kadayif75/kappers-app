@@ -5,7 +5,7 @@ import { Translated } from '@/components/LanguageProvider'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Check, CreditCard, ReceiptText } from 'lucide-react'
-import { flexCapacity, flexPlan, flexQuote, hasActiveSubscription, includedPlanFeatures, readPlanPreference } from '@/lib/subscription'
+import { activeAccessGrant, flexCapacity, flexPlan, flexQuote, hasActiveSubscription, includedPlanFeatures, readPlanPreference, type AccessGrant } from '@/lib/subscription'
 import styles from './barbr.module.css'
 
 const statusLabels = {
@@ -21,7 +21,7 @@ const statusLabels = {
 
 export type BillingOverview = {
   plan: string | null; status: string | null; cycle: string | null; extra_barbers: number; extra_locations: number
-  base_tax_inclusive?: boolean
+  base_tax_inclusive?: boolean; accessGrant?: AccessGrant | null
 } | null
 
 export default function AccountBilling({ billing, portalEnabled, onPlans }: { billing: BillingOverview; portalEnabled: boolean; onPlans?: () => void }) {
@@ -34,12 +34,13 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
   const planName = flexible ? 'BARBR' : plan ? plan[0].toUpperCase() + plan.slice(1) : billing?.plan
   const status = billing?.status
   const active = hasActiveSubscription(status)
+  const access = active ? null : activeAccessGrant(billing)
   const label = status && Object.hasOwn(statusLabels, status)
     ? statusLabels[status as keyof typeof statusLabels]
     : 'Geen actieve status'
   const cycle = billing?.cycle === 'year' ? 'Jaarlijks' : billing?.cycle === 'month' ? 'Maandelijks' : null
   const trialing = status === 'trialing'
-  const features = flexible ? includedPlanFeatures(flexPlan) : plan ? includedPlanFeatures(plan) : []
+  const features = access || flexible ? includedPlanFeatures(flexPlan) : plan ? includedPlanFeatures(plan) : []
 
   async function openPortal() {
     setError('')
@@ -64,9 +65,12 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
       <div className={styles.accountPlanIdentity}>
         <CreditCard size={22} aria-hidden="true" />
         <div>
-          <h4>{planName || 'Geen abonnement gekoppeld'}</h4>
-          {billing && <p>{cycle ? `${label} · ${cycle}` : label}</p>}
-          {capacity && quote && <>
+          <h4>{access ? 'Tijdelijke gratis toegang' : planName || 'Geen abonnement gekoppeld'}</h4>
+          {access ? <>
+            <p><Translated value="Gratis tot" /> {trialDate.format(new Date(access.expires_at))}</p>
+            <p>{access.barbers} <Translated value="medewerkers" /> · {access.locations} <Translated value="vestigingen" /></p>
+          </> : billing && <p>{cycle ? `${label} · ${cycle}` : label}</p>}
+          {!access && capacity && quote && <>
             <p><strong>{euro.format(quote.total / 100)}</strong> <Translated value={trialing
               ? 'per maand na je proefperiode incl. Nederlandse btw (indicatie)'
               : 'per maand incl. Nederlandse btw (indicatie)'} /></p>
@@ -81,21 +85,24 @@ export default function AccountBilling({ billing, portalEnabled, onPlans }: { bi
       </div>
     </div>
     {features.length > 0 && <section className={styles.accountPlanFeatures}>
-      <h4><Translated value={"Inbegrepen bij"} /> {planName}</h4>
+      <h4><Translated value={"Inbegrepen bij"} /> {access ? 'BARBR' : planName}</h4>
       <ul>{features.map(feature => <li key={feature}><Check size={16} aria-hidden="true" />{feature}</li>)}</ul>
     </section>}
     <section className={styles.accountInvoiceSection}>
       <div className={styles.accountSettingRow}>
         <h4><ReceiptText size={17} aria-hidden="true" /> <Translated value={"Facturen"} /></h4>
-        {portalEnabled && billing && <button type="button" className={styles.accountLink} disabled={pending}
+        {portalEnabled && billing?.status && <button type="button" className={styles.accountLink} disabled={pending}
           onClick={() => void openPortal()}>
           {pending ? 'Stripe openen…' : 'Bekijk in Stripe'} <ArrowUpRight size={15} aria-hidden="true" />
         </button>}
       </div>
-      <p>{portalEnabled && billing ? 'Bekijk facturen, wijzig je betaalmethode of beheer je opzegging in Stripe.' : 'Facturen worden beschikbaar zodra je facturatie aan Stripe is gekoppeld.'}</p>
+      <p>{portalEnabled && billing?.status
+        ? 'Bekijk facturen, wijzig je betaalmethode of beheer je opzegging in Stripe.'
+        : 'Facturen worden beschikbaar zodra je facturatie aan Stripe is gekoppeld.'}</p>
     </section>
     {error && <p className={styles.accountFormMessage} role="alert">{error}</p>}
   </>
 }
 
 const euro = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR' })
+const trialDate = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'long', timeZone: 'Europe/Amsterdam' })

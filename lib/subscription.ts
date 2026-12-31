@@ -2,6 +2,18 @@ export function hasActiveSubscription(status: string | null | undefined) {
   return status === 'active' || status === 'trialing'
 }
 
+export type AccessGrant = { expires_at: string; barbers: number; locations: number }
+type SubscriptionAccess = { status: string | null; accessGrant?: AccessGrant | null } | null
+
+export function activeAccessGrant(billing: SubscriptionAccess) {
+  const grant = billing?.accessGrant
+  return grant && Date.parse(grant.expires_at) > Date.now() ? grant : null
+}
+
+export function hasSubscriptionAccess(billing: SubscriptionAccess) {
+  return hasActiveSubscription(billing?.status) || Boolean(activeAccessGrant(billing))
+}
+
 export type PlanPreference = 'basic' | 'starter' | 'professional' | 'business'
 
 export function readPlanPreference(value: unknown): PlanPreference | null {
@@ -87,7 +99,8 @@ export function includedPlanFeatures(plan: PlanPreference | typeof flexPlan) {
   return [...corePlanFeatures, ...extras]
 }
 
-export function hasPlanAccess(billing: { plan: string | null; status: string | null } | null, minimum: PlanPreference) {
+export function hasPlanAccess(billing: (NonNullable<SubscriptionAccess> & { plan: string | null }) | null, minimum: PlanPreference) {
+  if (!hasActiveSubscription(billing?.status)) return Boolean(activeAccessGrant(billing))
   if (billing?.plan === flexPlan) return hasActiveSubscription(billing.status)
   const plan = readPlanPreference(billing?.plan?.toLowerCase())
   return plan !== null && hasActiveSubscription(billing?.status) && planOrder.indexOf(plan) >= planOrder.indexOf(minimum)

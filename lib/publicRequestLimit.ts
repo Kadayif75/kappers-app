@@ -21,6 +21,10 @@ export function limitEmailRequest(email: string) {
   return checkLimit('verification-email:' + email.toLowerCase(), 4, 3600)
 }
 
+export function limitBookingEmailRequest(email: string) {
+  return checkLimit('booking-email:' + email.toLowerCase(), 4, 3600)
+}
+
 export function limitDeviceCodeRequest(userId: string) {
   return checkLimit('device-login:' + userId, 5, 600)
 }

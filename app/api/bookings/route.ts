@@ -3,8 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { agendaWeekRange, isAgendaWeek } from '@/app/admin/agenda/agendaDate'
 import { canReceiveEmail, isContactEmail } from '@/lib/emailValidation'
 import { isMoney, isName, isPlainText } from '@/lib/inputValidation'
-import { otpStore } from '@/lib/otpStore'
-import { limitPublicRequest } from '@/lib/publicRequestLimit'
+import { limitBookingEmailRequest, limitPublicRequest } from '@/lib/publicRequestLimit'
 import { notifyBooking } from '@/app/actions/emailActions'
 import { readSchedule, validChoice } from '@/lib/bookingSchedule'
 import { cancelBookingPath, cancellationHash, validReminderCancellationToken } from '@/lib/bookingCancellation'
@@ -66,9 +65,6 @@ export async function POST(request: Request) {
     return failure(copy.invalidContact)
   }
   if (!manual) {
-    if (typeof body.otpCode !== 'string' || !/^\d{6}$/.test(body.otpCode)) {
-      return failure(copy.enterCode)
-    }
     const limited = await limitPublicRequest(request, 'booking-confirm', 20, 600)
     if (limited) return limited
   }
@@ -79,10 +75,13 @@ export async function POST(request: Request) {
     if (!schedule || !slot) {
       return failure(copy.slotTaken, 409)
     }
-    if (!manual && !await otpStore.verify(email, body.otpCode, body.salon_id)) {
-      return failure(copy.invalidCode)
+    if (email && !await canReceiveEmail(email)) {
+      return failure(manual ? 'Dit e-mailadres kan geen bevestiging ontvangen.' : copy.invalidEmail)
     }
-    if (manual && email && !await canReceiveEmail(email)) return failure('Dit e-mailadres kan geen bevestiging ontvangen.')
+    if (!manual) {
+      const emailLimited = await limitBookingEmailRequest(email)
+      if (emailLimited) return emailLimited
+    }
 
     const token = randomBytes(32).toString('hex')
     const db = createAdminClient()
@@ -109,7 +108,8 @@ export async function POST(request: Request) {
     if (error) return failure(copy.bookingError, 503)
 
     const cancelPath = cancelBookingPath(data.id, token, language)
-    const emailed = await notifyBooking(data, { event: 'new', cancelPath })
+    // Keep freely entered public notes in the booking, away from an unverified inbox.
+    const emailed = await notifyBooking(data, { event: 'new', cancelPath, includeNotes: manual })
     return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, emailed } },
       { headers: { 'Cache-Control': 'no-store' } })
   } catch {

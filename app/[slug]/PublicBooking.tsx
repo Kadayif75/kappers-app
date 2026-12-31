@@ -129,8 +129,6 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerNotes, setCustomerNotes] = useState('')
-  const [otpCode, setOtpCode] = useState('')
-  const [codeSent, setCodeSent] = useState(false)
   const [pending, setPending] = useState(false)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null)
 
@@ -186,27 +184,6 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
       : [...current, service])
   }
 
-  async function sendBookingCode() {
-    if (!selectedSlot) return
-    setPending(true)
-    setError('')
-    try {
-      const response = await apiFetch('/api/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', [languageHeader]: language },
-        body: JSON.stringify({ email: customerEmail, booking: { ...choice, booking_time: selectedSlot.booking_time } }),
-      })
-      const data = await response.json()
-      if (!response.ok || !data.success) throw Error(response.status === 429 ? copy.rateLimited : data.error || copy.codeError)
-      setOtpCode('')
-      setCodeSent(true)
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : copy.codeError)
-    } finally {
-      setPending(false)
-    }
-  }
-
   async function confirmBooking() {
     if (!selectedSlot) return
     setPending(true)
@@ -218,7 +195,6 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
         customer_email: customerEmail,
         booking_time: selectedSlot.booking_time,
         notes: customerNotes,
-        otpCode,
       }, language))
       goTo(5)
     } catch (problem) {
@@ -283,21 +259,16 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
         </dl>}
         {step === 4 && <form className={ui.form} onSubmit={event => {
           event.preventDefault()
-          if (!pending) void (codeSent ? confirmBooking() : sendBookingCode())
+          if (!pending) void confirmBooking()
         }}>
           <label>{copy.name}<input autoComplete="name" maxLength={150} required value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
           <label>{copy.email}<input type="email" autoComplete="email" maxLength={254} required disabled={pending} value={customerEmail}
-            onChange={e => { setCustomerEmail(e.target.value); setCodeSent(false); setOtpCode('') }} /></label>
+            onChange={e => setCustomerEmail(e.target.value)} /></label>
           <label>{copy.notes}<textarea rows={3} maxLength={2000} value={customerNotes} onChange={e => setCustomerNotes(e.target.value)} /></label>
-          {codeSent && <>
-            <p role="status">{copy.codeSent}</p>
-            <label>{copy.code}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otpCode} onChange={e => setOtpCode(e.target.value)} /></label>
-          </>}
           <div className={ui.actions}>
             <button type="submit" className={ui.primary} disabled={pending}>
-              {pending ? copy.waiting : codeSent ? copy.confirm : copy.sendCode}
+              {pending ? copy.waiting : copy.confirm}
             </button>
-            {codeSent && <button type="button" className={ui.secondary} disabled={pending} onClick={() => void sendBookingCode()}>{copy.resendCode}</button>}
           </div>
         </form>}
         {step === 5 && receipt && <>

@@ -118,25 +118,29 @@ try {
   const choice = { salon_id, employee_id, date, service_ids: [service.id] }
   const { slots } = await request('bookings/availability', choice)
   const selectedSlot = { ...choice, booking_time: slots[0].booking_time }
-  const body = { ...selectedSlot, customer_name: 'Test', customer_email: customer }
-  await request('bookings', body, 'POST', 400, false)
-  await request('send-otp', { email: customer, booking: selectedSlot }, 'POST', 200, false)
-  const bookingCode = (await latest(customer)).Text.match(/\b\d{6}\b/)?.[0]
-  assert.ok(bookingCode, 'Geen boekingscode gevonden in Mailpit')
-  const { booking } = await request('bookings', { ...body, otpCode: bookingCode }, 'POST', 200, false)
+  const body = { ...selectedSlot, customer_name: 'Test', customer_email: customer, notes: 'Opmerking voor de salon' }
+  await request('bookings', { ...body, customer_email: 'ongeldig' }, 'POST', 400, false)
+  await request('send-otp', { email: customer, booking: selectedSlot }, 'POST', 410, false)
+  assert.equal((await messages(customer)).length, 0)
+  const { booking } = await request('bookings', body, 'POST', 200, false)
   assert.ok(booking.emailed)
-  assert.ok((await latest(customer)).Text.includes(origin + booking.cancelPath))
+  const confirmation = await latest(customer)
+  assert.ok(confirmation.Text.includes(origin + booking.cancelPath))
+  assert.ok(!confirmation.Text.includes(body.notes))
+  const saved = await run(admin.from('bookings').select('notes').eq('id', booking.id).single())
+  assert.equal(saved.notes, body.notes)
+  await request('bookings', body, 'POST', 409, false)
   assert.ok(!(await latest(email)).Text.includes('cancel-booking'))
   const move = { id: booking.id, booking_time: slots[1].booking_time }
   await request('bookings', move, 'PUT')
   await request('bookings', move, 'PUT')
-  assert.equal((await messages(customer)).length, 3)
+  assert.equal((await messages(customer)).length, 2)
   assert.equal((await messages(email)).length, 4)
   await settings({ email: { cancel: false } })
   const cancel = { id: booking.id, token: booking.cancelPath.split('#')[1] }
   await request('bookings', cancel, 'PATCH')
   await request('bookings', cancel, 'PATCH', 404)
-  assert.equal((await messages(customer)).length, 4)
+  assert.equal((await messages(customer)).length, 3)
   assert.equal((await messages(email)).length, 4)
   console.log('Boeking, wijziging, annulering en meldingsvoorkeuren geslaagd.')
 

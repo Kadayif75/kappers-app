@@ -18,7 +18,7 @@ type Booking = {
   notes: string | null
 }
 
-type Change = { event: 'new'; cancelPath: string } | { event: 'cancel' } | { event: 'moved'; previous: string }
+type Change = { event: 'new'; cancelPath: string; includeNotes: boolean } | { event: 'cancel' } | { event: 'moved'; previous: string }
 
 async function notifyManagers(salonId: string, message: Omit<Message, 'to'>) {
   const db = createAdminClient()
@@ -66,7 +66,7 @@ export async function notifyBooking(booking: Booking, change: Change) {
     const label = { new: 'Nieuwe afspraak', cancel: 'Afspraak geannuleerd', moved: 'Afspraak verzet' }[change.event]
     const customerTitle = { new: copy.newTitle, cancel: copy.cancelTitle, moved: copy.movedTitle }[change.event]
     const customerDetails = details(language)
-    if (change.event === 'new' && booking.notes) customerDetails.push([copy.notes, booking.notes])
+    if (change.event === 'new' && change.includeNotes && booking.notes) customerDetails.push([copy.notes, booking.notes])
     const customer = booking.customer_email && isEmail(booking.customer_email)
       ? sendMail({
         to: booking.customer_email, language, subject: copy[change.event](name),

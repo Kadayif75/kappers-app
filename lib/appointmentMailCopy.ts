@@ -13,10 +13,6 @@ const nl = {
   cancelAction: 'Afspraak annuleren',
   movedNote: 'De annuleringslink uit je oorspronkelijke bevestiging blijft geldig.',
   callSalon: 'Kun je niet komen? Neem contact op met de salon.',
-  codeSubject: 'Verificatiecode voor je afspraak', codeTitle: 'Bevestig je e-mailadres',
-  codeDescription: 'Vul deze code in op de boekingspagina om je afspraak te bevestigen.',
-  codeLabel: 'Verificatiecode',
-  codeNote: 'Je code is 10 minuten geldig. Heb je deze code niet aangevraagd? Dan kun je deze e-mail negeren.',
 }
 
 export const appointmentMail: Record<Language, typeof nl> = {
@@ -34,10 +30,6 @@ export const appointmentMail: Record<Language, typeof nl> = {
     cancelAction: 'Cancel appointment',
     movedNote: 'The cancellation link in your original confirmation still works.',
     callSalon: 'Can’t make it? Contact the salon.',
-    codeSubject: 'Verification code for your appointment', codeTitle: 'Confirm your email address',
-    codeDescription: 'Enter this code on the booking page to confirm your appointment.',
-    codeLabel: 'Verification code',
-    codeNote: 'Your code is valid for 10 minutes. If you didn’t request it, you can ignore this email.',
   },
   fr: {
     hello: name => `Bonjour ${name},`,
@@ -52,10 +44,6 @@ export const appointmentMail: Record<Language, typeof nl> = {
     cancelAction: 'Annuler le rendez-vous',
     movedNote: 'Le lien d’annulation de votre confirmation initiale reste valable.',
     callSalon: 'Vous ne pouvez pas venir ? Contactez le salon.',
-    codeSubject: 'Code de vérification pour votre rendez-vous', codeTitle: 'Confirmez votre adresse e-mail',
-    codeDescription: 'Saisissez ce code sur la page de réservation pour confirmer votre rendez-vous.',
-    codeLabel: 'Code de vérification',
-    codeNote: 'Votre code est valide pendant 10 minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail.',
   },
   de: {
     hello: name => `Hallo ${name},`,
@@ -70,9 +58,5 @@ export const appointmentMail: Record<Language, typeof nl> = {
     cancelAction: 'Termin stornieren',
     movedNote: 'Der Stornierungslink aus Ihrer ursprünglichen Bestätigung ist weiterhin gültig.',
     callSalon: 'Sie können nicht kommen? Kontaktieren Sie den Salon.',
-    codeSubject: 'Bestätigungscode für Ihren Termin', codeTitle: 'Bestätigen Sie Ihre E-Mail-Adresse',
-    codeDescription: 'Geben Sie diesen Code auf der Buchungsseite ein, um Ihren Termin zu bestätigen.',
-    codeLabel: 'Bestätigungscode',
-    codeNote: 'Ihr Code ist 10 Minuten gültig. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail.',
   },
 }

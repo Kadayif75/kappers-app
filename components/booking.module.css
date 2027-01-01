@@ -29,6 +29,39 @@
 .primary { background: var(--accent); color: var(--accent-ink); }
 .secondary { background: light-dark(#ece6df, #242424); color: light-dark(#272019, white); }
 .actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
+.calendarButton { gap: 8px; }
+.calendarDialog {
+  position: fixed;
+  inset: 0;
+  width: min(386px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 14px;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: auto;
+  box-shadow: 0 16px 48px #0004;
+}
+.calendarDialog::backdrop { background: #0007; }
+.calendarDialogHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 8px 8px; }
+.calendarDialogHeader h2 { font-size: 17px; }
+.calendarDialogClose { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; }
+.calendarLinks { display: grid; border-top: 1px solid var(--line); }
+.calendarLinks > :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px;
+  border-radius: 6px;
+  text-align: start;
+}
+.calendarLinks svg { flex: none; }
+.calendarLinks > :is(a, button):hover, .calendarDialogClose:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.calendarShareError { margin: 6px 8px 0; font-size: 12px; }
 .notice, .card { padding: 16px; margin-top: 14px; }
 .notice[role=alert] { border-color: #784448; }
 .progress { display: flex; gap: 5px; margin: 24px 0 8px; }

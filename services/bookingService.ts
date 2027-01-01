@@ -3,7 +3,13 @@ import type { BookingChoice, BookingSummary } from './contracts'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { languageHeader, type Language } from '@/lib/language'
 
-export type BookingReceipt = { id: string; cancelPath: string; calendarPath?: string; emailed: boolean }
+export type BookingReceipt = {
+  id: string
+  cancelPath: string
+  calendarPath?: string
+  calendarTiming?: { start: string; end: string }
+  emailed: boolean
+}
 
 type BookingRequest = BookingChoice & {
   customer_name: string

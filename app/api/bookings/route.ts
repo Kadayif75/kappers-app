@@ -110,9 +110,13 @@ export async function POST(request: Request) {
 
     const cancelPath = cancelBookingPath(data.id, token, language)
     const calendarPath = bookingCalendarPath(data.id, cancellationHash(token))
+    const calendarTiming = {
+      start: new Date(slot.booking_time).toISOString(),
+      end: new Date(Date.parse(slot.booking_time) + schedule.totalDuration * 60_000).toISOString(),
+    }
     // Keep freely entered public notes in the booking, away from an unverified inbox.
     const emailed = await notifyBooking(data, { event: 'new', cancelPath, calendarPath, includeNotes: manual })
-    return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, calendarPath, emailed } },
+    return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, calendarPath, calendarTiming, emailed } },
       { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return failure(copy.bookingError, 503)

@@ -131,6 +131,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
 
   return (
     <>
+      {checklist}
       {status && <p role="status">{translate(status)}</p>}
       {detail && <dialog ref={node => { if (node && !node.open) node.showModal() }} onClose={() => setDetail(null)} className="appointment-detail">
         <h2>{detail.name}</h2>
@@ -153,7 +154,6 @@ export default function Overview({ data, status, date, setDate, salonName, accou
           </p>
         </div>
         <div className="day-actions">
-          {checklist}
           <DatePicker date={date} setDate={setDate} />
           <Link className="text-link" href={`${agendaHref}?date=${date}`}><Translated value={"Naar agenda"} /> <Icon name="arrow" /></Link>
         </div>

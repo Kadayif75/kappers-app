@@ -152,12 +152,12 @@
   width: 36px;
   height: 36px;
 }
-.notification-button span {
+.header-notification:has([data-setup-pending]) > .notification-button::after {
+  content: '';
   position: absolute;
-  right: 8px;
-  top: 7px;
-  width: 6px;
-  height: 6px;
+  inset: 5px 5px auto auto;
+  width: 8px;
+  height: 8px;
   border: 1px solid var(--bg);
   background: var(--accent);
   border-radius: 50%;
@@ -252,6 +252,9 @@
   width: clamp(165px, calc(100vw - 130px), 250px);
   min-width: 0;
 }
+.shell-menu.notifications-menu:has(#setup-checklist-title) { width: 320px; }
+.notifications-menu-content { max-height: min(560px, calc(100dvh - 92px)); overflow-y: auto; overscroll-behavior: contain; }
+.notifications-menu:has(#setup-checklist-title) .notification-empty { display: none; }
 .notification-list { max-height: min(45vh, 240px); overflow-y: auto; }
 .notification-content { padding: 9px; overflow-wrap: anywhere; }
 .notification-content + .notification-content { border-top: 1px solid var(--subtle-line); }
@@ -1652,6 +1655,12 @@ th {
     gap: 7px;
     flex-shrink: 0;
   }
+  .header-notification { position: static; }
+  .shell-menu.notifications-menu {
+    inset: 55px 12px auto auto;
+    width: min(250px, calc(100vw - 24px));
+  }
+  .shell-menu.notifications-menu:has(#setup-checklist-title) { width: min(320px, calc(100vw - 24px)); }
   .mobile-nav-menu {
     right: 12px;
     top: 55px;

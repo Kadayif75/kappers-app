@@ -1,9 +1,10 @@
-import { ArrowUpRight, ChevronDown, ClipboardList, Square, SquareCheck } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronRight, Circle } from 'lucide-react'
 import Link from 'next/link'
 import { Translated } from '@/components/LanguageProvider'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { readBookingReadiness } from '@/lib/supabase/bookingReadiness'
 import { management } from '@/lib/supabase/management'
+import SetupNotification from '../SetupNotification'
 import styles from './bookingChecklist.module.css'
 
 type Step = { label: string; done: boolean; href?: string; hint?: string }
@@ -62,42 +63,44 @@ export default async function BookingChecklist() {
         lastStep(salon.slug, readiness, status.data),
       )
     } catch {
-      return <ChecklistPanel steps={steps} unavailable />
+      return <ChecklistNotification steps={steps} unavailable />
     }
   }
-  return <ChecklistPanel steps={steps} />
+  return <ChecklistNotification steps={steps} />
 }
 
-function ChecklistPanel({ steps, unavailable = false }: { steps: Step[]; unavailable?: boolean }) {
+function ChecklistNotification({ steps, unavailable = false }: { steps: Step[]; unavailable?: boolean }) {
   const completed = steps.filter(step => step.done).length
-  return <div className={styles.anchor}>
-    <details className={styles.checklist}>
-      <summary className={`button button-outline ${styles.trigger}`}>
-        <ClipboardList size={16} aria-hidden="true" />
-        <Translated value="Startchecklist" />
+  return (
+    <SetupNotification><section className={styles.checklist} aria-labelledby="setup-checklist-title"
+      data-setup-pending={!unavailable && completed < steps.length ? '' : undefined}>
+      <header className={styles.header}>
+        <h2 id="setup-checklist-title"><Translated value="Startchecklist" /></h2>
         {!unavailable && <span className={styles.count}>{completed}/{steps.length}</span>}
-        <ChevronDown size={14} className={styles.chevron} aria-hidden="true" />
-      </summary>
-      <div className={`popover ${styles.panel}`}>
-        <ul className={styles.steps}>
-          {steps.map(({ label, done, href, hint }) => {
-            const Status = done ? SquareCheck : Square
-            const text = <><span className="sr-only"><Translated value={done ? 'Afgerond:' : 'Open:'} /> </span><Translated value={label} /></>
-            return <li key={label} className={styles.step}>
-              <Status size={17} className={done ? styles.complete : styles.incomplete} aria-hidden="true" />
-              <div>
-                {href && !done ? <Link href={href} prefetch={false}>{text}</Link> : text}
-                {hint && <p><Translated value={hint} /></p>}
-                {done && href && !href.startsWith('/admin/') && <Link href={href} prefetch={false} target="_blank" rel="noopener noreferrer" className={styles.bookingLink}>
-                  <Translated value="Open boekingspagina" /><ArrowUpRight size={13} aria-hidden="true" />
-                </Link>}
-              </div>
-            </li>
-          })}
-        </ul>
-        {steps[0]?.done && <p className={styles.message}><Link href="/admin/agenda/importeren" prefetch={false}><Translated value="Afspraken importeren" /></Link></p>}
-        {unavailable && <p role="status" className={styles.message}><Translated value="De voortgang kon niet worden gecontroleerd. Vernieuw de pagina om opnieuw te proberen." /></p>}
-      </div>
-    </details>
-  </div>
+      </header>
+      {!unavailable && <div className={styles.progress} aria-hidden="true">
+        {steps.map(({ label }, index) => <span key={label} data-completed={index < completed} />)}
+      </div>}
+      <ul className={styles.steps}>
+        {steps.map(({ label, done, href, hint }) => {
+          const Status = done ? Check : Circle
+          const text = <><span className="sr-only"><Translated value={done ? 'Afgerond:' : 'Open:'} /> </span><Translated value={label} /></>
+          return <li key={label} className={styles.step}>
+            <Status size={14} className={done ? styles.complete : styles.incomplete} aria-hidden="true" />
+            <div>
+              {href && !done ? <Link href={href} prefetch={false}>{text}<ChevronRight size={13} aria-hidden="true" /></Link> : text}
+              {hint && <p><Translated value={hint} /></p>}
+              {done && href && !href.startsWith('/admin/') && <Link href={href} prefetch={false} target="_blank" rel="noopener noreferrer" className={styles.bookingLink}>
+                <Translated value="Open boekingspagina" /><ArrowUpRight size={13} aria-hidden="true" />
+              </Link>}
+            </div>
+          </li>
+        })}
+      </ul>
+      {steps[0]?.done && <div className={styles.footer}><Link href="/admin/agenda/importeren" prefetch={false}>
+        <Translated value="Afspraken importeren" /><ChevronRight size={13} aria-hidden="true" />
+      </Link></div>}
+      {unavailable && <p role="status" className={styles.message}><Translated value="De voortgang kon niet worden gecontroleerd. Vernieuw de pagina om opnieuw te proberen." /></p>}
+    </section></SetupNotification>
+  )
 }

@@ -4,7 +4,7 @@ import type { BillingOverview } from './AccountBilling'
 import styles from './barbr.module.css'
 import Link from 'next/link'
 import { usePathname, useSearchParams, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from "react";
 import { groups, pages, type Page } from "./studioData";
 import { Icon, pageIcons } from "./StudioUi";
 import type { AccountPreferences } from '@/lib/accountPreferences'
@@ -14,6 +14,7 @@ import { adminRoutes, demoHref, demoPageForPath, demoSalonName } from './adminRo
 import { hasSubscriptionAccess } from '@/lib/subscription'
 import { useLanguage } from '@/components/LanguageProvider'
 import { menuLanguage } from './menuLanguage'
+import { SetupNotificationArea } from './SetupNotification'
 
 type Group = keyof typeof groups;
 type Menu = Group | "all" | "bell" | "workspace";
@@ -67,6 +68,7 @@ export default function AdminShell({
   }, [router, pathname, demoNavigation])
   const [open, setOpen] = useState<Menu | null>(null);
   const [notifications, setNotifications] = useState<ToastMessage[]>([])
+  const [setupNotifications, setSetupNotifications] = useState<HTMLDivElement | null>(null)
   const notificationsEnabled = !demoPage && !needsSalon && preferences.notifications
   useEffect(() => {
     if (!notificationsEnabled) return
@@ -76,7 +78,8 @@ export default function AdminShell({
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const [group, siblings] = entries.find(([, items]) => items.includes(page)) ?? entries[0];
-  const close = () => setOpen(null);
+  const close = useCallback(() => setOpen(null), [])
+  const setupArea = useMemo(() => ({ element: setupNotifications, close }), [setupNotifications, close])
   const toggle = (menu: Menu) => {
     const alreadyHovered = hover.current === menu
     hover.current = null
@@ -233,17 +236,17 @@ export default function AdminShell({
           <div className="popover-anchor header-notification" data-shell-menu="bell" {...menuEvents}>
             <button
               className="icon-button notification-button"
-              aria-label="Meldingen"
+              aria-label={translate('Meldingen')}
               aria-expanded={open === "bell"}
+              aria-controls="header-notifications"
               onClick={() => toggle("bell")}
             >
               <Icon name="bell" size={19} />
-
             </button>
-            {dropdown(
-              "bell",
-              <>
-                <p className="menu-label">Meldingen</p>
+            <div className="popover shell-menu notifications-menu" id="header-notifications" hidden={open !== 'bell'}>
+              <div className="notifications-menu-content">
+                <p className="menu-label">{translate('Meldingen')}</p>
+                <div ref={setSetupNotifications} />
                 {notificationsEnabled && notifications.length ? (
                   <ul className="notification-list">
                     {notifications.map(message => <li className="notification-content" key={message.id}>
@@ -259,9 +262,8 @@ export default function AdminShell({
                 <Link href={pageHref('Agenda')} className="menu-item" onClick={close}>
                   Bekijk agenda <Icon name="arrow" size={15} />
                 </Link>
-              </>,
-              'notifications-menu',
-            )}
+              </div>
+            </div>
           </div>
           <AccountMenu name={accountName} email={email} billing={billing} preferences={preferences}
             billingPortalEnabled={billingPortalEnabled} platformRole={platformRole} needsSalon={needsSalon} signOut={signOut} onNavigate={close} />
@@ -305,7 +307,7 @@ export default function AdminShell({
     <div className="main-content" key={pathname}>
       {['Team','Behandelingen','Agenda','Instellingen','Schermen','Openingstijden'].includes(page) &&
         <div className="page-heading"><h1>{pageLabel(page)}</h1></div>}
-      {children}
+      <SetupNotificationArea value={setupArea}>{children}</SetupNotificationArea>
     </div>
     </div>
   );

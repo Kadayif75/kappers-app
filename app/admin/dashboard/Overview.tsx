@@ -1,6 +1,6 @@
 'use client'
 import { Translated, useLanguage } from '@/components/LanguageProvider'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Avatar, Calendar, Empty, Icon } from '../StudioUi'
 import { formatDate, euro } from '../studioData'
@@ -83,7 +83,7 @@ export function DatePicker({ date, setDate }: {date: string; setDate: (value: st
 }
 
 
-export default function Overview({ data, status, date, setDate, salonName, accountName, initialTime, demo = false }: {
+export default function Overview({ data, status, date, setDate, salonName, accountName, initialTime, demo = false, checklist }: {
   data: OverviewData
   status?: string
   date: string
@@ -92,6 +92,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
   accountName: string
   initialTime: number
   demo?: boolean
+  checklist?: ReactNode
 }) {
   const { locale, translate } = useLanguage()
   const [showAll, setShowAll] = useState(demo)
@@ -152,6 +153,7 @@ export default function Overview({ data, status, date, setDate, salonName, accou
           </p>
         </div>
         <div className="day-actions">
+          {checklist}
           <DatePicker date={date} setDate={setDate} />
           <Link className="text-link" href={`${agendaHref}?date=${date}`}><Translated value={"Naar agenda"} /> <Icon name="arrow" /></Link>
         </div>

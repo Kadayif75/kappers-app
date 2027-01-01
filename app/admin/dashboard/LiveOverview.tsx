@@ -1,7 +1,7 @@
 'use client'
 
 import { apiFetch } from '@/services/http'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { showLiveToast } from '@/components/LiveToast'
 import { loadWaitingCount } from '@/services/workspace'
@@ -22,8 +22,9 @@ async function fetchOverview(salonId: string, date: Date): Promise<OverviewData>
   return summarize(bookingResult.bookings, employeeResult.employees, date, waiting)
 }
 
-export default function LiveOverview({ salonId, initialDate, initialData, salonName, accountName }: {
+export default function LiveOverview({ salonId, initialDate, initialData, salonName, accountName, checklist }: {
   salonName: string; accountName: string; salonId: string; initialDate: string; initialData: OverviewData | null
+  checklist?: ReactNode
 }) {
   const initialDay = day.format(new Date(initialDate))
   const [selected, setSelected] = useState(initialDay)
@@ -46,7 +47,7 @@ export default function LiveOverview({ salonId, initialDate, initialData, salonN
   }, [salonId, mutate])
 
   return <Overview date={selected} setDate={setSelected} accountName={accountName} salonName={salonName}
-    initialTime={Date.parse(initialDate)}
+    initialTime={Date.parse(initialDate)} checklist={checklist}
     data={data ?? summarize([], [], date)}
     status={error ? 'De overzichtsgegevens konden niet worden bijgewerkt.' : data ? undefined : 'Overzicht laden…'}
   />

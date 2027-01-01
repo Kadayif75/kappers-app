@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
+import { Suspense } from 'react'
 import { hasSubscriptionAccess } from '@/lib/subscription'
 import { management } from '@/lib/supabase/management'
 import { adminRoutes, demoHome, demoPageForPath } from '../../adminRoutes'
@@ -11,6 +12,7 @@ import DemoAgenda from '../DemoAgenda'
 import DemoOverview from '../DemoOverview'
 import DemoSections from '../DemoSections'
 import { demoBookings } from '../data'
+import BookingChecklist from '../../dashboard/BookingChecklist'
 
 export const metadata = { title: 'Demo | BARBR' }
 
@@ -31,7 +33,8 @@ export default async function DemoPage({ params, searchParams }: {
   const agendaDate = parsedDate && Number.isFinite(parsedDate.getTime()) && dayKey(parsedDate) === date ? date : today
 
   return <>
-    {page === 'Overzicht' ? <DemoOverview today={today} bookings={bookings} name={name} initialTime={now.getTime()} />
+    {page === 'Overzicht' ? <DemoOverview today={today} bookings={bookings} name={name} initialTime={now.getTime()}
+      checklist={<Suspense key={salon?.id}><BookingChecklist /></Suspense>} />
       : page === 'Agenda' ? <DemoAgenda key={agendaDate} date={agendaDate} bookings={bookings} />
       : page === 'Klanten' ? <Customers customers={customerDirectory(bookings)} />
       : page === 'Inzichten' ? <Insights today={today} bookings={normalizeBookings(bookings)} />

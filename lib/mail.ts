@@ -40,14 +40,17 @@ export type Message = {
   details?: [string, string][]
   code?: { label: string; value: string }
   action?: { label: string; secondary?: boolean } & ({ path: string } | { stripeCheckoutUrl: string })
+  extraLink?: { label: string; path: string }
   footnote?: string
 }
 
 function render(message: Message, origin: string) {
-  const { to, title, description, greeting, details = [], code, action, footnote } = message
+  const { to, title, description, greeting, details = [], code, action, extraLink, footnote } = message
   if (!isEmail(to)) throw new Error('Ongeldig e-mailadres')
   const stripeCheckout = action && 'stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : undefined
   const link = action && new URL('stripeCheckoutUrl' in action ? action.stripeCheckoutUrl : action.path, origin)
+  const additional = extraLink && new URL(extraLink.path, origin)
+  if (additional && (additional.origin !== origin || additional.username || additional.password)) throw new Error('Ongeldige link')
   if (link && (stripeCheckout
     ? link.origin !== 'https://checkout.stripe.com' || Boolean(link.username || link.password) || !link.pathname.startsWith('/c/pay/')
     : link.origin !== origin)) throw new Error('Ongeldige link')
@@ -55,10 +58,11 @@ function render(message: Message, origin: string) {
   const text = [
     title, greeting, description, code && `${code.label} — ${code.value}`,
     ...details.map(([label, value]) => label + ' — ' + value),
-    action && link && action.label + ' ' + link.href, footnote,
+    action && link && action.label + ' ' + link.href, extraLink && additional && extraLink.label + ' ' + additional.href, footnote,
   ].filter(Boolean).join('\n\n')
   const html = renderMailLayout({ title, description, greeting, details, code, footnote, language: message.language,
     action: action && link ? { label: action.label, href: link.href, secondary: action.secondary } : undefined,
+    extraLink: extraLink && additional ? { label: extraLink.label, href: additional.href } : undefined,
   })
   return { to, subject, text, html }
 }

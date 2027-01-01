@@ -13,6 +13,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { bookingFields, readBookings } from '@/lib/supabase/reads'
 import { managerFor } from '../employees/manager'
+import { bookingCalendarPath } from '@/lib/calendar/links'
 
 function failure(error: string, status = 400) {
   return Response.json({ error }, { status })
@@ -108,9 +109,10 @@ export async function POST(request: Request) {
     if (error) return failure(copy.bookingError, 503)
 
     const cancelPath = cancelBookingPath(data.id, token, language)
+    const calendarPath = bookingCalendarPath(data.id, cancellationHash(token))
     // Keep freely entered public notes in the booking, away from an unverified inbox.
-    const emailed = await notifyBooking(data, { event: 'new', cancelPath, includeNotes: manual })
-    return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, emailed } },
+    const emailed = await notifyBooking(data, { event: 'new', cancelPath, calendarPath, includeNotes: manual })
+    return Response.json({ success: true, booking: { ...(manual ? data : {}), id: String(data.id), cancelPath, calendarPath, emailed } },
       { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return failure(copy.bookingError, 503)

@@ -95,6 +95,7 @@ function ChecklistPanel({ steps, unavailable = false }: { steps: Step[]; unavail
             </li>
           })}
         </ul>
+        {steps[0]?.done && <p className={styles.message}><Link href="/admin/agenda/importeren" prefetch={false}><Translated value="Afspraken importeren" /></Link></p>}
         {unavailable && <p role="status" className={styles.message}><Translated value="De voortgang kon niet worden gecontroleerd. Vernieuw de pagina om opnieuw te proberen." /></p>}
       </div>
     </details>

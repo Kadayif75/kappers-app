@@ -3,7 +3,7 @@ import { apiFetch } from '@/services/http'
 import BookingLayout from '@/components/BookingLayout'
 import LoadingStatus from '@/components/LoadingStatus'
 import ui from '@/components/booking.module.css'
-import { useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
+import { Translated, useLanguage, useLocalizedCopy } from '@/components/LanguageProvider'
 import { bookingCopy } from '@/lib/bookingCopy'
 import { intlLocale, languageHeader } from '@/lib/language'
 
@@ -275,6 +275,8 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
           <p className={ui.notice}>{receipt.emailed ? copy.emailed : copy.saveLink}</p>
           <div className={ui.actions}>
             {!embedded && <Link className={ui.primary} href="/">{copy.backToSalons}</Link>}
+            {receipt.calendarPath && <a className={ui.secondary} href={receipt.calendarPath} target={embedded ? '_blank' : undefined}
+              rel={embedded ? 'noopener noreferrer' : undefined}><Translated value="Zet in je agenda" /></a>}
             <a className={ui.secondary} href={receipt.cancelPath} target={embedded ? '_blank' : undefined}
               rel={embedded ? 'noopener noreferrer' : undefined}>{copy.cancel}</a>
           </div>

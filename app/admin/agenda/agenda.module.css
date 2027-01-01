@@ -111,6 +111,18 @@
   min-height: calc(var(--hours) * 84px + 22px);
   isolation: isolate;
 }
+.external {
+  position: absolute;
+  inset-inline: 3px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  padding: 3px 6px;
+  overflow: hidden;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, var(--raised), var(--raised) 7px, var(--surface) 7px, var(--surface) 14px);
+  color: var(--muted);
+  font-size: 11px;
+}
 
 .hourLabels {
   display: flex;

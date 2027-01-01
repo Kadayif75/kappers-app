@@ -9,7 +9,7 @@ export default async function SettingsPage() {
   const [salon, db] = await Promise.all([activeSalon(), createClient()])
   const { data } = await db.from('salon_preferences')
     .select(`
-      address,intro,booking_enabled,cancellation_hours,rules,opening_hours,closures,email,sound,google_connected,updated_at,
+      address,intro,booking_enabled,cancellation_hours,rules,opening_hours,closures,email,sound,updated_at,
       appointment_reminders,appointment_reminder_minutes_before,appointment_reminder_time,appointment_reminder_days_before
     `)
     .eq('salon_id', salon.id).single()

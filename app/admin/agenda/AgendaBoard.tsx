@@ -2,7 +2,9 @@
 import { Translated } from '@/components/LanguageProvider'
 
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Ban, CalendarDays, Check, Plus, Upload, X } from 'lucide-react'
+import { Ban, CalendarDays, Check, Download, Plus, Upload, X } from 'lucide-react'
+import Link from 'next/link'
+import type { ExternalBlock } from '@/lib/calendar/busy'
 import { closedPeriods, minutes, type Closure, type OpeningDay } from '@/lib/salonSettings'
 import { downloadCsv } from '@/lib/downloadCsv'
 import { calendarDate, clock, salonDay, salonMinute } from './agendaDate'
@@ -51,6 +53,24 @@ function eventsOnDay(bookings: AgendaBooking[], selected: string) {
   }).sort((a, b) => a.start - b.start)
 }
 
+function externalOnDay(blocks: ExternalBlock[], selected: string) {
+  const date = calendarDate(selected).getTime()
+  const offset = (value: string) => {
+    const instant = new Date(value)
+    return (calendarDate(salonDay(instant)).getTime() - date) / 60_000 + salonMinute(instant)
+  }
+  const byEmployee = new Map<string, { start: number; end: number }[]>()
+  for (const block of blocks) {
+    const start = Math.max(0, offset(block.starts_at))
+    const end = Math.min(dayLength, offset(block.ends_at))
+    if (end <= start) continue
+    const periods = byEmployee.get(block.employee_id) ?? []
+    periods.push({ start, end })
+    byEmployee.set(block.employee_id, periods)
+  }
+  return byEmployee
+}
+
 function positionEvents(events: Event[]) {
   const positioned: PositionedEvent[] = []
   let group: PositionedEvent[] = []
@@ -90,7 +110,7 @@ function downloadDay(day: string, events: Event[], employees: Map<string, Agenda
 }
 
 export default function AgendaBoard({
-  bookings, employees, selected, status, openingHours, closures, onSelect, onSave, onCreate,
+  bookings, employees, selected, status, openingHours, closures, onSelect, onSave, onCreate, externalBusy, canImport,
 }: {
   bookings: AgendaBooking[]
   employees: AgendaEmployee[]
@@ -99,6 +119,8 @@ export default function AgendaBoard({
   status?: string
   openingHours: OpeningDay[]
   closures: Closure[]
+  externalBusy?: ExternalBlock[]
+  canImport?: boolean
   onCreate?: (slot: AppointmentSlot) => void
   onSave?: (id: string, status: string, tip: number) => Promise<boolean>
 }) {
@@ -128,12 +150,19 @@ export default function AgendaBoard({
   let startHour = Math.max(0, Math.min(8, ...periods.map(item => Math.floor(item.start / 60) - 1)))
   let endHour = Math.min(24, Math.max(21, ...periods.map(item => Math.ceil(item.end / 60) + 1)))
   const byStaff = new Map<string, Event[]>()
+  const externalByStaff = useMemo(() => externalOnDay(externalBusy ?? [], selected), [externalBusy, selected])
   for (const event of visibleEvents) {
     const employeeEvents = byStaff.get(event.staffId) ?? []
     employeeEvents.push(event)
     byStaff.set(event.staffId, employeeEvents)
     startHour = Math.min(startHour, Math.floor(event.start / 60))
     endHour = Math.max(endHour, Math.ceil(event.end / 60))
+  }
+  for (const employee of visibleStaff) {
+    for (const range of externalByStaff.get(employee.id) ?? []) {
+      startHour = Math.min(startHour, Math.floor(range.start / 60))
+      endHour = Math.max(endHour, Math.ceil(range.end / 60))
+    }
   }
   const now = new Date()
   const today = salonDay(now)
@@ -149,6 +178,7 @@ export default function AgendaBoard({
           const until = Math.min(end, at + 15)
           if (blocked.some(range => range.start < until && range.end > at)) continue
           if (byStaff.get(employee.id)?.some(event => event.start < until && event.end > at)) continue
+          if (externalByStaff.get(employee.id)?.some(range => range.start < until && range.end > at)) continue
           slots.push(at)
         }
       }
@@ -198,6 +228,7 @@ export default function AgendaBoard({
                 }}><CalendarDays size={16} /></button>
               <button type="button" className={styles.icon} title="Agenda exporteren" aria-label="Agenda exporteren"
                 disabled={!visibleEvents.length} onClick={() => downloadDay(selected, visibleEvents, staff)}><Upload size={16} /></button>
+              {canImport && <Link href="/admin/agenda/importeren" className={styles.icon} title="Afspraken importeren" aria-label="Afspraken importeren"><Download size={16} aria-hidden="true" /></Link>}
               {onCreate && <button type="button" className={styles.icon} title="Nieuwe afspraak" aria-label="Nieuwe afspraak"
                 disabled={!firstSlot} onClick={() => addAppointment(firstSlot.employee, firstSlot.time)}><Plus size={16} /></button>}
             </div>
@@ -217,7 +248,7 @@ export default function AgendaBoard({
             })}
           </div>
           {status ? <p className={styles.message} role="status">{status}</p> : null}
-          {!status && !visibleEvents.length ? (
+          {!status && !visibleEvents.length && !visibleStaff.some(employee => externalByStaff.get(employee.id)?.length) ? (
             <p className={styles.message} role="status">{closed ? 'De salon is gesloten.' : visibleStaff.length ? 'Geen afspraken op deze dag.' : 'Geen medewerkers geselecteerd.'}</p>
           ) : null}
           <div className={styles.timeline} style={{
@@ -236,6 +267,11 @@ export default function AgendaBoard({
                 })}
                 {blocked.map((range, index) => <span key={index} className={styles.closed} aria-hidden="true"
                   style={{ top: (range.start - startHour * 60) * 1.4 + 10, height: (range.end - range.start) * 1.4 }} />)}
+                {externalByStaff.get(employee.id)?.map(range => <div key={range.start + ':' + range.end} className={styles.external}
+                  title={'Extern bezet · ' + clock(range.start) + ' – ' + clock(range.end)}
+                  style={{ top: (range.start - startHour * 60) * 1.4 + 10, height: (range.end - range.start) * 1.4 }}>
+                  <Translated value="Extern bezet" /><span className="sr-only"> {clock(range.start)} – {clock(range.end)}</span>
+                </div>)}
                 {onCreate && slotsByStaff.get(employee.id)?.map(at => (
                   <button type="button" key={at} className={styles.slot}
                     aria-label={`Nieuwe afspraak om ${clock(at)} bij ${employee.name}`}

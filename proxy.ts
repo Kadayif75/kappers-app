@@ -30,7 +30,8 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname
   const rejected = checkApiRequest(request, path, process.env.NEXT_PUBLIC_BASE_URL)
   if (rejected) return NextResponse.json({ error: rejected.error }, { status: rejected.status, headers: { 'Cache-Control': 'no-store' } })
-  if (path === '/api/cron/appointment-reminders') return NextResponse.next()
+  if (path === '/api/cron/appointment-reminders' || path === '/api/cron/external-calendars' ||
+    path.startsWith('/api/calendar/appointment/') || path.startsWith('/api/calendar/staff/')) return NextResponse.next()
   const embed = path.match(/^\/embed\/(id\/)?([^/]+)$/)
   if (embed) return embedResponse(embed[2], Boolean(embed[1]))
   const dashboard = path.startsWith('/admin') || path.startsWith('/employee')

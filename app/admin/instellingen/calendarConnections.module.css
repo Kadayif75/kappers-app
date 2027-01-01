@@ -1,0 +1,11 @@
+.stack, .field, .card { display: grid; gap: 12px; min-width: 0; }
+.stack { gap: 14px; }
+.field > :is(select, input), .field input {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+}
+.card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.card h2 { display: flex; align-items: center; gap: 7px; font-size: 15px; }
+.card p { font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.5; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.actions input { flex: 1 1 190px; }
+.problem { color: light-dark(#9e242c, #ff858a); }

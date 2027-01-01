@@ -4,6 +4,12 @@ import type { Language } from './language'
 const rows: [string, string, string, string][] = [
   ['Instellingen', 'Settings', 'Paramètres', 'Einstellungen'],
   ['Agenda', 'Calendar', 'Agenda', 'Kalender'],
+  ['Agenda’s', 'Calendars', 'Agendas', 'Kalender'],
+  ['Zet in je agenda', 'Add to your calendar', 'Ajouter à votre agenda', 'Zum Kalender hinzufügen'],
+  ['Afspraken importeren', 'Import appointments', 'Importer les rendez-vous', 'Termine importieren'],
+  ['Extern bezet', 'Busy in external calendar', 'Occupé dans un agenda externe', 'Extern belegt'],
+  ['BARBR-planning in je agenda', 'BARBR schedule in your calendar', 'Le planning BARBR dans votre agenda', 'BARBR-Planung im eigenen Kalender'],
+  ['Externe tijden blokkeren in BARBR', 'Block external calendar times in BARBR', 'Bloquer les créneaux externes dans BARBR', 'Externe Zeiten in BARBR blockieren'],
   ['Overzicht', 'Overview', 'Vue d’ensemble', 'Übersicht'],
   ['Startchecklist', 'Setup checklist', 'Liste de démarrage', 'Einrichtungscheckliste'],
   ['Salon gekoppeld', 'Salon linked', 'Salon associé', 'Salon verknüpft'],

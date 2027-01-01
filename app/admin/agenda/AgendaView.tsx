@@ -11,6 +11,7 @@ import { bookingService } from '@/services/bookingService'
 import NewAppointment, { type AppointmentSlot } from './NewAppointment'
 import { offsetDays, startOfAgendaWeek } from './agendaDate'
 import AgendaBoard, { type AgendaBooking, type AgendaEmployee } from './AgendaBoard'
+import type { ExternalBlock } from '@/lib/calendar/busy'
 
 async function fetchStaff(salonId: string): Promise<AgendaEmployee[]> {
   const response = await apiFetch(`/api/employees?salon_id=${encodeURIComponent(salonId)}`, { cache: 'no-store' })
@@ -26,11 +27,13 @@ const neighborOptions = {
   revalidateIfStale: false, revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false,
 }
 
-export default function AgendaView({ salonId, initialDay, initialBookings, initialEmployees, openingHours, closures }: {
+export default function AgendaView({ salonId, initialDay, initialBookings, initialEmployees, initialExternalBusy, canImport, openingHours, closures }: {
   salonId: string
   initialDay: string
   initialBookings: AgendaBooking[] | null
   initialEmployees: AgendaEmployee[] | null
+  initialExternalBusy: ExternalBlock[] | null
+  canImport: boolean
   openingHours: OpeningDay[]
   closures: Closure[]
 }) {
@@ -49,6 +52,11 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
   const { data: preferences } = useSWR(['agenda-hours', salonId] as const, () => loadOpeningHours(salonId),
     { fallbackData: { opening_hours: openingHours, closures } },
   )
+  const { data: externalBusy, error: externalError } = useSWR<ExternalBlock[]>(['external-busy', salonId, week], async () => {
+    const response = await apiFetch(`/api/calendar/busy?${new URLSearchParams({ salon: salonId, week })}`)
+    if (!response.ok) throw new Error('Externe agenda kon niet worden geladen.')
+    return (await response.json()).blocks
+  }, { fallbackData: week === startOfAgendaWeek(initialDay) ? initialExternalBusy ?? undefined : undefined, refreshInterval: 60_000 })
 
   useEffect(() => {
     const timer = setTimeout(() => setPreload(true), 500)
@@ -83,8 +91,8 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
     })
   }, [salonId, refreshCache, refreshStaff])
 
-  const status = bookingError || staffError ? 'De agenda kon niet volledig worden bijgewerkt.'
-    : !bookings || !employees ? 'Agenda laden…' : undefined
+  const status = bookingError || staffError || externalError ? 'De agenda kon niet volledig worden bijgewerkt.'
+    : !bookings || !employees || !externalBusy ? 'Agenda laden…' : undefined
 
   return (
     <>
@@ -92,6 +100,8 @@ export default function AgendaView({ salonId, initialDay, initialBookings, initi
         onCreate={setSlot}
         bookings={bookings ?? []}
         employees={employees ?? []}
+        externalBusy={externalBusy ?? []}
+        canImport={canImport}
         selected={selected}
         onSelect={setSelected}
         openingHours={preferences?.opening_hours ?? openingHours}

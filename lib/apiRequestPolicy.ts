@@ -1,9 +1,9 @@
-const providerEndpoints = new Set(['/api/stripe/webhook', '/api/stripe/test-webhook', '/api/cron/appointment-reminders'])
+const providerEndpoints = new Set(['/api/stripe/webhook', '/api/stripe/test-webhook', '/api/cron/appointment-reminders', '/api/cron/external-calendars'])
 
 const jsonEndpoints = new Set([
   '/api/accept-invite', '/api/account/email', '/api/bookings', '/api/bookings/availability',
   '/api/employees', '/api/login', '/api/password-recovery', '/api/register', '/api/salons',
-  '/api/send-invite', '/api/send-otp', '/api/services',
+  '/api/send-invite', '/api/send-otp', '/api/services', '/api/calendar/connections',
 ])
 
 function jsonLimit(path: string) {

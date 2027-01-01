@@ -2,6 +2,7 @@ import { calendarDate, clock, dayKey, salonDay, salonMinute } from '@/app/admin/
 import { closedPeriods, minutes, type Closure, type OpeningDay, type SalonRules } from './salonSettings'
 import { createAdminClient } from './supabase/admin'
 import { publicBookingAccess } from './publicBookingAccess'
+import { readExternalBusy } from './calendar/busy'
 
 import type { BookingChoice } from '@/services/contracts'
 export type { BookingChoice } from '@/services/contracts'
@@ -36,7 +37,7 @@ export function validChoice(choice: BookingChoice, manual = false) {
 
 export type ScheduleEmployee = { start_time: string | null; end_time: string | null; working_days: number[] | null; slot_duration: number | null }
 export type ScheduleSettings = { opening_hours: OpeningDay[]; rules: SalonRules; closures: Closure[] }
-export type BusySlot = { booking_time: string; total_duration: number | null }
+export type BusySlot = { booking_time: string; total_duration: number | null; ends_at?: string }
 
 export async function readSchedule({ salon_id, employee_id, service_ids, date }: BookingChoice, manual = false, excludedBooking?: string) {
   const db = createAdminClient()
@@ -49,7 +50,7 @@ export async function readSchedule({ salon_id, employee_id, service_ids, date }:
     .gte('booking_time', new Date(midnight.getTime() - 2 * day).toISOString())
     .lt('booking_time', new Date(midnight.getTime() + 2 * day).toISOString())
   if (excludedBooking) busyQuery = busyQuery.neq('id', excludedBooking)
-  const [shop, staff, treatments, settings, busy, allowed] = await Promise.all([
+  const [shop, staff, treatments, settings, busy, allowed, external] = await Promise.all([
     db.from('salons').select('name').eq('id', salon_id).maybeSingle(),
     staffQuery.maybeSingle(),
     db.from('services').select('id,name,price,duration,employee_ids')
@@ -57,6 +58,7 @@ export async function readSchedule({ salon_id, employee_id, service_ids, date }:
     db.from('salon_preferences').select('opening_hours,rules,closures,address').eq('salon_id', salon_id).maybeSingle(),
     busyQuery,
     manual ? { bookable: true } : publicBookingAccess(db, salon_id),
+    readExternalBusy(db, salon_id, new Date(midnight.getTime() - day).toISOString(), new Date(midnight.getTime() + 2 * day).toISOString(), employee_id),
   ])
   if (shop.error || staff.error || treatments.error || settings.error || busy.error) {
     throw new Error('Beschikbaarheid kon niet worden opgehaald.')
@@ -73,7 +75,9 @@ export async function readSchedule({ salon_id, employee_id, service_ids, date }:
   if (!Number.isInteger(totalDuration) || totalDuration < 1 || !Number.isFinite(totalCents)) return null
 
   return {
-    slots: availableSlotsFor(date, employee, settings.data, busy.data, totalDuration, manual),
+    slots: availableSlotsFor(date, employee, settings.data, [...busy.data, ...external.map(block => ({
+      booking_time: block.starts_at, total_duration: null, ends_at: block.ends_at,
+    }))], totalDuration, manual),
     shop: { name: shop.data.name, address: settings.data.address }, employeeName: employee.name,
     serviceNames: service_ids.map(id => services.find(service => service.id === id)?.name).join(' + '),
     totalDuration, totalPrice: totalCents / 100,
@@ -92,7 +96,7 @@ export function availableSlotsFor(date: string, employee: ScheduleEmployee, sett
   const earliest = Date.now() + (manual ? 0 : rules.lead) * minute
   const occupied = busy.map(booking => {
     const start = Date.parse(booking.booking_time)
-    return { start, end: start + (booking.total_duration || 30) * minute }
+    return { start, end: booking.ends_at ? Date.parse(booking.ends_at) : start + (booking.total_duration || 30) * minute }
   })
   const slots: AvailableSlot[] = []
   if (opening?.open && employee.working_days.includes(weekday)) {

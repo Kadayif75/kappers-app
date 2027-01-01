@@ -18,7 +18,7 @@ type Booking = {
   notes: string | null
 }
 
-type Change = { event: 'new'; cancelPath: string; includeNotes: boolean } | { event: 'cancel' } | { event: 'moved'; previous: string }
+type Change = { event: 'new'; cancelPath: string; calendarPath?: string; includeNotes: boolean } | { event: 'cancel' } | { event: 'moved'; previous: string }
 
 async function notifyManagers(salonId: string, message: Omit<Message, 'to'>) {
   const db = createAdminClient()
@@ -69,6 +69,10 @@ export async function notifyBooking(booking: Booking, change: Change) {
         title: customerTitle, greeting: copy.hello(booking.customer_name), description: copy[change.event](name),
         details: customerDetails,
         action: change.event === 'new' ? { label: copy.cancelAction, path: change.cancelPath, secondary: true } : undefined,
+        extraLink: change.event === 'new' && change.calendarPath ? {
+          label: { nl: 'Zet in je agenda', en: 'Add to your calendar', fr: 'Ajouter à votre agenda', de: 'Zum Kalender hinzufügen' }[language],
+          path: change.calendarPath,
+        } : undefined,
         footnote: change.event === 'moved' ? copy.movedNote : undefined,
       }, change.event === 'new' ? 'booking/' + booking.id : undefined)
       : false

@@ -5,7 +5,7 @@ import { Translated, useLanguage } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import LoadingStatus from '@/components/LoadingStatus'
 import { useSearchParams } from 'next/navigation'
-import { CalendarCheck, ChevronDown, Info, Play, Plus, Trash2, Volume2, X } from 'lucide-react'
+import { ChevronDown, Info, Play, Plus, Trash2, Volume2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { loadScreens, saveSalonSettings } from '@/services/workspace'
 import { playNotificationSound } from '@/lib/notificationSound'
@@ -14,10 +14,11 @@ import type { Closure, OpeningDay, ReminderPreferences, SalonPreferences, SalonR
 import { useAdminSalon } from '../AdminSalonProvider'
 import { sections, settingsSection, type Section } from './sections'
 import styles from './settings.module.css'
+import CalendarConnections from './CalendarConnections'
 
 type Preferences = SalonPreferences
 
-type Settings = Preferences & { google_connected: boolean; updated_at?: string }
+type Settings = Preferences & { updated_at?: string }
 
 const days = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag']
 const deadlines = [0, 120, 720, 1440, 2880]
@@ -111,8 +112,9 @@ function SettingsForm({ section, salonId, initialSettings }: {
   }
 
   if (section === 'schermen' || section === 'gevarenzone') return null
+  if (section === 'google-agenda') return <CalendarConnections key={salonId} />
   if (!settings) return <p className={styles.error} role="alert"><Translated value={"Instellingen ophalen mislukt. Vernieuw de pagina om opnieuw te proberen."} /></p>
-  const { rules, opening_hours, closures, email, sound, google_connected } = settings
+  const { rules, opening_hours, closures, email, sound } = settings
 
   let content: ReactNode
   switch (section) {
@@ -168,13 +170,6 @@ function SettingsForm({ section, salonId, initialSettings }: {
       content = <Closures items={closures} disabled={saving} status={message}
         onAdd={closure => save({ closures: [...closures, closure].sort((a, b) => a.start.localeCompare(b.start)) })}
         onRemove={id => save({ closures: closures.filter(closure => closure.id !== id) })} />
-      break
-    case 'google-agenda':
-      content = (
-        <p className={styles.muted}>
-          <CalendarCheck size={16} className="inline" /> {google_connected ? 'Google Agenda is gekoppeld.' : 'Google Agenda is nog niet gekoppeld.'}
-        </p>
-      )
       break
     case 'geluiden':
       content = <Sounds disabled={saving} status={message} preference={sound} onUpdate={value => save({ sound: value })} />

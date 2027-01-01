@@ -2,7 +2,7 @@ export const sections = {
   bedrijfsregels: 'Bedrijfsregels',
   openingstijden: 'Openingstijden',
   sluiten: 'Tijdelijk sluiten',
-  'google-agenda': 'Google Agenda',
+  'google-agenda': 'Agenda’s',
   schermen: 'Wachtrij schermen',
   geluiden: 'Geluiden',
   email: 'E-mail notificaties',

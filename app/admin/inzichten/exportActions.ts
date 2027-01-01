@@ -26,11 +26,17 @@ export async function exportLocationTotals(from: string, to: string) {
   try {
     const db = await createClient()
     const range = { from: calendarDate(offsetDays(from, -1)).toISOString(), until: calendarDate(offsetDays(to, 1)).toISOString() }
-    const rows = await Promise.all(owned.map(async salon => {
-      const bookings = await readBookings(db, { salonId: salon.id, range })
-      const { count, revenue } = summarizeReport(normalizeBookings(bookings), { from, to })
+    const bookings = await readBookings(db, { salonIds: owned.map(salon => salon.id), range })
+    const bySalon = new Map<string, typeof bookings>()
+    for (const booking of bookings) {
+      const location = bySalon.get(booking.salon_id)
+      if (location) location.push(booking)
+      else bySalon.set(booking.salon_id, [booking])
+    }
+    const rows = owned.map(salon => {
+      const { count, revenue } = summarizeReport(normalizeBookings(bySalon.get(salon.id) ?? []), { from, to })
       return { name: salon.name, count, revenue }
-    }))
+    })
     return { rows }
   } catch {
     return { error: 'De vestigingsgegevens konden niet worden opgehaald.' }

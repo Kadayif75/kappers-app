@@ -6,6 +6,7 @@ import { salonDay, salonMinute } from '@/app/admin/agenda/agendaDate'
 import { isClosed } from '@/lib/bookingSchedule'
 import { publicBookingAccess } from '@/lib/publicBookingAccess'
 import { isId } from '@/lib/inputValidation'
+import { employeePhotoUrl } from '@/lib/employeePhoto'
 import { widgetAppearanceColumns, type WidgetAppearance } from '@/lib/widgetAppearance'
 
 export async function GET(request: Request) {
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     const [services, employees, settings, reviews, allowed, appearance] = await Promise.all([
       db.from('services').select('id,name,description,duration,price,employee_ids')
         .eq('salon_id', salon.id).eq('active', true).order('name').throwOnError(),
-      db.from('employees').select('id,name,specialty,photo,working_days')
+      db.from('employees').select('id,name,specialty,photo_version,working_days')
         .eq('salon_id', salon.id).eq('is_active', true).eq('shown_on_page', true).order('name').throwOnError(),
       db.from('salon_preferences').select('opening_hours,closures,address,intro')
         .eq('salon_id', salon.id).single().throwOnError(),
@@ -64,7 +65,9 @@ export async function GET(request: Request) {
 
     return Response.json({
       success: true, salon: { ...salon, address: settings.data.address, intro: settings.data.intro },
-      services: treatments, employees: employees.data, reviews: reviews.data,
+      services: treatments, employees: employees.data.map(({ photo_version, ...employee }) => ({
+        ...employee, photo: employeePhotoUrl(employee.id, photo_version),
+      })), reviews: reviews.data,
       hours: settings.data.opening_hours, messages, ...allowed,
       ...(appearance && { widgetAppearance: appearance.data }),
     }, { headers: { 'Cache-Control': 'private, no-store' } })

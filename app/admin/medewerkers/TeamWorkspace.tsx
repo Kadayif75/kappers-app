@@ -24,7 +24,7 @@ export default function TeamWorkspace({
   loading?: boolean
   teamError?: boolean
   bookingError?: boolean
-  onSave: (employee: Employee) => Promise<void>
+  onSave: (employee: Employee, newPhoto?: string | null) => Promise<void>
   onAdd: (name: string, email: string, invite: boolean) => Promise<string>
   onResend: (id: string) => Promise<void>
   onRemove: (id: string, type: 'employee' | 'invitation') => Promise<void>
@@ -65,12 +65,12 @@ export default function TeamWorkspace({
     setNotice('')
   }
 
-  async function save(draft: Employee) {
+  async function save(draft: Employee, newPhoto?: string | null) {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      await onSave(draft)
+      await onSave(draft, newPhoto)
       setSelection(draft.id)
       setView('overview')
       setNotice('Medewerker opgeslagen.')
@@ -283,7 +283,7 @@ function TeamAvatar({ name, photo, size }: { name: string; photo?: string; size:
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()
   return (
     <span className={styles.avatar} data-large={size > 28} style={{ width: size, height: size }} aria-hidden="true">
-      {photo ? <Image src={photo} alt="" width={size} height={size} unoptimized /> : initials}
+      {photo ? <Image src={photo} alt="" width={size} height={size} loading="lazy" unoptimized /> : initials}
     </span>
   )
 }

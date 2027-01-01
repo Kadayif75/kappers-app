@@ -2,7 +2,7 @@ import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
-import type { SubscriptionPlan } from '@/lib/subscription'
+import { readPlanCatalog } from '@/lib/supabase/subscription'
 import { PageHeading } from '../StudioUi'
 import PlatformTables, { type PlatformAccount, type Salon } from './PlatformTables'
 import type { PlatformBilling } from './billing'
@@ -67,8 +67,7 @@ async function PlatformOverview({ db, query: { tab, filter } }: { db: AdminClien
       .select('owner_id,plan,cycle,status,cancel_at_period_end,trial_ends_at,stripe_subscription')
       .order('owner_id').range(first, last)
       .returns<(Omit<PlatformBilling, 'linked'> & { stripe_subscription: string | null })[]>()),
-    db.from('barbr_subscription_plans').select('id,name').order('sort_order')
-      .returns<Pick<SubscriptionPlan, 'id' | 'name'>[]>().throwOnError(),
+    readPlanCatalog(),
     allRows((first, last) => db.from('barbr_account_access_grants').select('owner_id,expires_at')
       .gt('expires_at', new Date().toISOString()).order('owner_id').range(first, last)
       .returns<{ owner_id: string; expires_at: string }[]>()),
@@ -91,7 +90,7 @@ async function PlatformOverview({ db, query: { tab, filter } }: { db: AdminClien
       <div className="panel"><dt><Translated value={"Salons"} /></dt><dd>{salons.length}</dd></div>
       <div className="panel"><dt><Translated value={"Accounts"} /></dt><dd>{users.length}</dd></div>
     </dl>
-    <PlatformTables key={tab + ':' + filter} users={users} salons={salonRows} billing={billing} plans={plans.data}
+    <PlatformTables key={tab + ':' + filter} users={users} salons={salonRows} billing={billing} plans={plans.map(({ id, name }) => ({ id, name }))}
       initialTab={tab === 'accounts' ? 'Accounts' : tab === 'salons' ? 'Salons' : 'Abonnementen'} grants={grants}
       initialFilter={filter === 'payment' || filter === 'ownerless' || filter === 'expiring' ? filter : ''}
       grantDeadline={nextWeek} signals={{ payment: due, expiring: ends, ownerless, errors }} />

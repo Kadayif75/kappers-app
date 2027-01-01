@@ -22,13 +22,9 @@ type Change = { event: 'new'; cancelPath: string; includeNotes: boolean } | { ev
 
 async function notifyManagers(salonId: string, message: Omit<Message, 'to'>) {
   const db = createAdminClient()
-  const { data: managers } = await db.from('salon_managers').select('user_id').eq('salon_id', salonId)
-  if (!managers?.length) return false
-  const recipients = await Promise.all(managers.map(async manager => {
-    const { data: { user } } = await db.auth.admin.getUserById(manager.user_id)
-    return user?.email_confirmed_at ? user.email : null
-  }))
-  const emails = [...new Set(recipients.filter(isEmail))]
+  const { data } = await db.rpc('barbr_salon_manager_emails', { p_salon: salonId })
+  const recipients: { email: string }[] = Array.isArray(data) ? data : []
+  const emails = recipients.map(row => row.email).filter(isEmail)
   if (!emails.length) return false
   return sendMail(emails.map(to => ({ ...message, to })))
 }

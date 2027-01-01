@@ -56,11 +56,11 @@ export default function TeamView({ salonId, initialTeam, initialBookings }: {
     return loadTeam(current => update(current ?? team ?? { employees: [], invitations: [] }), { revalidate: false })
   }
 
-  async function save(employee: Employee) {
+  async function save(employee: Employee, newPhoto?: string | null) {
     const result = await teamRequest<{ employee: Employee }>('PUT', '/api/employees', {
       ...employee,
       salon_id: salonId,
-      photo: employee.photo ?? null,
+      photo: newPhoto,
       experience: employee.experience ?? null,
     })
     await updateTeam(current => ({

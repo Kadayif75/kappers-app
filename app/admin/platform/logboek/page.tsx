@@ -50,10 +50,10 @@ export default async function PlatformActivityPage({ searchParams }: {
     .throwOnError()
   const log = data.slice(0, 50)
   const actorIds = [...new Set(log.flatMap(row => row.actor_id ? [row.actor_id] : []))]
-  const actors = new Map(await Promise.all(actorIds.map(async id => {
-    const { data } = await db.auth.admin.getUserById(id)
-    return [id, data?.user?.email] as const
-  })))
+  const actorRows = actorIds.length ? await db.rpc('barbr_platform_actor_emails', { p_ids: actorIds })
+    : null
+  const emails: { id: string; email: string | null }[] = Array.isArray(actorRows?.data) ? actorRows.data : []
+  const actors = new Map(emails.map(row => [row.id, row.email]))
   const pagePath = (number: number) => '/admin/platform/logboek?' + new URLSearchParams({ action, outcome, page: String(number) })
 
   return <div className={styles.workspace}>

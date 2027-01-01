@@ -16,7 +16,7 @@ export default function EmployeeEditor({
   employee: Employee
   busy: boolean
   error: string
-  onSave: (employee: Employee) => Promise<void>
+  onSave: (employee: Employee, newPhoto?: string | null) => Promise<void>
   onCancel: () => void
   onDelete: () => Promise<void>
 }) {
@@ -81,12 +81,11 @@ export default function EmployeeEditor({
       slot_duration: Number(form.get('slotDuration')),
       working_days: form.getAll('workday').map(Number),
       shown_on_page: form.has('shown'),
-      photo,
       email: field('email'),
       phone: field('phone'),
       specialty: field('specialty'),
       experience: experience ? Number(experience) : undefined,
-    })
+    }, photo === employee.photo ? undefined : photo ?? null)
   }
 
   return (

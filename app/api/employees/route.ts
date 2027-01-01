@@ -1,21 +1,13 @@
 import { readApiJson } from '@/lib/apiRequestPolicy'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { invitationFields, profileFields, readTeam } from '@/lib/supabase/reads'
+import { invitationFields, profileFields, readTeam, teamEmployee } from '@/lib/supabase/reads'
+import { decodeEmployeePortrait } from '@/lib/employeePortrait'
 import { isId, managerFor } from './manager'
 import { canReceiveEmail } from '@/lib/emailValidation'
 import { isName, isPlainText } from '@/lib/inputValidation'
 import { validateContactPhone } from '@/lib/phoneValidation'
 
 const timeFormat = /^([01]\d|2[0-3]):[0-5]\d$/
-
-function validPortrait(photo: unknown) {
-  if (typeof photo !== 'string' || photo.length > 700000) return false
-  const image = /^data:image\/(jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(photo)
-  if (!image) return false
-  const data = Buffer.from(image[2], 'base64')
-  if (image[1] === 'jpeg') return data[0] === 255 && data[1] === 216 && data[2] === 255
-  return data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP'
-}
 
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams
@@ -46,7 +38,7 @@ export async function POST(request: Request) {
     const { data: employee, error } = await createAdminClient().from('employees')
       .insert({ name, email: email || null, salon_id: salonId }).select(profileFields).single()
     if (error) return Response.json({ error: error.code === 'PZ001' ? error.message : 'Medewerker toevoegen is mislukt.' }, { status: 409 })
-    return Response.json({ success: true, employee })
+    return Response.json({ success: true, employee: teamEmployee(employee) })
   }
 
   if (!email || body.type !== 'invitation') {
@@ -85,18 +77,19 @@ export async function PUT(request: Request) {
   if (formattedPhone && !formattedPhone.valid) return Response.json({ error: 'Controleer het telefoonnummer. Gebruik voor buitenlandse nummers de landcode.' }, { status: 400 })
   const address = email.trim().toLowerCase()
   if (address && !await canReceiveEmail(address)) return Response.json({ error: 'Gebruik een geldig e-mailadres zonder tijdelijke inbox.' }, { status: 400 })
-  if (photo !== null && !validPortrait(photo)) {
+  if (photo !== undefined && photo !== null && !decodeEmployeePortrait(photo)) {
     return Response.json({ error: 'De portretfoto is te groot of ongeldig.' }, { status: 400 })
   }
 
   const { data: employee, error } = await createAdminClient().from('employees')
     .update({
-      name: name.trim(), email: address || null, phone: formattedPhone?.formatted ?? '', specialty: specialty.trim(), experience, photo, shown_on_page,
+      name: name.trim(), email: address || null, phone: formattedPhone?.formatted ?? '', specialty: specialty.trim(), experience, shown_on_page,
+      ...(photo !== undefined && { photo }),
       is_active, start_time, end_time, slot_duration, working_days,
     })
     .eq('id', id).eq('salon_id', access.salonId).select(profileFields).single()
   if (error) return Response.json({ error: error.code === 'PZ001' ? error.message : 'Medewerker opslaan is mislukt.' }, { status: 409 })
-  return Response.json({ success: true, employee })
+  return Response.json({ success: true, employee: teamEmployee(employee) })
 }
 
 export async function DELETE(request: Request) {

@@ -239,7 +239,7 @@ export default function PublicBooking({ embedded = false }: { embedded?: boolean
         {step === 2 && <div className={ui.options}>
           {!employees.length && <p>{copy.noMatchingEmployee}</p>}
           {employees.map(emp => <button key={emp.id} className={ui.choice} onClick={() => { setSelectedEmp(emp); setSelectedDate(''); setSelectedSlot(null); goTo(3) }}>
-            <span className={ui.person}>{emp.photo ? <Image unoptimized width={42} height={42} className={ui.avatar} src={emp.photo} alt="" /> : <span className={ui.avatar}>{emp.name.charAt(0)}</span>}
+            <span className={ui.person}>{emp.photo ? <Image unoptimized width={42} height={42} loading="lazy" className={ui.avatar} src={emp.photo} alt="" /> : <span className={ui.avatar}>{emp.name.charAt(0)}</span>}
             <span><strong>{emp.name}</strong><small>{emp.specialty}</small></span></span><span aria-hidden="true">→</span>
           </button>)}
         </div>}

@@ -1,16 +1,19 @@
 import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { SubscriptionPlan } from '@/lib/subscription'
 import { PageHeading } from '../StudioUi'
 import PlatformTables, { type PlatformAccount, type Salon } from './PlatformTables'
 import type { PlatformBilling } from './billing'
 import { platformAccount, platformAdminDatabase, primarySalonOwner } from './platformData'
+import PlatformPending from './PlatformPending'
 import styles from './platform.module.css'
 
 export const metadata = { title: 'Platformbeheer | BARBR' }
 
 type AdminClient = ReturnType<typeof createAdminClient>
+type OverviewQuery = { tab?: string; result?: string; filter?: string }
 const pageSize = 100
 
 async function accounts(db: AdminClient) {
@@ -34,13 +37,27 @@ async function allRows<T>(read: (first: number, last: number) => PromiseLike<{ d
   }
 }
 
-export default async function PlatformPage({ searchParams }: { searchParams: Promise<{ tab?: string; result?: string; filter?: string }> }) {
-  const db = await platformAdminDatabase()
+export default async function PlatformPage({ searchParams }: { searchParams: Promise<OverviewQuery> }) {
+  const [db, query] = await Promise.all([platformAdminDatabase(), searchParams])
+  return <div className={styles.workspace}>
+    <PageHeading title="Platformbeheer" description="Beheer salons, accounts en abonnementen van BARBR."
+      action={<div className={styles.manageActions}>
+        <Link className="button" href="/admin/platform/systeem" prefetch={false}>Platformstatus</Link>
+        <Link className="button" href="/admin/platform/logboek" prefetch={false}><Translated value={"Logboek"} /></Link>
+        <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen" prefetch={false}><Translated value={"Account uitnodigen"} /></Link>
+      </div>} />
+    {query.result === 'salon-deleted' && <p role="status"><Translated value="De salon is definitief verwijderd." /></p>}
+    <Suspense key={query.tab + ':' + query.filter} fallback={<PlatformPending label="Platformoverzicht laden…" />}>
+      <PlatformOverview db={db} query={query} />
+    </Suspense>
+  </div>
+}
+
+async function PlatformOverview({ db, query: { tab, filter } }: { db: AdminClient; query: OverviewQuery }) {
   const now = new Date()
   const week = new Date(now.getTime() - 7 * 86400_000).toISOString()
   const nextWeek = new Date(now.getTime() + 7 * 86400_000).toISOString()
-  const [{ tab, result, filter }, users, salons, billingRows, plans, grants, booked, health] = await Promise.all([
-    searchParams,
+  const [users, salons, billingRows, plans, grants, booked, health] = await Promise.all([
     accounts(db),
     allRows((first, last) => db.from('salons')
       .select('id,name,slug,platform_archived_at,kapper_salon_settings(platform_booking_paused,booking_enabled),salon_managers(user_id,created_at)')
@@ -65,14 +82,7 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
   const ends = grants.filter(row => Date.parse(row.expires_at) <= Date.parse(nextWeek)).length
   const errors = health.data.filter(entry => entry.last_run_at === entry.last_error_at).length
   const ownerless = salonRows.filter(salon => !salon.owner_id && !salon.platform_archived_at).length
-  return <div className={styles.workspace}>
-    <PageHeading title="Platformbeheer" description="Beheer salons, accounts en abonnementen van BARBR."
-      action={<div className={styles.manageActions}>
-        <Link className="button" href="/admin/platform/systeem">Platformstatus</Link>
-        <Link className="button" href="/admin/platform/logboek"><Translated value={"Logboek"} /></Link>
-        <Link className="button button-primary" href="/admin/platform/accounts/uitnodigen"><Translated value={"Account uitnodigen"} /></Link>
-      </div>} />
-    {result === 'salon-deleted' && <p role="status"><Translated value="De salon is definitief verwijderd." /></p>}
+  return <>
     <dl className={styles.totals}>
       <div className="panel"><dt><Translated value={"Actieve abonnementen"} /></dt><dd>{billing.filter(row => row.status === 'active').length}</dd></div>
       <div className="panel"><dt><Translated value={"Proefperiodes"} /></dt><dd>{billing.filter(row => row.status === 'trialing').length}</dd></div>
@@ -81,18 +91,9 @@ export default async function PlatformPage({ searchParams }: { searchParams: Pro
       <div className="panel"><dt><Translated value={"Salons"} /></dt><dd>{salons.length}</dd></div>
       <div className="panel"><dt><Translated value={"Accounts"} /></dt><dd>{users.length}</dd></div>
     </dl>
-    <section className="panel">
-      <h2>Op te volgen</h2>
-      <ul className={styles.issueList}>
-        <li><span>Betalingsproblemen</span><Link href="/admin/platform?tab=abonnementen&filter=payment">{due} bekijken</Link></li>
-        <li><span>Gratis toegang verloopt binnen 7 dagen</span><Link href="/admin/platform?tab=abonnementen&filter=expiring">{ends} bekijken</Link></li>
-        <li><span>Vestigingen zonder eigenaar</span><Link href="/admin/platform?tab=salons&filter=ownerless">{ownerless} bekijken</Link></li>
-        <li><span>Koppelingen waarvan de laatste verwerking is mislukt</span><Link href="/admin/platform/systeem">{errors} bekijken</Link></li>
-      </ul>
-    </section>
     <PlatformTables key={tab + ':' + filter} users={users} salons={salonRows} billing={billing} plans={plans.data}
       initialTab={tab === 'accounts' ? 'Accounts' : tab === 'salons' ? 'Salons' : 'Abonnementen'} grants={grants}
       initialFilter={filter === 'payment' || filter === 'ownerless' || filter === 'expiring' ? filter : ''}
-      grantDeadline={nextWeek} />
-  </div>
+      grantDeadline={nextWeek} signals={{ payment: due, expiring: ends, ownerless, errors }} />
+  </>
 }

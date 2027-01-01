@@ -1,6 +1,7 @@
 import { Translated } from '@/components/LanguageProvider'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Suspense } from 'react'
 import { readFlexUsage, readPlanOptions } from '@/lib/supabase/subscription'
 import { activeAccessGrant, flexCapacity, flexPlan, type AccessGrant } from '@/lib/subscription'
 import { platformStripeConfig } from '@/lib/stripeBilling'
@@ -11,6 +12,7 @@ import { managePlatformBilling } from '../../stripeActions'
 import { managePlatformAccess } from '../../accessActions'
 import ManagementForm from '../../ManagementForm'
 import PlatformInvoices from '../../PlatformInvoices'
+import PlatformPending from '../../PlatformPending'
 import styles from '../../platform.module.css'
 
 export const metadata = { title: 'Abonnementsdetails | BARBR' }
@@ -96,7 +98,9 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
         <Link className="button" href={'/admin/platform/accounts/' + user.id}><Translated value={"Account beheren"} /></Link>
       </section>
     </div>
-    <PlatformInvoices accountId={user.id} customer={entry?.stripe_customer} subscription={entry?.stripe_subscription} />
+    <Suspense fallback={<PlatformPending id="facturen" label="Facturen laden…" />}>
+      <PlatformInvoices accountId={user.id} customer={entry?.stripe_customer} subscription={entry?.stripe_subscription} />
+    </Suspense>
     <section className="panel" aria-labelledby="access-grant">
       <h2 id="access-grant"><Translated value="Tijdelijke gratis toegang" /></h2>
       <p className={styles.secondaryText}>Geef toegang tot BARBR met een einddatum en eigen limieten. Er wordt geen betaling gestart.</p>

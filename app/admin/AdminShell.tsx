@@ -56,6 +56,8 @@ export default function AdminShell({
     if (preferences.hasSavedTheme) setTheme(preferences.theme)
   }, [preferences.hasSavedTheme, preferences.theme])
   useEffect(() => {
+    // Platformbeheer has its own navigation and data. Avoid warming every salon page while it loads.
+    if (pathname === '/admin/platform' || pathname.startsWith('/admin/platform/')) return
     const timer = setTimeout(() => {
       for (const route of demoNavigation ? [demoHref('Overzicht')] : Object.values(adminRoutes)) {
         if (route !== pathname && !route.includes('?')) router.prefetch(route)

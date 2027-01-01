@@ -102,3 +102,23 @@
 .notes p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .managementForm .check { display: flex; gap: 8px; align-items: center; }
 .formColumns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 8px; }
+.pending {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: clamp(14px, 2vw, 22px);
+  color: var(--muted);
+}
+.pendingIndicator {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pendingIndicator { animation: platform-spin .7s linear infinite; }
+}
+@keyframes platform-spin {
+  to { transform: rotate(360deg); }
+}

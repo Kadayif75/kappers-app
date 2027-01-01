@@ -2,7 +2,7 @@
 import { Translated } from '@/components/LanguageProvider'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import type { SubscriptionPlan } from '@/lib/subscription'
 import PlatformSubscriptions from './PlatformSubscriptions'
 import { platformDate, type PlatformBilling } from './billing'
@@ -15,17 +15,27 @@ export type Salon = { id: string; name: string; slug: string; owner_id: string |
 export type PlatformAccount = { id: string; name: string; email?: string; created_at: string; role: string }
 
 const tabs = ['Abonnementen', 'Salons', 'Accounts'] as const
+const followUps = [
+  { filter: 'payment', label: 'Betalingsproblemen', tab: 'Abonnementen', href: '/admin/platform?tab=abonnementen&filter=payment' },
+  { filter: 'expiring', label: 'Gratis toegang verloopt binnen 7 dagen', tab: 'Abonnementen', href: '/admin/platform?tab=abonnementen&filter=expiring' },
+  { filter: 'ownerless', label: 'Vestigingen zonder eigenaar', tab: 'Salons', href: '/admin/platform?tab=salons&filter=ownerless' },
+] as const
+type FollowUpFilter = (typeof followUps)[number]['filter']
 
-export default function PlatformTables({ users, salons, billing, plans, grants, initialTab, initialFilter, grantDeadline }: {
+export default function PlatformTables({ users, salons, billing, plans, grants, initialTab, initialFilter, grantDeadline, signals }: {
   users: PlatformAccount[]; salons: Salon[]; billing: PlatformBilling[]; plans: Pick<SubscriptionPlan, 'id' | 'name'>[]
   grants: { owner_id: string; expires_at: string }[]
   initialTab: (typeof tabs)[number]
-  initialFilter: '' | 'payment' | 'ownerless' | 'expiring'
+  initialFilter: '' | FollowUpFilter
   grantDeadline: string
+  signals: Record<FollowUpFilter | 'errors', number>
 }) {
   const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const [ownerless, setOwnerless] = useState(initialFilter === 'ownerless')
+  const [subscriptionFilter, setSubscriptionFilter] = useState({
+    value: initialFilter === 'ownerless' ? '' : initialFilter, request: 0,
+  })
   const search = query.trim().toLowerCase()
   const usersById = new Map(users.map(user => [user.id, user]))
   const billingByOwner = new Map(billing.map(entry => [entry.owner_id, entry]))
@@ -47,13 +57,35 @@ export default function PlatformTables({ users, salons, billing, plans, grants, 
     .sort((a, b) => Number(Boolean(b.billing?.linked || b.freeUntil)) - Number(Boolean(a.billing?.linked || a.freeUntil)) ||
       b.user.created_at.localeCompare(a.user.created_at))
 
+  function openFollowUp(event: MouseEvent<HTMLAnchorElement>, item: (typeof followUps)[number]) {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    setTab(item.tab)
+    setQuery('')
+    setOwnerless(item.filter === 'ownerless')
+    if (item.filter !== 'ownerless') {
+      const { filter } = item
+      setSubscriptionFilter(previous => ({ value: filter, request: previous.request + 1 }))
+    }
+  }
+
   return <>
+    <section className="panel">
+      <h2>Op te volgen</h2>
+      <ul className={styles.issueList}>
+        {followUps.map(item => <li key={item.filter}>
+          <span>{item.label}</span>
+          <Link href={item.href} prefetch={false} onClick={event => openFollowUp(event, item)}>{signals[item.filter]} bekijken</Link>
+        </li>)}
+        <li><span>Koppelingen waarvan de laatste verwerking is mislukt</span><Link href="/admin/platform/systeem" prefetch={false}>{signals.errors} bekijken</Link></li>
+      </ul>
+    </section>
     <div className={styles.tabs} role="group" aria-label="Onderdelen van Platformbeheer">
       {tabs.map(item => <button type="button" key={item} aria-pressed={tab === item}
         onClick={() => { setTab(item); setQuery('') }}>{item}</button>)}
     </div>
     <div hidden={tab !== 'Abonnementen'}>
-      <PlatformSubscriptions rows={subscriptions} plans={plans} initialStatus={initialFilter === 'ownerless' ? '' : initialFilter}
+      <PlatformSubscriptions key={subscriptionFilter.request} rows={subscriptions} plans={plans} initialStatus={subscriptionFilter.value}
         grantDeadline={grantDeadline} />
     </div>
     {tab !== 'Abonnementen' && <div className={styles.search}>

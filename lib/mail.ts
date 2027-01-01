@@ -1,5 +1,5 @@
 import 'server-only'
-import { reportOperationFailure } from './operationalLog'
+import { recordOperationHealth, reportOperationFailure } from './operationalLog'
 import { randomUUID } from 'node:crypto'
 import { Resend } from 'resend'
 import { isEmail } from './emailValidation'
@@ -79,7 +79,9 @@ export async function sendMail(message: Message | Message[], idempotencyKey: str
           Subject: mail.subject, HTML: mail.html, Text: mail.text,
         }),
       })))
-      return results.every(result => result.ok)
+      const accepted = results.every(result => result.ok)
+      await recordOperationHealth('mail', accepted)
+      return accepted
     }
     const resend = new Resend(config.key)
     const payload = mails.map(mail => ({ ...mail, from: config.from }))
@@ -89,12 +91,15 @@ export async function sendMail(message: Message | Message[], idempotencyKey: str
       : await resend.batch.send(payload, options)
     if (result.error) {
       reportOperationFailure('mail.provider', { status: result.error.statusCode })
+      await recordOperationHealth('mail', false)
       return false
     }
+    await recordOperationHealth('mail', true)
     return true
   } catch {
     // Never log addresses, codes, invitation tokens or cancellation links.
     reportOperationFailure('mail.send')
+    await recordOperationHealth('mail', false)
     return false
   }
 }

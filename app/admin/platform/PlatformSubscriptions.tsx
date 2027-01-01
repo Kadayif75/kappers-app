@@ -17,12 +17,14 @@ export type SubscriptionAccount = {
 
 const pageSize = 12
 
-export default function PlatformSubscriptions({ rows, plans }: {
+export default function PlatformSubscriptions({ rows, plans, initialStatus, grantDeadline }: {
   rows: SubscriptionAccount[]
   plans: Pick<SubscriptionPlan, 'id' | 'name'>[]
+  initialStatus: string
+  grantDeadline: string
 }) {
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState(initialStatus)
   const [plan, setPlan] = useState('')
   const [cycle, setCycle] = useState('')
   const [page, setPage] = useState(1)
@@ -33,6 +35,8 @@ export default function PlatformSubscriptions({ rows, plans }: {
     if (plan && (billing?.plan || (freeUntil ? 'flex' : null))?.toLowerCase() !== plan) return false
     if (cycle && billing?.cycle !== cycle) return false
     if (status === 'free') return Boolean(freeUntil)
+    if (status === 'payment') return billing?.status === 'past_due' || billing?.status === 'unpaid'
+    if (status === 'expiring') return Boolean(freeUntil && Date.parse(freeUntil) <= Date.parse(grantDeadline))
     if (status === 'none') return !freeUntil && !billing?.linked && !billing?.status && !billing?.plan
     if (status === 'canceling') return billing?.cancel_at_period_end === true && billing.status !== 'canceled'
     return !status || billing?.status === status
@@ -66,6 +70,8 @@ export default function PlatformSubscriptions({ rows, plans }: {
           <option value=""><Translated value={"Alle statussen"} /></option>
           {Object.entries(statusLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           <option value="free"><Translated value="Gratis toegang" /></option>
+          <option value="payment">Betalingsproblemen</option>
+          <option value="expiring">Gratis toegang verloopt</option>
           <option value="canceling"><Translated value={"Opzegging ingepland"} /></option>
           <option value="none"><Translated value={"Zonder abonnement"} /></option>
         </select>

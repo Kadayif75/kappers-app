@@ -4,7 +4,8 @@ import type { createAdminClient } from '@/lib/supabase/admin'
 
 export type PlatformActionResult = { error?: string; message?: string; url?: string }
 type Client = ReturnType<typeof createAdminClient>
-type Activity = { actor_id: string; target_kind: 'account'; target_id?: string; action: string }
+type Activity = { actor_id: string; target_kind: 'account' | 'salon'; target_id?: string; action: string;
+  details?: Record<string, string | number> }
 
 export async function recordPlatformAction(
   db: Client, entry: Activity,

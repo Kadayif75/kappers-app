@@ -36,8 +36,14 @@ export function billingPlan(plan: string | null | undefined, names: ReadonlyMap<
 }
 
 const localDate = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeZone: 'Europe/Amsterdam' })
+const localDateTime = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Amsterdam' })
 
 export function platformDate(value?: string | null) {
   const timestamp = value ? Date.parse(value) : NaN
   return Number.isFinite(timestamp) ? localDate.format(timestamp) : '—'
+}
+
+export function platformDateTime(value?: string | null) {
+  const timestamp = value ? Date.parse(value) : NaN
+  return Number.isFinite(timestamp) ? localDateTime.format(timestamp) : '—'
 }

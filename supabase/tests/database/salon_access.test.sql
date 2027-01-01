@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(28);
+select plan(35);
 
 insert into auth.users (id, email) values
   ('b6b323c4-5c0c-471f-b973-4c9603f79001','owner-a@example.invalid'),
@@ -82,5 +82,17 @@ select throws_ok($$insert into salons(name,slug) values ('Nieuwe salon','qa-salo
   '23505','Deze boekingslink is al in gebruik.','A new salon cannot claim an earlier URL');
 select is((select salon_id from salon_urls where slug='qa-salon-b-current'),current_setting('qa.b')::uuid,
   'The current URL is still reserved for the same salon');
+select ok(not has_table_privilege('authenticated','public.barbr_platform_support_notes','SELECT'),
+  'Support notes are not available to salon accounts');
+select ok(not has_function_privilege('authenticated','public.barbr_platform_salon_setting(uuid,uuid,text,uuid,jsonb)','EXECUTE'),
+  'Salon accounts cannot run platform management actions');
+select ok(not has_column_privilege('authenticated','public.salons','platform_archived_at','UPDATE'),
+  'Only the platform can archive a salon');
+select ok(barbr_platform_salon_setting('b6b323c4-5c0c-471f-b973-4c9603f79001', current_setting('qa.a')::uuid, 'archive', null, null),
+  'Platform can archive a salon');
+select ok(not kapper_booking_allowed(current_setting('qa.a')::uuid), 'Archiving disables public bookings even with a paid plan');
+select ok(barbr_platform_salon_setting('b6b323c4-5c0c-471f-b973-4c9603f79001', current_setting('qa.a')::uuid, 'restore', null, null),
+  'Platform can restore a salon');
+select ok(kapper_booking_allowed(current_setting('qa.a')::uuid), 'Restoring preserves the original public booking setting');
 select * from finish();
 rollback;

@@ -10,6 +10,7 @@ import { isPlatformId, platformAccount, platformAdminDatabase } from '../../plat
 import { managePlatformBilling } from '../../stripeActions'
 import { managePlatformAccess } from '../../accessActions'
 import ManagementForm from '../../ManagementForm'
+import PlatformInvoices from '../../PlatformInvoices'
 import styles from '../../platform.module.css'
 
 export const metadata = { title: 'Abonnementsdetails | BARBR' }
@@ -95,6 +96,7 @@ export default async function PlatformSubscriptionPage({ params }: { params: Pro
         <Link className="button" href={'/admin/platform/accounts/' + user.id}><Translated value={"Account beheren"} /></Link>
       </section>
     </div>
+    <PlatformInvoices accountId={user.id} customer={entry?.stripe_customer} subscription={entry?.stripe_subscription} />
     <section className="panel" aria-labelledby="access-grant">
       <h2 id="access-grant"><Translated value="Tijdelijke gratis toegang" /></h2>
       <p className={styles.secondaryText}>Geef toegang tot BARBR met een einddatum en eigen limieten. Er wordt geen betaling gestart.</p>

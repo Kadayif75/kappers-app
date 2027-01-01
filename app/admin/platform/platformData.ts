@@ -20,6 +20,10 @@ export function isPlatformId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
 }
 
+export function primarySalonOwner(owners: { user_id: string; created_at?: string }[]) {
+  return [...owners].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.user_id.localeCompare(b.user_id))[0]?.user_id
+}
+
 export function accountAccess(user: User) {
   if (user.banned_until && Date.parse(user.banned_until) > Date.now()) return 'Geblokkeerd'
   return user.email_confirmed_at ? 'Actief' : 'Wacht op activatie'

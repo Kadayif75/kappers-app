@@ -16,12 +16,14 @@ export async function publicBookingAccess(db: ReturnType<typeof createAdminClien
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
   if (!user) return normal
-  const [owner, settings] = await Promise.all([
+  const [owner, settings, salon] = await Promise.all([
     session.from('salon_managers').select('salon_id').eq('salon_id', salonId)
       .eq('user_id', user.id).eq('role', 'owner').maybeSingle().throwOnError(),
     db.from('kapper_salon_settings').select('booking_enabled,requires_subscription')
       .eq('salon_id', salonId).maybeSingle().throwOnError(),
+    db.from('salons').select('platform_archived_at').eq('id', salonId).maybeSingle().throwOnError(),
   ])
-  const preview = Boolean(owner.data && settings.data?.booking_enabled && settings.data.requires_subscription)
+  const preview = Boolean(owner.data && settings.data?.booking_enabled && settings.data.requires_subscription &&
+    salon.data && !salon.data.platform_archived_at)
   return { bookable: preview, developerPreview: preview }
 }

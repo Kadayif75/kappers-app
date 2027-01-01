@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     const db = createAdminClient()
     const salons = db.from('salons').select('id,name,slug')
     if (!slug && !salonId) {
-      const { data } = await salons.order('name').throwOnError()
+      const { data } = await salons.is('platform_archived_at', null).order('name').throwOnError()
       return Response.json({ success: true, salons: data })
     }
 

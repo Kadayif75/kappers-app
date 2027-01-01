@@ -5,6 +5,8 @@ import { PageHeading } from '../../../StudioUi'
 import { managePlatformAccount } from '../../accountActions'
 import { accountAccess, isPlatformId, platformAccount, platformAdminContext } from '../../platformData'
 import ManagementForm from '../../ManagementForm'
+import SupportNotes from '../../SupportNotes'
+import { createPlatformSalon, revokePlatformSessions } from '../../supportActions'
 import { platformDate } from '../../billing'
 import styles from '../../platform.module.css'
 
@@ -14,7 +16,11 @@ export default async function PlatformAccountPage({ params }: { params: Promise<
   const { db, actorId } = await platformAdminContext()
   const { accountId } = await params
   if (!isPlatformId(accountId)) notFound()
-  const { data, error } = await db.auth.admin.getUserById(accountId)
+  const [{ data, error }, locations] = await Promise.all([
+    db.auth.admin.getUserById(accountId),
+    db.from('salon_managers').select('role,salons(id,name)').eq('user_id', accountId)
+      .returns<{ role: string; salons: { id: string; name: string } | null }[]>().throwOnError(),
+  ])
   if (error && error.status !== 404) throw new Error('Het account kon niet worden geladen.')
   if (!data?.user) notFound()
   const user = platformAccount(data.user)
@@ -33,6 +39,7 @@ export default async function PlatformAccountPage({ params }: { params: Promise<
           <div><dt><Translated value={"Aanmeldstatus"} /></dt><dd>{access}</dd></div>
           <div><dt><Translated value={"Aangemaakt"} /></dt><dd>{platformDate(user.created_at)}</dd></div>
           <div><dt><Translated value={"Laatst ingelogd"} /></dt><dd>{platformDate(data.user.last_sign_in_at)}</dd></div>
+          <div><dt>Account-ID</dt><dd><code>{accountId}</code></dd></div>
         </dl>
         <Link className="button" href={'/admin/platform/abonnementen/' + user.id}><Translated value={"Abonnement bekijken"} /></Link>
       </section>
@@ -49,8 +56,34 @@ export default async function PlatformAccountPage({ params }: { params: Promise<
               <p>{access === 'Geblokkeerd' ? 'Deze gebruiker kan na herstel weer inloggen.' : 'Deze actie blokkeert nieuwe aanmeldingen voor dit account.'}</p>
             </ManagementForm>
           </details>
+          <details className={styles.confirm}>
+            <summary>Sessies beëindigen</summary>
+            <ManagementForm action={revokePlatformSessions.bind(null, user.id)} label="Beëindig alle sessies" destructive>
+              <label className={styles.check}><input name="confirmed" type="checkbox" required /> Ik bevestig het afmelden op alle apparaten.</label>
+            </ManagementForm>
+          </details>
         </>}
       </section>
     </div>
+    <section className="panel">
+      <h2>Gekoppelde vestigingen</h2>
+      {locations.data.length ? <ul className={styles.locationLinks}>
+        {locations.data.map(row => row.salons && <li key={row.salons.id}>
+          <Link href={'/admin/platform/salons/' + row.salons.id}>{row.salons.name}</Link>
+          {' · '}{row.role === 'owner' ? 'Eigenaar' : 'Beheerder'}
+        </li>)}
+      </ul> : <p className={styles.empty}>Dit account heeft nog geen gekoppelde vestigingen.</p>}
+      {access === 'Actief' && <details className={styles.confirm}>
+        <summary>Vestiging aanmaken voor dit account</summary>
+        <ManagementForm action={createPlatformSalon.bind(null, accountId)} label="Vestiging aanmaken">
+          <label>Salonnaam <input name="name" maxLength={100} required /></label>
+          <label>Boekingslink <input name="slug" placeholder="naam-van-de-salon" maxLength={60} required /></label>
+          <label>Adres <input name="address" maxLength={180} required /></label>
+          <label>Landcode <input name="country" defaultValue="NL" minLength={2} maxLength={2} required /></label>
+          <label>Telefoonnummer <input type="tel" name="phone" /></label>
+        </ManagementForm>
+      </details>}
+    </section>
+    <SupportNotes db={db} kind="account" id={user.id} />
   </div>
 }

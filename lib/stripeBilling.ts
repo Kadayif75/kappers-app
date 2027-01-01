@@ -1,5 +1,5 @@
 import 'server-only'
-import { reportOperationFailure } from './operationalLog'
+import { recordOperationHealth, reportOperationFailure } from './operationalLog'
 import Stripe from 'stripe'
 import { isLocalTest } from '@/lib/localTest'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -90,9 +90,11 @@ export async function handleStripeWebhook(request: Request, config: StripeBillin
   }
   try {
     await syncStripeEvent(config, stripe, event)
+    await recordOperationHealth('stripe', true)
     return new Response(null, { status: 204 })
   } catch {
     reportOperationFailure('stripe.sync')
+    await recordOperationHealth('stripe', false)
     return new Response(null, { status: 503 })
   }
 }
@@ -256,20 +258,28 @@ async function syncStripeSubscription(config: StripeBillingConfig, stripe: Strip
   const db = createAdminClient()
   const { data } = await db.from('kapper_billing').select('stripe_subscription,sync_version,trial_used')
     .eq('stripe_customer', customer).maybeSingle().throwOnError()
-  if (!data || (!completedCheckout && data.stripe_subscription !== subscriptionId)) return
+  if (!data || (!completedCheckout && data.stripe_subscription !== subscriptionId)) return false
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-  if (subscription.livemode !== config.livemode || stripeId(subscription.customer) !== customer) return
+  if (subscription.livemode !== config.livemode || stripeId(subscription.customer) !== customer) return false
   if (completedCheckout && data.stripe_subscription !== subscriptionId) {
-    if (subscriptionEnded(subscription.status)) return
+    if (subscriptionEnded(subscription.status)) return false
     const latest = await stripe.subscriptions.list({ customer, status: 'all', limit: 1 })
-    if (latest.data[0]?.id !== subscriptionId) return
+    if (latest.data[0]?.id !== subscriptionId) return false
   }
 
   const result = await db.from('kapper_billing').update({
     ...stripeSubscriptionDetails(config, subscription, data.trial_used), sync_version: data.sync_version + 1,
   }).eq('stripe_customer', customer).eq('sync_version', data.sync_version).select('stripe_customer').maybeSingle().throwOnError()
   if (!result.data) throw new Error('Stripe billing changed concurrently. Retry the event.')
+  return true
+}
+
+export async function resyncPlatformSubscription(config: StripeBillingConfig, ownerId: string) {
+  const { data } = await createAdminClient().from('kapper_billing').select('stripe_customer,stripe_subscription')
+    .eq('owner_id', ownerId).maybeSingle().throwOnError()
+  if (!data?.stripe_customer || !data.stripe_subscription) return false
+  return syncStripeSubscription(config, stripeClient(config.key), data.stripe_customer, data.stripe_subscription, false)
 }
 
 function stripeSubscriptionDetails(config: StripeBillingConfig, subscription: Stripe.Subscription, trialUsed: boolean) {

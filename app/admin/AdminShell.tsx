@@ -233,7 +233,7 @@ export default function AdminShell({
               "mobile-nav-menu",
             )}
           </div>
-          <div className="popover-anchor header-notification" data-shell-menu="bell" {...menuEvents}>
+          <div className="popover-anchor header-notification" data-shell-menu="bell" onBlur={onMenuBlur}>
             <button
               className="icon-button notification-button"
               aria-label={translate('Meldingen')}
